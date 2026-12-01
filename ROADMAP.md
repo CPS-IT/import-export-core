@@ -12,20 +12,20 @@ items that need changes in both are linked there.
 
 ## 0.7.x: bug fixes
 
-Independent of the identifiers; released as patch versions when ready.
+Independent of the identifier work in 0.8.0; released as patch versions when
+ready. A fix that changes behaviour (for example an error where a message was
+enough) or raises a requirement goes into the next minor version instead.
 
 | Issue | Item |
 |-------|------|
 | [#142](https://github.com/CPS-IT/import-export-core/issues/142) | `DataSourceQueue`: the next run after a failure skips claimed items and marks them as finished |
-| [#143](https://github.com/CPS-IT/import-export-core/issues/143) | An exception in a finisher calls `fail()` on a target and source that already committed |
-| [#144](https://github.com/CPS-IT/import-export-core/issues/144) | The result of `persist()` is ignored; skipped duplicates count as persisted |
+| [#143](https://github.com/CPS-IT/import-export-core/issues/143) | An exception in a finisher calls `fail()` on a target and source that already committed (behaviour to decide) |
 | [#145](https://github.com/CPS-IT/import-export-core/issues/145) | `CleanPreProcessor`: empty tags with single-quoted attributes are not removed |
 | [#146](https://github.com/CPS-IT/import-export-core/issues/146) | `EvaluateExpressionsPreProcessor`: invalid expressions are reported at the first record |
 | [#147](https://github.com/CPS-IT/import-export-core/issues/147) | `StringToTimePreProcessor` turns timestamp 0 into null |
 | [#148](https://github.com/CPS-IT/import-export-core/issues/148) | `DataSourceCSV`: duplicate column names lose values silently |
 | [#149](https://github.com/CPS-IT/import-export-core/issues/149) | `ImplodeArrayPreProcessor`: nested arrays become the text `Array` |
 | [#150](https://github.com/CPS-IT/import-export-core/issues/150) | `RelationListPreProcessor`: a `where` condition on `localField` is ignored |
-| [#153](https://github.com/CPS-IT/import-export-core/issues/153) | Require `symfony/expression-language` 6.2 or newer |
 
 ## 0.8.0: component identifiers and schemas
 
@@ -42,6 +42,8 @@ documentation.
 | [#134](https://github.com/CPS-IT/import-export-core/issues/134) | JSON schemas (base and closed) for all core components | #132 |
 | [#135](https://github.com/CPS-IT/import-export-core/issues/135) | Component documentation generated from the schemas | #134 |
 | [#136](https://github.com/CPS-IT/import-export-core/issues/136) | Optional: validate the configuration at runtime | #134 |
+| [#144](https://github.com/CPS-IT/import-export-core/issues/144) | Count only records that `persist()` wrote; skipped duplicates counted separately | |
+| [#153](https://github.com/CPS-IT/import-export-core/issues/153) | Require `symfony/expression-language` 6.2 or newer | |
 
 ## 0.9.0: components moved from the extension
 
