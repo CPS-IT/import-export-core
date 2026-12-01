@@ -1,0 +1,126 @@
+# ValidateXMLFinisher
+
+`CPSIT\ImportExportCore\File\ValidateXMLFinisher`
+
+Role: finisher (key `finishers` in the task)
+
+Checks after the task that an XML file is well-formed and, with `schema`,
+valid against an XML schema (XSD). Usually this is the file written by the
+target of the same task.
+
+The file is read element by element (`XMLReader`), so large files are not
+held in memory. A DTD in the file is not used for validation, and libxml
+loads no external entities or DTDs.
+
+The finisher reports the result as a message and does not stop the task or
+change the file, see [Messages and errors](#messages-and-errors).
+
+The schema is loaded and checked before the file is read. Schemas it names
+in `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are loaded with
+the same resource loader, relative to the location of the naming schema.
+With the default loader, absolute paths and URLs are not allowed there. A
+schema may include at most 100 schema documents, including itself.
+
+## When to use
+
+* An export writes an XML file that a third party reads, and the file must
+  follow an agreed schema.
+* An XML file is checked before another task or an application reads it.
+  Configurations can react to the message codes, e.g. a later component with
+  `disable: {if: {result: {hasMessage: '1508776068'}}}`.
+
+## Requirements
+
+* PHP extensions `dom`, `libxml` and `xmlreader`.
+* The default resource loader (`FileResourceLoader`) reads files relative to
+  the working directory. For `url`, the application has to pass a loader
+  that supports URLs, e.g. `HttpResourceLoader`, as constructor argument.
+* The allowed file types are passed as constructor arguments. Defaults:
+  `xml` for `file`, `xsd` for schema files. Executable files are never
+  allowed.
+
+## Options
+
+| Name | Type | Default | Required | Description |
+|---|---|---|---|---|
+| `file` | string | | yes, unless `url` | Location of the XML file, passed to the resource loader. With the default loader a path relative to the working directory. Must not be empty. |
+| `url` | string | | yes, unless `file` | URL of the XML file. Needs a resource loader that supports URLs. Must not be empty. |
+| `schema` | map | | no | The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both. |
+| `disable` | bool or condition | | no | Disables the finisher, see [Disabling components](../../README.md#disabling-components). |
+
+Exactly one of `file` and `url` must be given. An invalid configuration
+throws an `InvalidConfigurationException` (code 1451659793) when the task is
+created.
+
+## Messages and errors
+
+Messages:
+
+| Code | Type | When |
+|---|---|---|
+| 1508914030 | notice | The file is valid. |
+| 1508776068 | notice | The file is not valid. The message gives the number of errors; the errors (line, column, text) are in the additional information. |
+| 1508914547 | error | The file cannot be loaded or is empty. |
+
+Errors while the finisher runs:
+
+| Exception | Code | When |
+|---|---|---|
+| `InvalidConfigurationException` | 1795200801 | `file` or a schema file has a type that is not allowed. |
+| `MissingResourceException` | 1795200901 | The schema, or a schema it includes, cannot be loaded or is empty. |
+| `ParseException` | 1795200904 | The schema is not a valid XML schema, has an empty `schemaLocation` or includes more than 100 schemas. |
+
+A missing or empty XML file is not an exception; it is reported as error
+1508914547.
+
+## Simple example
+
+Checks that the exported file is well-formed:
+
+```yaml
+finishers:
+  10:
+    class: CPSIT\ImportExportCore\File\ValidateXMLFinisher
+    config:
+      file: var/export/news.xml
+```
+
+## Complex example
+
+An import task reads a delivered XML file and writes the products into a
+table. After the import, the finisher checks the same file against a schema
+that includes further schema files from the same directory. The result tells
+the application whether the delivered file followed the schema (message
+1508776068), even if the records could be read. The finisher is disabled if
+the source returned no records:
+
+```yaml
+import:
+  tasks:
+    products:
+      label: Products
+      source:
+        class: CPSIT\ImportExportCore\File\DataSourceXML
+        config:
+          file: var/import/catalog.xml
+          element: product
+          recordNumberField: position
+      target:
+        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        config:
+          table: products
+          key: [position]
+          idField: ''
+      finishers:
+        10:
+          class: CPSIT\ImportExportCore\File\ValidateXMLFinisher
+          config:
+            file: var/import/catalog.xml
+            schema:
+              file: config/schema/catalog.xsd
+            disable:
+              expression: "result.getRead() == 0"
+```
+
+See the options in the generated
+[reference](../../Components.md#validatexmlfinisher).

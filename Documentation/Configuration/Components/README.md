@@ -1,0 +1,117 @@
+# Components
+
+The components of the core, by role, in the order of processing. Each page
+explains what the component does and when to use it, lists its options and
+gives a simple and a complex example.
+
+The options are also listed in the reference
+[Components.md](../Components.md), which is generated from the class
+docblocks. If a page and the reference differ, the reference and the code
+are right; please report the difference.
+
+How tasks, sets and components are configured in general (`class`, `config`,
+`identifier`, order of components, `disable`) is described in
+[Configuration of tasks and sets](../README.md).
+
+## Common rules
+
+* `class` is the fully qualified class name, e.g.
+  `CPSIT\ImportExportCore\Processor\SetValuesPreProcessor`, or a short name
+  that the application registered for the role.
+* `config` holds the options. An invalid configuration throws an
+  `InvalidConfigurationException` (code 1451659793) when the task is
+  created, not while records are processed.
+* Initializers, filters, pre-processors, converters, post-processors and
+  finishers accept the option `disable`. Data sources are never disabled;
+  data targets only if their class implements `DisableableInterface`. None
+  of the data targets of the core does. See
+  [Disabling components](../README.md#disabling-components).
+* Some components need services in their constructor, e.g. a database
+  connection provider or the ID map. The default instantiator cannot create
+  them; the application has to use a `ContainerInstantiator`. The pages name
+  these services under "Requirements".
+
+## Data sources
+
+Key in the task: `source`. Exactly one per task.
+
+| Component | Purpose |
+|---|---|
+| [DataSourceDBAL](../Components.md#datasourcedbal) | reads records from a database table (Doctrine DBAL) |
+| [DataSourceCSV](../Components.md#datasourcecsv) | reads records from a CSV file |
+| [DataSourceXML](../Components.md#datasourcexml) | reads records from an XML file |
+| [DataSourceQueue](../Components.md#datasourcequeue) | reads and claims records from a queue |
+| [NullDataSource](../Components.md#nulldatasource) | returns no records |
+
+## Initializers
+
+Key in the task: `initializers`. Run once before the records are read.
+
+The core has no initializers. The TYPO3 extension t3import_export provides
+some, e.g. to truncate tables.
+
+## Filters
+
+Key in the task: `filters`. Decide whether a record is processed.
+
+| Component | Purpose |
+|---|---|
+| [UnchangedRecordFilter](Filters/UnchangedRecordFilter.md) | skips records that did not change since the last run (incremental mode) |
+
+## Pre-processors
+
+Key in the task: `preProcessors`. Change the record array.
+
+| Component | Purpose |
+|---|---|
+| [AddArraysPreProcessor](../Components.md#addarrayspreprocessor) | appends the values of array fields to a field |
+| [CleanPreProcessor](../Components.md#cleanpreprocessor) | cleans string fields with PHP string functions |
+| [EvaluateExpressionsPreProcessor](../Components.md#evaluateexpressionspreprocessor) | sets fields from expressions |
+| [ImplodeArrayPreProcessor](../Components.md#implodearraypreprocessor) | joins the values of an array field to a string |
+| [SetValuesPreProcessor](../Components.md#setvaluespreprocessor) | sets fields to constant values |
+| [StringToTimePreProcessor](../Components.md#stringtotimepreprocessor) | converts date strings to Unix timestamps |
+| [UnsetEmptyFieldsPreProcessor](../Components.md#unsetemptyfieldspreprocessor) | removes fields with empty values |
+| [ValueRulesPreProcessor](../Components.md#valuerulespreprocessor) | applies declarative rules (fallback, default, copy, map, ...) |
+| [ValidateXMLPreProcessor](../Components.md#validatexmlpreprocessor) | checks that fields hold well-formed or valid XML |
+| [XMLMapperPreProcessor](../Components.md#xmlmapperpreprocessor) | marks fields for writing as XML |
+| [RelationListPreProcessor](../Components.md#relationlistpreprocessor) | reads related IDs from a relation table |
+| [ResolveReferencePreProcessor](../Components.md#resolvereferencepreprocessor) | replaces source IDs with target IDs from the ID map |
+| [TargetIdPreProcessor](../Components.md#targetidpreprocessor) | sets the target ID of a record written before (upsert) |
+
+## Converters
+
+Key in the task: `converters`. Convert the record, e.g. into an object.
+
+The core has no converters. The TYPO3 extension t3import_export provides
+some, e.g. to create domain objects.
+
+## Post-processors
+
+Key in the task: `postProcessors`. Change the converted record.
+
+The core has no post-processors. The TYPO3 extension t3import_export
+provides some.
+
+## Data targets
+
+Key in the task: `target`. Exactly one per task.
+
+| Component | Purpose |
+|---|---|
+| [DataTargetDBAL](../Components.md#datatargetdbal) | writes records into a database table (Doctrine DBAL) |
+| [DataTargetCSV](../Components.md#datatargetcsv) | writes records into a CSV file |
+| [DataTargetQueue](../Components.md#datatargetqueue) | writes records into a queue |
+| [NullDataTarget](../Components.md#nulldatatarget) | writes nothing |
+
+## Finishers
+
+Key in the task: `finishers`. Run once after all records were written.
+
+| Component | Purpose |
+|---|---|
+| [ValidateXMLFinisher](Finishers/ValidateXMLFinisher.md) | checks that an XML file is well-formed or valid against a schema |
+
+## Pages not written yet
+
+Components that link to the generated reference above have no page of their
+own yet.

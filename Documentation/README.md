@@ -6,6 +6,8 @@ People who configure tasks and sets.
 
 * [Configuration of tasks and sets](Configuration/README.md): file
   structure, tasks, sets, components, `disable`
+* [Components](Configuration/Components/README.md): one page per component,
+  by role, with options and examples
 * [Configuration of components](Configuration/Components.md): options of
   every component (generated)
 
