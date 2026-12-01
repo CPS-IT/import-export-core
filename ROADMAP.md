@@ -6,7 +6,9 @@ while the version is `0.x`, a minor version may contain breaking changes
 (see [UPGRADE.md](UPGRADE.md)).
 
 The TYPO3 extension [t3import_export](https://github.com/dwenzel/t3import_export)
-has its own roadmap; items that need changes in both are linked there.
+has its own
+[roadmap](https://github.com/dwenzel/t3import_export/blob/main/ROADMAP.md);
+items that need changes in both are linked there.
 
 ## 0.8.0: component identifiers and schemas
 
@@ -43,7 +45,7 @@ New components get identifiers and schemas as described for 0.8.0.
 
 | Issue | Item |
 |-------|------|
-| [#110](https://github.com/CPS-IT/import-export-core/issues/110) | Public update helper or update-only mode for `DataTargetDBAL` |
+| [#110](https://github.com/CPS-IT/import-export-core/issues/110) | Public update helper or update-only mode for `DataTargetDBAL` (check against the option `mode` of #132) |
 | [#111](https://github.com/CPS-IT/import-export-core/issues/111) | Hook to prepare a batch in pre-processors |
 | [#112](https://github.com/CPS-IT/import-export-core/issues/112) | Let a target report records it did not write when an ID map is used |
 | [#113](https://github.com/CPS-IT/import-export-core/issues/113) | Parameter types for `DataTargetDBAL` |
