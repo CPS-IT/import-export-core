@@ -37,11 +37,11 @@ Key in the task: `source`. Exactly one per task.
 
 | Component | Purpose |
 |---|---|
-| [DataSourceDBAL](../Components.md#datasourcedbal) | reads records from a database table (Doctrine DBAL) |
-| [DataSourceCSV](../Components.md#datasourcecsv) | reads records from a CSV file |
-| [DataSourceXML](../Components.md#datasourcexml) | reads records from an XML file |
-| [DataSourceQueue](../Components.md#datasourcequeue) | reads and claims records from a queue |
-| [NullDataSource](../Components.md#nulldatasource) | returns no records |
+| [DataSourceDBAL](Sources/DataSourceDBAL.md) | reads records from a database table (Doctrine DBAL) |
+| [DataSourceCSV](Sources/DataSourceCSV.md) | reads records from a CSV file |
+| [DataSourceXML](Sources/DataSourceXML.md) | reads records from an XML file |
+| [DataSourceQueue](Sources/DataSourceQueue.md) | reads and claims records from a queue |
+| [NullDataSource](Sources/NullDataSource.md) | returns no records |
 
 ## Initializers
 
