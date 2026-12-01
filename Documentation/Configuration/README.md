@@ -5,7 +5,8 @@ from one data source, processes them and writes them to one data target. A
 set runs several tasks one after the other.
 
 The options of the components are listed in
-[Components.md](Components.md).
+[Components.md](Components.md). [Components/](Components/README.md) has a
+page per component with explanations and examples.
 
 ## File structure
 
