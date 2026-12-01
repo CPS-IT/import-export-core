@@ -13,13 +13,7 @@ held in memory. A DTD in the file is not used for validation, and libxml
 loads no external entities or DTDs.
 
 The finisher reports the result as a message and does not stop the task or
-change the file:
-
-| Code | Type | When |
-|---|---|---|
-| 1508914030 | notice | The file is valid. |
-| 1508776068 | notice | The file is not valid. The message gives the number of errors; the errors (line, column, text) are in the additional information. |
-| 1508914547 | error | The file cannot be loaded or is empty. |
+change the file, see [Messages and errors](#messages-and-errors).
 
 The schema is loaded and checked before the file is read. Schemas it names
 in `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are loaded with
@@ -37,7 +31,7 @@ schema may include at most 100 schema documents, including itself.
 
 ## Requirements
 
-* PHP extensions `libxml` and `xmlreader`.
+* PHP extensions `dom`, `libxml` and `xmlreader`.
 * The default resource loader (`FileResourceLoader`) reads files relative to
   the working directory. For `url`, the application has to pass a loader
   that supports URLs, e.g. `HttpResourceLoader`, as constructor argument.
@@ -57,6 +51,16 @@ schema may include at most 100 schema documents, including itself.
 Exactly one of `file` and `url` must be given. An invalid configuration
 throws an `InvalidConfigurationException` (code 1451659793) when the task is
 created.
+
+## Messages and errors
+
+Messages:
+
+| Code | Type | When |
+|---|---|---|
+| 1508914030 | notice | The file is valid. |
+| 1508776068 | notice | The file is not valid. The message gives the number of errors; the errors (line, column, text) are in the additional information. |
+| 1508914547 | error | The file cannot be loaded or is empty. |
 
 Errors while the finisher runs:
 
@@ -83,21 +87,30 @@ finishers:
 
 ## Complex example
 
-A set checks a delivered XML file against a schema and then imports it. The
-first task has no records: `NullDataSource` and `NullDataTarget` only let
-the finisher run. The schema includes further schema files from the same
-directory. The tasks of a set share one result, so the application can check
-for message 1508776068 after the set:
+An import task reads a delivered XML file and writes the products into a
+table. After the import, the finisher checks the same file against a schema
+that includes further schema files from the same directory. The result tells
+the application whether the delivered file followed the schema (message
+1508776068), even if the records could be read. The finisher is disabled if
+the source returned no records:
 
 ```yaml
 import:
   tasks:
-    validateCatalog:
-      label: Validate catalog
+    products:
+      label: Products
       source:
-        class: CPSIT\ImportExportCore\Persistence\NullDataSource
+        class: CPSIT\ImportExportCore\File\DataSourceXML
+        config:
+          file: var/import/catalog.xml
+          element: product
+          recordNumberField: position
       target:
-        class: CPSIT\ImportExportCore\Persistence\NullDataTarget
+        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        config:
+          table: products
+          key: [position]
+          idField: ''
       finishers:
         10:
           class: CPSIT\ImportExportCore\File\ValidateXMLFinisher
@@ -105,21 +118,8 @@ import:
             file: var/import/catalog.xml
             schema:
               file: config/schema/catalog.xsd
-    importCatalog:
-      label: Import catalog
-      source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
-        config:
-          file: var/import/catalog.xml
-          element: product
-      target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
-        config:
-          table: products
-          key: [sku]
-  sets:
-    catalog:
-      tasks: validateCatalog, importCatalog
+            disable:
+              expression: "result.getRead() == 0"
 ```
 
 See the options in the generated
