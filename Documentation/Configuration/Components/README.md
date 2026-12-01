@@ -72,11 +72,11 @@ Key in the task: `preProcessors`. Change the record array.
 | [StringToTimePreProcessor](PreProcessors/StringToTimePreProcessor.md) | converts date strings to Unix timestamps |
 | [UnsetEmptyFieldsPreProcessor](PreProcessors/UnsetEmptyFieldsPreProcessor.md) | removes fields with empty values |
 | [ValueRulesPreProcessor](PreProcessors/ValueRulesPreProcessor.md) | applies declarative rules (fallback, default, copy, map, ...) |
-| [ValidateXMLPreProcessor](../Components.md#validatexmlpreprocessor) | checks that fields hold well-formed or valid XML |
-| [XMLMapperPreProcessor](../Components.md#xmlmapperpreprocessor) | marks fields for writing as XML |
-| [RelationListPreProcessor](../Components.md#relationlistpreprocessor) | reads related IDs from a relation table |
-| [ResolveReferencePreProcessor](../Components.md#resolvereferencepreprocessor) | replaces source IDs with target IDs from the ID map |
-| [TargetIdPreProcessor](../Components.md#targetidpreprocessor) | sets the target ID of a record written before (upsert) |
+| [ValidateXMLPreProcessor](PreProcessors/ValidateXMLPreProcessor.md) | checks that fields hold well-formed or valid XML |
+| [XMLMapperPreProcessor](PreProcessors/XMLMapperPreProcessor.md) | marks fields for writing as XML |
+| [RelationListPreProcessor](PreProcessors/RelationListPreProcessor.md) | reads related IDs from a relation table |
+| [ResolveReferencePreProcessor](PreProcessors/ResolveReferencePreProcessor.md) | replaces source IDs with target IDs from the ID map |
+| [TargetIdPreProcessor](PreProcessors/TargetIdPreProcessor.md) | sets the target ID of a record written before (upsert) |
 
 ## Converters
 
