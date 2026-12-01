@@ -129,7 +129,7 @@ composer docs:reference  # generate the configuration reference
 
 The documentation is listed in [Documentation/README.md](Documentation/README.md).
 See [Documentation/Architecture.md](Documentation/Architecture.md) for the
-structure of the library and the planned changes, and
+structure of the library, [ROADMAP.md](ROADMAP.md) for the planned changes, and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the branching model, the workflow and
 the release process. [UPGRADE.md](UPGRADE.md) describes how to migrate code
 for breaking changes.
