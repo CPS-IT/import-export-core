@@ -5,7 +5,7 @@
 Role: data source (key `source` in the task)
 
 Reads records from a queue. Together with
-[DataTargetQueue](../../Components.md#datatargetqueue) it splits a transfer
+[DataTargetQueue](../Targets/DataTargetQueue.md) it splits a transfer
 into stages: a first task writes records into the queue, a second task
 reads them in portions of `limit` records and processes them, e.g. one
 portion per scheduler run.

@@ -22,9 +22,9 @@ Without `cursorField`, the records are read with one query. With
 order of that field (keyset pagination). The source is resumable then: if a
 task is interrupted, the next run continues after the last record of the
 last completed batch. Checkpoints are only saved if the target is batch
-aware, e.g. `DataTargetDBAL`, and the processor has a checkpoint store. Without `cursorField` the cursor is always empty, and
-a resumed run reads the table from the beginning and skips the records
-already processed.
+aware, e.g. `DataTargetDBAL`, and the processor has a checkpoint store.
+Without `cursorField` the cursor is always empty, and a resumed run reads
+the table from the beginning and skips the records already processed.
 
 ## When to use
 
@@ -90,7 +90,7 @@ The current time is taken once per read, in the time zone `timezone`.
 Conditions can be nested at most 8 levels deep. A map with other keys than
 the ones listed is not valid.
 
-## Errors
+## Messages and errors
 
 | Exception | Code | When |
 |---|---|---|

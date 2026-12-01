@@ -74,7 +74,7 @@ Exactly one of `file` and `url`, and exactly one of `element` and
 `InvalidConfigurationException` (code 1451659793) when the task is created.
 The XPath expression itself is checked only when the records are read.
 
-## Errors
+## Messages and errors
 
 All errors are thrown when the records are read.
 
@@ -102,7 +102,15 @@ source:
 
 Reads the entries of an Atom feed. The feed uses a default namespace, so the
 expression needs a prefix for it. `link` and `category` are always lists.
-The record number is added as field `position`:
+The record number is added as field `position`.
+
+Elements with attributes or child elements become arrays, not strings:
+`<author>` becomes `{name: ..., email: ...}`, and `<title type="text">`
+becomes `{'@attributes': {type: text}, '@value': ...}`. `DataTargetDBAL`
+accepts only scalar values and null (exception 1794700027 otherwise). The
+pre-processors therefore replace `title` and `content` by their text and
+remove the other arrays. A `title` without attributes is a string and is
+kept as it is:
 
 ```yaml
 import:
@@ -123,11 +131,19 @@ import:
           recordNumberField: position
       preProcessors:
         10:
+          class: CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor
+          config:
+            fields:
+              title:
+                child: '@value'
+              content:
+                child: '@value'
+        20:
           class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
           config:
             rules:
               - rule: remove
-                fields: [link, category]
+                fields: [link, category, author]
       target:
         class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
         config:
