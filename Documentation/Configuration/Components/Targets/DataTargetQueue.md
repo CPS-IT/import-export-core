@@ -5,7 +5,7 @@
 Role: data target (key `target` in the task)
 
 Writes records into a queue. Another task reads them with
-[DataSourceQueue](../../Components.md#datasourcequeue), e.g. in portions per
+[DataSourceQueue](../Sources/DataSourceQueue.md), e.g. in portions per
 scheduler run. See [Queue](../../../Developer/Persistence.md#queue).
 
 Each record becomes a queue item with the status new. The item is identified
