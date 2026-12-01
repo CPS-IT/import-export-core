@@ -99,10 +99,11 @@ import:
           fields: [isbn, title, authors, keywords]
 ```
 
-Record before and after:
+Record before and after. A single `<keyword>` element is read as a string,
+two or more as a list; in both cases the field becomes a string:
 
 ```php
-['isbn' => '978-3', 'title' => 'Example', 'authors' => ['name' => ['Ann', 'Bob']], 'keywords' => ['keyword' => ['php']]]
+['isbn' => '978-3', 'title' => 'Example', 'authors' => ['name' => ['Ann', 'Bob']], 'keywords' => ['keyword' => 'php']]
 ['isbn' => '978-3', 'title' => 'Example', 'authors' => 'Ann; Bob', 'keywords' => 'php']
 ```
 

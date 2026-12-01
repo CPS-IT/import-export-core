@@ -84,7 +84,8 @@ import:
           idField: ''
 ```
 
-`CleanPreProcessor` runs first, so a cell with only spaces is empty as well.
+`CleanPreProcessor` runs first, so a `phone` or `company` cell with only
+spaces is empty as well.
 
 See the options in the generated
 [reference](../../Components.md#unsetemptyfieldspreprocessor).

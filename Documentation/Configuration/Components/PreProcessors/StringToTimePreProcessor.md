@@ -65,7 +65,9 @@ Events are read from an XML file. Each event has a start and an end, and
 further dates in repeated `<dates>` elements, each with `<starttime>` and
 `<endtime>`. `lists` makes `dates` a list in every record. The second
 pre-processor removes `starttime` and `endtime` again if the event itself
-had no start:
+had no start. `DataTargetCSV` writes the list `dates` as JSON;
+`DataTargetDBAL` would reject it, because it accepts only scalar values and
+null (exception 1794700027):
 
 ```yaml
 import:
@@ -93,10 +95,10 @@ import:
                   field: starttime
                   empty: true
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        class: CPSIT\ImportExportCore\File\DataTargetCSV
         config:
-          table: events
-          key: [event_id]
+          file: var/export/events.csv
+          fields: [event_id, starttime, endtime, dates]
 ```
 
 Record before and after the first pre-processor:

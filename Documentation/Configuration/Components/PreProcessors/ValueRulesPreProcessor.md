@@ -181,7 +181,8 @@ preProcessors:
 Contacts from a CSV file are prepared for a table. The rules trim the
 e-mail address, build the name, map the salutation codes, set a default
 country, mark the website with its scheme only if it has none, remove
-helper fields, and set the record type for partners only:
+helper fields, and map the category to a record type for partners and
+resellers:
 
 ```yaml
 import:
