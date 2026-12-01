@@ -64,14 +64,14 @@ Key in the task: `preProcessors`. Change the record array.
 
 | Component | Purpose |
 |---|---|
-| [AddArraysPreProcessor](../Components.md#addarrayspreprocessor) | appends the values of array fields to a field |
-| [CleanPreProcessor](../Components.md#cleanpreprocessor) | cleans string fields with PHP string functions |
-| [EvaluateExpressionsPreProcessor](../Components.md#evaluateexpressionspreprocessor) | sets fields from expressions |
-| [ImplodeArrayPreProcessor](../Components.md#implodearraypreprocessor) | joins the values of an array field to a string |
-| [SetValuesPreProcessor](../Components.md#setvaluespreprocessor) | sets fields to constant values |
-| [StringToTimePreProcessor](../Components.md#stringtotimepreprocessor) | converts date strings to Unix timestamps |
-| [UnsetEmptyFieldsPreProcessor](../Components.md#unsetemptyfieldspreprocessor) | removes fields with empty values |
-| [ValueRulesPreProcessor](../Components.md#valuerulespreprocessor) | applies declarative rules (fallback, default, copy, map, ...) |
+| [AddArraysPreProcessor](PreProcessors/AddArraysPreProcessor.md) | appends the values of array fields to a field |
+| [CleanPreProcessor](PreProcessors/CleanPreProcessor.md) | cleans string fields with PHP string functions |
+| [EvaluateExpressionsPreProcessor](PreProcessors/EvaluateExpressionsPreProcessor.md) | sets fields from expressions |
+| [ImplodeArrayPreProcessor](PreProcessors/ImplodeArrayPreProcessor.md) | joins the values of an array field to a string |
+| [SetValuesPreProcessor](PreProcessors/SetValuesPreProcessor.md) | sets fields to constant values |
+| [StringToTimePreProcessor](PreProcessors/StringToTimePreProcessor.md) | converts date strings to Unix timestamps |
+| [UnsetEmptyFieldsPreProcessor](PreProcessors/UnsetEmptyFieldsPreProcessor.md) | removes fields with empty values |
+| [ValueRulesPreProcessor](PreProcessors/ValueRulesPreProcessor.md) | applies declarative rules (fallback, default, copy, map, ...) |
 | [ValidateXMLPreProcessor](../Components.md#validatexmlpreprocessor) | checks that fields hold well-formed or valid XML |
 | [XMLMapperPreProcessor](../Components.md#xmlmapperpreprocessor) | marks fields for writing as XML |
 | [RelationListPreProcessor](../Components.md#relationlistpreprocessor) | reads related IDs from a relation table |
