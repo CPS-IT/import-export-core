@@ -110,8 +110,3 @@ Key in the task: `finishers`. Run once after all records were written.
 | Component | Purpose |
 |---|---|
 | [ValidateXMLFinisher](Finishers/ValidateXMLFinisher.md) | checks that an XML file is well-formed or valid against a schema |
-
-## Pages not written yet
-
-Components that link to the generated reference above have no page of their
-own yet.

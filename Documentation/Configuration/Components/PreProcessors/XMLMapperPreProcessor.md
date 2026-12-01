@@ -14,6 +14,25 @@ has no XML target.
 The pre-processor changes only the structure of the record. Fields that are
 missing are skipped.
 
+## When to use
+
+* An export writes XML, and some fields must be attributes, text or CDATA
+  sections instead of child elements, or need another element name.
+
+## Requirements
+
+None. The pre-processor has no constructor arguments.
+
+## Options
+
+| Name | Type | Default | Required | Description |
+|---|---|---|---|---|
+| `fields` | map of field => rule | | yes | The rules, see above. Must not be empty. Rule strings may only contain `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `\|`. |
+| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+
+An invalid configuration throws an `InvalidConfigurationException` (code
+1451659793) when the task is created.
+
 ## Rules
 
 `fields` maps a field name to a rule. A rule is a string or a map.
@@ -43,25 +62,6 @@ PHP's `empty()`. A field with a string or number becomes
 
 Maps can be nested. Every map must have at least one entry.
 
-## When to use
-
-* An export writes XML, and some fields must be attributes, text or CDATA
-  sections instead of child elements, or need another element name.
-
-## Requirements
-
-None. The pre-processor has no constructor arguments.
-
-## Options
-
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `fields` | map of field => rule | | yes | The rules, see above. Must not be empty. Rule strings may only contain `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `\|`. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
-
-An invalid configuration throws an `InvalidConfigurationException` (code
-1451659793) when the task is created.
-
 ## Simple example
 
 ```yaml
@@ -87,19 +87,23 @@ preProcessors:
 
 ## Complex example
 
-Each news record has a list of authors. The list is written as element
-`authors` with one element `author` per entry; the ID of an author becomes an
-attribute and the name the text of the element. The title is renamed to
-`headline` and the teaser is written as CDATA section:
+News are read from an XML file in which each `<news>` element has one
+`<authors>` element per author. `lists: [authors]` makes `authors` a list in
+every record. The list is written as element `authors` with one element
+`author` per entry; the ID of an author becomes an attribute and the name the
+text of the element. The title is renamed to `headline` and the teaser is
+written as CDATA section:
 
 ```yaml
 export:
   tasks:
     news:
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        class: CPSIT\ImportExportCore\File\DataSourceXML
         config:
-          table: tx_news
+          file: var/import/news.xml
+          element: news
+          lists: [authors]
       preProcessors:
         10:
           class: CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor
@@ -125,12 +129,12 @@ export:
 ```php
 // before
 [
-    'uid' => 5,
+    'uid' => '5',
     'title' => 'Release',
     'teaser' => 'New <b>version</b>',
     'authors' => [
-        ['id' => 1, 'name' => 'Anna'],
-        ['id' => 2, 'name' => 'Ben'],
+        ['id' => '1', 'name' => 'Anna'],
+        ['id' => '2', 'name' => 'Ben'],
     ],
 ]
 // after
@@ -138,11 +142,11 @@ export:
     'title' => ['@value' => 'Release', '@mapTo' => 'headline'],
     'teaser' => ['@value' => 'New <b>version</b>', '@cdata' => true],
     'authors' => [
-        ['@mapTo' => 'author', '@attribute' => ['id' => 1], '@value' => 'Anna'],
-        ['@mapTo' => 'author', '@attribute' => ['id' => 2], '@value' => 'Ben'],
+        ['@mapTo' => 'author', '@attribute' => ['id' => '1'], '@value' => 'Anna'],
+        ['@mapTo' => 'author', '@attribute' => ['id' => '2'], '@value' => 'Ben'],
         '@mapTo' => 'authors',
     ],
-    '@attribute' => ['uid' => 5],
+    '@attribute' => ['uid' => '5'],
 ]
 ```
 

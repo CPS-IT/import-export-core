@@ -37,9 +37,13 @@ the source.
   [Writing components](../../../Developer/Components.md#dependencies).
 * The task needs the option `idMap` with the same `namespace` and
   `sourceIdField`, and a target that reports target IDs
-  (`IdentifyingTargetInterface`), e.g. `DataTargetDBAL`. Otherwise no
-  mappings are stored and every record is inserted. See
+  (`IdentifyingTargetInterface`), e.g. `DataTargetDBAL`. Without `idMap`,
+  no mappings are stored and every record is written. With `idMap` and a
+  target that does not implement `IdentifyingTargetInterface`, the task
+  fails with an `InvalidConfigurationException` (code 1794600031). See
   [ID map](../../../Developer/State.md#id-map).
+* A record without a source ID is passed on, but with `idMap` the task
+  fails after writing it (`UnexpectedValueException`, code 1794600032).
 * The target must update by `targetIdField`, e.g. `DataTargetDBAL` with
   `key: [<targetIdField>]` and `idField: <targetIdField>`.
 

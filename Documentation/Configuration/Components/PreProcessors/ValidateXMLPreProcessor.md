@@ -90,8 +90,9 @@ preProcessors:
 ## Complex example
 
 Records from a CSV file hold an XML document in `payload` and in `metadata`.
-Both are validated against a schema. Later pre-processors are skipped for
-invalid records, and the record ID in the messages is taken from `orderId`:
+Both are validated against a schema, and the record ID in the messages is
+taken from `orderId`. For invalid records, the pre-processor with key 20 is
+disabled, so they get no `status`. The records are written in any case:
 
 ```yaml
 import:
