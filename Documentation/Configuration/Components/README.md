@@ -98,10 +98,10 @@ Key in the task: `target`. Exactly one per task.
 
 | Component | Purpose |
 |---|---|
-| [DataTargetDBAL](../Components.md#datatargetdbal) | writes records into a database table (Doctrine DBAL) |
-| [DataTargetCSV](../Components.md#datatargetcsv) | writes records into a CSV file |
-| [DataTargetQueue](../Components.md#datatargetqueue) | writes records into a queue |
-| [NullDataTarget](../Components.md#nulldatatarget) | writes nothing |
+| [DataTargetDBAL](Targets/DataTargetDBAL.md) | writes records into a database table (Doctrine DBAL) |
+| [DataTargetCSV](Targets/DataTargetCSV.md) | writes records into a CSV file |
+| [DataTargetQueue](Targets/DataTargetQueue.md) | writes records into a queue |
+| [NullDataTarget](Targets/NullDataTarget.md) | writes nothing |
 
 ## Finishers
 
