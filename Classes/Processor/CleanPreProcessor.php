@@ -99,7 +99,7 @@ final class CleanPreProcessor implements PreProcessorInterface, ConfigurableInte
             $value = match ($option) {
                 'str_replace' => self::replace($value, $options[$option]),
                 'stripslashes' => stripslashes($value),
-                'strip_emptytags' => '' === trim($value) ? $value : (string)preg_replace(self::EMPTY_TAG_PATTERN, '', $value),
+                'strip_emptytags' => '' === trim($value) ? $value : preg_replace(self::EMPTY_TAG_PATTERN, '', $value) ?? $value,
                 'strip_tags' => strip_tags($value),
                 'htmlspecialchars' => htmlspecialchars($value),
                 'strip_spaces' => (string)preg_replace('/\s+/', '', $value),
