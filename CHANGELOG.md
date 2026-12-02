@@ -12,7 +12,7 @@ a new minor version may contain breaking changes.
   against `$allowedHosts`. An entry `host` or `*.domain` allows only the
   default port of the scheme (80 for `http`, 443 for `https`); an entry
   `host:port` or `*.domain:port` allows only that port. Before, only the host
-  was checked and any port was allowed. See [UPGRADE.md](UPGRADE.md)
+  was checked and any port was allowed. See [UPGRADE.md](UPGRADE.md).
 
 ## 0.7.0 - 2026-11-23
 

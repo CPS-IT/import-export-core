@@ -118,6 +118,10 @@ An entry is matched against the host and the port of the URL:
   the default port or the given port
 * `[2001:db8::1]`, `[2001:db8::1]:8443`: an IPv6 address in brackets
 
+Malformed entries (e.g. `example.org:`, `example.org:abc`, an IPv6 address
+without brackets or a URL instead of a host) are not rejected and never
+match; `*` has no special meaning and does not allow all hosts.
+
 A URL with another host or port throws a `MissingResourceException`
 (`HttpResourceLoader::ERROR_HOST_NOT_ALLOWED`) before a request is sent.
 Without the list, all hosts and ports are allowed.

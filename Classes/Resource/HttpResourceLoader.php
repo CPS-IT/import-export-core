@@ -38,6 +38,10 @@ use Psr\Http\Message\StreamInterface;
  *   the default port or the given port
  * - `[2001:db8::1]`, `[2001:db8::1]:8080`: an IPv6 address in brackets
  *
+ * Malformed entries (e.g. `example.org:`, `example.org:abc`, an IPv6 address
+ * without brackets or a URL instead of a host) are not rejected and never
+ * match; `*` has no special meaning and does not allow all hosts.
+ *
  * Requests to other hosts or ports throw a `MissingResourceException` before
  * they are sent.
  *
@@ -90,8 +94,10 @@ final class HttpResourceLoader implements ResourceLoaderInterface
      * Whether the host and port of a URL are allowed. An entry without port
      * allows only the default port of the scheme (80 for http, 443 for
      * https), also when the URL names it explicitly.
+     *
+     * Only host and port are checked. Callers check the scheme with
+     * `supports()` first: any scheme other than https is treated as port 80.
      */
-
     public function isHostAllowed(string $location): bool
     {
         if ($this->allowedHosts === null) {

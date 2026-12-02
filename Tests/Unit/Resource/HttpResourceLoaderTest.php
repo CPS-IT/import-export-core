@@ -130,6 +130,9 @@ class HttpResourceLoaderTest extends TestCase
             'port of https with http' => ['http://example.org:443/a.csv', false],
             'wildcard with default port' => ['https://data.example.com:443/a.csv', true],
             'wildcard with other port' => ['https://data.example.com:8443/a.csv', false],
+            'user info with a port' => ['http://example.org:80@evil.example.net/a.csv', false],
+            'user info and other host with a port' => ['https://example.org@evil.example.net:8080/a.csv', false],
+            'empty port is the default port' => ['https://example.org:/a.csv', true],
         ];
     }
 
@@ -165,6 +168,10 @@ class HttpResourceLoaderTest extends TestCase
             'IPv6 with the port' => ['http://[2001:db8::2]:8080/a.csv', true],
             'IPv6 without port' => ['http://[2001:db8::2]/a.csv', false],
             'other IPv6 address' => ['https://[2001:db8::3]/a.csv', false],
+            'wildcard ending in a dot with the port' => ['https://files.example.net:8080/a.csv', true],
+            'wildcard ending in a dot with the port, trailing dot in URL' => ['https://files.example.net.:8080/a.csv', true],
+            'wildcard ending in a dot without port' => ['https://files.example.net/a.csv', false],
+            'wildcard ending in a dot with other port' => ['https://files.example.net:8081/a.csv', false],
         ];
     }
 
@@ -174,7 +181,7 @@ class HttpResourceLoaderTest extends TestCase
         $subject = new HttpResourceLoader(
             $this->createStub(ClientInterface::class),
             $this->createStub(RequestFactoryInterface::class),
-            ['data.example.org:8443', '*.example.com:8080', '[2001:db8::1]', '[2001:DB8::2]:8080']
+            ['data.example.org:8443', '*.example.com:8080', '[2001:db8::1]', '[2001:DB8::2]:8080', '*.example.net.:8080']
         );
 
         self::assertSame($expected, $subject->isHostAllowed($location));
@@ -209,6 +216,47 @@ class HttpResourceLoaderTest extends TestCase
         $this->expectExceptionCode(HttpResourceLoader::ERROR_HOST_NOT_ALLOWED);
 
         (new HttpResourceLoader($client, $this->requestFactory(), ['example.org']))->open('https://example.org:8443/a.csv');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function malformedEntryProvider(): array
+    {
+        return [
+            'empty port' => ['example.org:'],
+            'port that is not a number' => ['example.org:abc'],
+            'IPv6 without brackets' => ['2001:db8::1'],
+            'URL instead of a host' => ['https://example.org/'],
+            'asterisk' => ['*'],
+        ];
+    }
+
+    #[DataProvider('malformedEntryProvider')]
+    public function testMalformedEntryNeverMatches(string $entry): void
+    {
+        $subject = new HttpResourceLoader(
+            $this->createStub(ClientInterface::class),
+            $this->createStub(RequestFactoryInterface::class),
+            [$entry]
+        );
+
+        foreach (['https://example.org/', 'http://example.org/', 'https://[2001:db8::1]/', 'https://example.net/'] as $location) {
+            self::assertFalse($subject->isHostAllowed($location), $location);
+        }
+    }
+
+    public function testDoesNotFollowSchemeRelativeRedirectToOtherPort(): void
+    {
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects(self::once())->method('sendRequest')
+            ->willReturn($this->response(302, new TemporaryStream(), '//example.org:6379/a.csv'));
+
+        $this->expectException(MissingResourceException::class);
+        $this->expectExceptionCode(HttpResourceLoader::ERROR_HOST_NOT_ALLOWED);
+        $this->expectExceptionMessage('a redirect leads to a host that is not allowed');
+
+        (new HttpResourceLoader($client, $this->requestFactory(), ['example.org']))->open('https://example.org/a.csv');
     }
 
     public function testDoesNotFollowRedirectToOtherPort(): void
