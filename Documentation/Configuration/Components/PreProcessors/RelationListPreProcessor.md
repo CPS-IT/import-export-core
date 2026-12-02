@@ -54,7 +54,7 @@ them to the target IDs.
 | `localField` | string | `uid_local` | no | Column of the relation table referring to the record. |
 | `foreignField` | string | `uid_foreign` | no | Column of the relation table with the related ID. |
 | `sortField` | string | `sorting` | no | Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`. |
-| `where` | map of column => value | | no | Further conditions, combined with AND: a scalar means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored. |
+| `where` | map of column => value | | no | Further conditions, combined with AND: a scalar means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored and reported as warning 1794700031, see below. |
 | `separator` | string | | no | If set, the IDs are joined to a string. Must not be empty. Without it, the field receives a list. |
 | `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
 
@@ -62,6 +62,16 @@ Table and column names must consist of letters, digits and `_`, and must not
 start with a digit. They are quoted in the query. An invalid configuration
 throws an `InvalidConfigurationException` (code 1451659793) when the task is
 created.
+
+## Messages
+
+| Code | Type | When |
+|---|---|---|
+| 1794700031 | warning message | `where` has a condition on `localField`. The condition is ignored, since `localField` is compared with the ID of the record. Reported once, when the first record is processed. |
+
+To restrict the rows by the record, use `idField` and `localField`. To
+filter by another column, add a condition on that column to `where`. The
+configuration stays valid, so existing tasks keep working.
 
 ## Simple example
 

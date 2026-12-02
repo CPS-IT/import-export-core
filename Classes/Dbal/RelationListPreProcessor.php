@@ -17,6 +17,9 @@ namespace CPSIT\ImportExportCore\Dbal;
 
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
+use CPSIT\ImportExportCore\LoggingInterface;
+use CPSIT\ImportExportCore\LoggingTrait;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
@@ -36,13 +39,20 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * - `localField` (string, default `uid_local`): column referring to the record
  * - `foreignField` (string, default `uid_foreign`): column with the related ID
  * - `sortField` (string, default `sorting`): order of the IDs; '' for none
- * - `where` (map of field => value): further conditions, e.g. `fieldname`
+ * - `where` (map of field => value): further conditions, e.g. `fieldname`.
+ *   A condition on `localField` is ignored, since `localField` is compared
+ *   with the ID of the record; this is reported once as warning 1794700031.
  * - `separator` (string): if set, the IDs are joined to a string; otherwise
  *   the field receives a list
  */
-final class RelationListPreProcessor implements PreProcessorInterface, ConfigurableInterface
+final class RelationListPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait;
+    use LoggingTrait;
+
+    public const int WARNING_LOCAL_FIELD_CONDITION = 1794700031;
+
+    private bool $localFieldConditionReported = false;
 
     public function __construct(private readonly ConnectionProviderInterface $connectionProvider)
     {
@@ -77,6 +87,7 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
     public function process(array $record): array
     {
         $configuration = $this->configuration;
+        $this->reportLocalFieldCondition();
         /** @var string $targetField */
         $targetField = $configuration['targetField'];
         $separator = $configuration['separator'] ?? null;
@@ -86,6 +97,32 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
         $record[$targetField] = \is_string($separator) ? implode($separator, $ids) : $ids;
 
         return $record;
+    }
+
+    /**
+     * Reports a condition on `localField` in `where` once. It is ignored, as
+     * `localField` is compared with the ID of the record.
+     */
+    private function reportLocalFieldCondition(): void
+    {
+        if ($this->localFieldConditionReported) {
+            return;
+        }
+        $this->localFieldConditionReported = true;
+        $localField = (string)($this->configuration['localField'] ?? 'uid_local');
+        $where = $this->configuration['where'] ?? [];
+        if (!\is_array($where) || !\array_key_exists($localField, $where)) {
+            return;
+        }
+        $this->logMessage(
+            'Ignored condition',
+            \sprintf(
+                'The condition on "%s" in `where` is ignored. This column is compared with the ID of the record (`idField`).',
+                $localField
+            ),
+            Message::SEVERITY_WARNING,
+            self::WARNING_LOCAL_FIELD_CONDITION
+        );
     }
 
     /**
