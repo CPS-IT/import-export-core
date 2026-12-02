@@ -164,6 +164,47 @@ class DataSourceCSVTest extends TestCase
         self::assertStringContainsString('Row 4 of "a.csv" has 3 values', $messages[1]->getMessage());
     }
 
+    public function testReportsDuplicateColumnNamesInHeaderRow(): void
+    {
+        $this->loader->set('a.csv', "uid,title,uid,text,title,note\n1,One,2,Text,Two,Note\n3,Three,4,More,Four,\n");
+
+        self::assertSame(
+            [
+                ['uid' => '2', 'title' => 'Two', 'text' => 'Text', 'note' => 'Note'],
+                ['uid' => '4', 'title' => 'Four', 'text' => 'More', 'note' => ''],
+            ],
+            $this->read(['file' => 'a.csv'])
+        );
+        $messages = $this->subject->getAndPurgeMessages();
+        self::assertCount(1, $messages);
+        self::assertSame(DataSourceCSV::WARNING_DUPLICATE_COLUMNS, $messages[0]->getId());
+        self::assertSame(Message::SEVERITY_WARNING, $messages[0]->getSeverity());
+        self::assertStringContainsString(
+            'The header row of "a.csv" has duplicate column names: "uid", "title".',
+            $messages[0]->getMessage()
+        );
+    }
+
+    public function testDoesNotReportUniqueColumnNames(): void
+    {
+        $this->loader->set('a.csv', "uid,title\n1,One\n");
+
+        $this->read(['file' => 'a.csv']);
+
+        self::assertSame([], $this->subject->getAndPurgeMessages());
+    }
+
+    public function testDoesNotReportDuplicateColumnNamesInSkippedHeaderRow(): void
+    {
+        $this->loader->set('a.csv', "x,x\n1,One\n");
+
+        self::assertSame(
+            [['uid' => '1', 'title' => 'One']],
+            $this->read(['file' => 'a.csv', 'fields' => 'uid,title', 'header' => true])
+        );
+        self::assertSame([], $this->subject->getAndPurgeMessages());
+    }
+
     public function testThrowsForRowWithWrongNumberOfValuesInStrictMode(): void
     {
         $this->loader->set('a.csv', "uid,title\n1,One\n\n2\n");
