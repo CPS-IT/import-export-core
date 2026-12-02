@@ -52,6 +52,32 @@ class ExpressionEvaluatorTest extends TestCase
         $this->subject->evaluate("record['type'] ==", ['record' => []]);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidExpressionProvider(): iterable
+    {
+        yield 'syntax error' => ["record['type'] =="];
+        yield 'unknown variable' => ["unknown['type']"];
+        yield 'unknown function' => ["capitalize(record['type'])"];
+    }
+
+    #[DataProvider('invalidExpressionProvider')]
+    public function testParseThrowsExceptionForInvalidExpression(string $expression): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ExpressionEvaluator::ERROR_INVALID_EXPRESSION);
+
+        $this->subject->parse($expression, ['record']);
+    }
+
+    public function testParseAcceptsValidExpression(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $this->subject->parse("upper(record['title'] ?? '') ~ record.title ~ (1..3)[0]", ['record']);
+    }
+
     public function testEvaluateThrowsExceptionForUnknownVariable(): void
     {
         $this->expectException(InvalidConfigurationException::class);

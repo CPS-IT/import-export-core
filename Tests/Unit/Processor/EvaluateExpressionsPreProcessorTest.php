@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Tests\Unit\Processor;
 
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
+use CPSIT\ImportExportCore\Expression\ExpressionEvaluator;
 use CPSIT\ImportExportCore\Expression\ExpressionEvaluatorInterface;
 use CPSIT\ImportExportCore\Processor\EvaluateExpressionsPreProcessor;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -61,11 +62,49 @@ class EvaluateExpressionsPreProcessorTest extends TestCase
         self::assertSame(['first' => 'a', 'second' => 'ab'], $record);
     }
 
-    public function testThrowsExceptionForInvalidExpression(): void
+    public function testThrowsExceptionForExpressionFailingAtEvaluation(): void
     {
         $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ExpressionEvaluator::ERROR_EVALUATION_FAILED);
 
-        $this->createSubject(['title' => "record['title'] ~"])->process(['title' => 'foo']);
+        $this->createSubject(['title' => 'record.title'])->process(['title' => 'foo']);
+    }
+
+    public function testRejectsSyntaxErrorBeforeAnyRecordIsProcessed(): void
+    {
+        $expression = "record['title'] ~";
+        try {
+            (new EvaluateExpressionsPreProcessor())->setConfiguration(['fields' => ['title' => $expression]]);
+            self::fail('Expected an InvalidConfigurationException');
+        } catch (InvalidConfigurationException $exception) {
+            self::assertSame(1451659793, $exception->getCode());
+            self::assertStringContainsString($expression, $exception->getMessage());
+            $previous = $exception->getPrevious();
+            self::assertInstanceOf(InvalidConfigurationException::class, $previous);
+            self::assertSame(ExpressionEvaluator::ERROR_INVALID_EXPRESSION, $previous->getCode());
+        }
+    }
+
+    public function testAcceptsValidExpressions(): void
+    {
+        $configuration = ['fields' => [
+            'title' => "upper(trim(record['title'] ?? '')) ~ ' (' ~ date('Y', record['starttime']) ~ ')'",
+            'hidden' => "record['status'] in ['archived', 'deleted'] ? 1 : 0",
+            'year' => "strtotime(lower(record['date']))",
+        ]];
+
+        self::assertTrue((new EvaluateExpressionsPreProcessor())->isConfigurationValid($configuration));
+    }
+
+    public function testDoesNotParseExpressionsWithCustomExpressionEvaluator(): void
+    {
+        $expressionEvaluator = $this->createMock(ExpressionEvaluatorInterface::class);
+        $expressionEvaluator->expects(self::never())->method(self::anything());
+
+        self::assertTrue(
+            (new EvaluateExpressionsPreProcessor($expressionEvaluator))
+                ->isConfigurationValid(['fields' => ['title' => 'custom syntax']])
+        );
     }
 
     public function testUsesGivenExpressionEvaluator(): void
@@ -91,6 +130,9 @@ class EvaluateExpressionsPreProcessorTest extends TestCase
         yield 'numeric field name' => [['fields' => ["record['title']"]]];
         yield 'expression not a string' => [['fields' => ['title' => ['foo']]]];
         yield 'empty expression' => [['fields' => ['title' => ' ']]];
+        yield 'syntax error' => [['fields' => ['title' => "record['title'] ~"]]];
+        yield 'unknown variable' => [['fields' => ['title' => "recrod['title']"]]];
+        yield 'unknown function' => [['fields' => ['title' => "capitalize(record['title'])"]]];
     }
 
     /**

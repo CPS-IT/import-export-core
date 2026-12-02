@@ -67,6 +67,10 @@ Errors raise an `InvalidConfigurationException`:
 | `ERROR_EVALUATION_FAILED` (1795400001) | error while evaluating, e.g. a property of an array (`record.title` instead of `record['title']`), a method of null, or an argument of the wrong type |
 | `ERROR_RANGE_TOO_LARGE` (1795400002) | a range (`a..b`) with more elements than the maximum (constructor argument `maximumRangeSize`, default 10000) |
 
+`parse($expression, $variableNames)` checks an expression without evaluating
+it and throws `ERROR_INVALID_EXPRESSION` for the same errors. Pass the names
+of the variables `evaluate()` gets later, e.g. `['record']`.
+
 A missing array key (`record['missing']`) evaluates to null without a PHP
 warning; `record['missing'] ?? 'default'` gives a default value. `upper`,
 `lower` and `trim` return `''` for null, `strtotime` returns false.
