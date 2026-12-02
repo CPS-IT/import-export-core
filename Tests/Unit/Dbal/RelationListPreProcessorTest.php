@@ -75,10 +75,23 @@ class RelationListPreProcessorTest extends TestCase
         self::assertCount(1, $messages);
         self::assertSame(RelationListPreProcessor::WARNING_LOCAL_FIELD_CONDITION, $messages[0]->getId());
         self::assertSame(Message::SEVERITY_WARNING, $messages[0]->getSeverity());
-        self::assertStringContainsString('The condition on "uid_local" in `where` is ignored', $messages[0]->getMessage());
+        self::assertStringContainsString('The condition on "uid_local" in where for table "event_genre_mm" is ignored.', $messages[0]->getMessage());
 
         self::assertSame(['uid' => 2, 'genre' => ['7']], $subject->process(['uid' => 2]));
         self::assertSame([], $subject->getAndPurgeMessages());
+    }
+
+    public function testReportsConditionOnLocalFieldAgainAfterNewConfiguration(): void
+    {
+        $configuration = ['connection' => 'legacy', 'table' => 'event_genre_mm', 'targetField' => 'genre', 'where' => ['uid_local' => 2]];
+        $subject = $this->createSubject($configuration);
+        $subject->process(['uid' => 1]);
+        $subject->getAndPurgeMessages();
+
+        $subject->setConfiguration($configuration);
+        $subject->process(['uid' => 1]);
+
+        self::assertCount(1, $subject->getAndPurgeMessages());
     }
 
     public function testDoesNotReportConditionsOnOtherFields(): void
@@ -109,6 +122,13 @@ class RelationListPreProcessorTest extends TestCase
         self::assertSame('50,70', $record['genre']);
     }
 
+    public function testAcceptsConditionOnLocalField(): void
+    {
+        self::assertTrue(
+            (new RelationListPreProcessor($this->connections))->isConfigurationValid(['table' => 'mm', 'targetField' => 'genre', 'where' => ['uid_local' => 1]])
+        );
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */
@@ -121,13 +141,6 @@ class RelationListPreProcessorTest extends TestCase
         yield 'invalid where' => [['table' => 'mm', 'targetField' => 'genre', 'where' => ['a b' => 1]]];
         yield 'empty separator' => [['table' => 'mm', 'targetField' => 'genre', 'separator' => '']];
         yield 'empty connection' => [['table' => 'mm', 'targetField' => 'genre', 'connection' => '']];
-    }
-
-    public function testAcceptsConditionOnLocalField(): void
-    {
-        self::assertTrue(
-            (new RelationListPreProcessor($this->connections))->isConfigurationValid(['table' => 'mm', 'targetField' => 'genre', 'where' => ['uid_local' => 1]])
-        );
     }
 
     /**

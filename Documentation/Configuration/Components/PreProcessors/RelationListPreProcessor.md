@@ -63,11 +63,12 @@ start with a digit. They are quoted in the query. An invalid configuration
 throws an `InvalidConfigurationException` (code 1451659793) when the task is
 created.
 
-## Messages
+## Messages and errors
 
 | Code | Type | When |
 |---|---|---|
-| 1794700031 | warning message | `where` has a condition on `localField`. The condition is ignored, since `localField` is compared with the ID of the record. Reported once, when the first record is processed. |
+| 1794700031 | warning message | `where` has a condition on `localField`. The condition is ignored, since `localField` is compared with the ID of the record. Reported once per configuration, when the first record is processed. |
+| 1451659793 | `InvalidConfigurationException` | The configuration is not valid. Thrown when the task is created. |
 
 To restrict the rows by the record, use `idField` and `localField`. To
 filter by another column, add a condition on that column to `where`. The

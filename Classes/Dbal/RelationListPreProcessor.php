@@ -41,13 +41,16 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * - `sortField` (string, default `sorting`): order of the IDs; '' for none
  * - `where` (map of field => value): further conditions, e.g. `fieldname`.
  *   A condition on `localField` is ignored, since `localField` is compared
- *   with the ID of the record; this is reported once as warning 1794700031.
+ *   with the ID of the record; this is reported once per configuration as
+ *   warning 1794700031, when the first record is processed.
  * - `separator` (string): if set, the IDs are joined to a string; otherwise
  *   the field receives a list
  */
 final class RelationListPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
-    use ConfigurableTrait;
+    use ConfigurableTrait {
+        setConfiguration as private setValidConfiguration;
+    }
     use LoggingTrait;
 
     public const int WARNING_LOCAL_FIELD_CONDITION = 1794700031;
@@ -56,6 +59,16 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
 
     public function __construct(private readonly ConnectionProviderInterface $connectionProvider)
     {
+    }
+
+    /**
+     * Sets the configuration if it is valid; a condition on `localField` in
+     * `where` is reported again for the new configuration.
+     */
+    public function setConfiguration(array $configuration): void
+    {
+        $this->setValidConfiguration($configuration);
+        $this->localFieldConditionReported = false;
     }
 
     public function isConfigurationValid(array $configuration): bool
@@ -100,7 +113,8 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
     }
 
     /**
-     * Reports a condition on `localField` in `where` once. It is ignored, as
+     * Reports a condition on `localField` in `where` once per configuration.
+     * It is ignored, as
      * `localField` is compared with the ID of the record.
      */
     private function reportLocalFieldCondition(): void
@@ -117,8 +131,9 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
         $this->logMessage(
             'Ignored condition',
             \sprintf(
-                'The condition on "%s" in `where` is ignored. This column is compared with the ID of the record (`idField`).',
-                $localField
+                'The condition on "%s" in where for table "%s" is ignored. This column is compared with the ID of the record.',
+                $localField,
+                (string)($this->configuration['table'] ?? '')
             ),
             Message::SEVERITY_WARNING,
             self::WARNING_LOCAL_FIELD_CONDITION
