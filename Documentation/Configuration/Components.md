@@ -238,10 +238,11 @@ Configuration:
 
 - `fields` (map of field => options, required, not empty). Options:
   - `str_replace`: `{search: string, replace: string}`
-  - `stripslashes`, `strip_emptytags` (removes empty HTML elements),
-    `strip_tags`, `htmlspecialchars`, `strip_spaces` (removes all
-    whitespace), `trim`, `ltrim`, `rtrim`, `strtolower`, `strtoupper`:
-    enabled unless the value is false
+  - `stripslashes`, `strip_emptytags` (removes empty HTML elements in
+    one pass, so an element that becomes empty is kept), `strip_tags`,
+    `htmlspecialchars`, `strip_spaces` (removes all whitespace), `trim`,
+    `ltrim`, `rtrim`, `strtolower`, `strtoupper`: enabled unless the value
+    is false
 
 ### EvaluateExpressionsPreProcessor
 

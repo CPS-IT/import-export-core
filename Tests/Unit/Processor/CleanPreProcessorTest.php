@@ -55,6 +55,22 @@ final class CleanPreProcessorTest extends TestCase
             '<p>text</p><p></p><span class="x"> </span><br/>',
             '<p>text</p><br/>',
         ];
+        yield 'strip_emptytags with single-quoted attributes' => [
+            ['strip_emptytags' => true],
+            "<p class='y'></p><a href='x' title=\"t\"> </a><p class='y'>text</p>",
+            "<p class='y'>text</p>",
+        ];
+        yield 'strip_emptytags removes one level of nesting only' => [
+            ['strip_emptytags' => true],
+            '<div><span></span></div>',
+            '<div></div>',
+        ];
+        $manyAttributes = '<div' . str_repeat(' a="x"', 16) . '>Text</div>';
+        yield 'strip_emptytags keeps a non-empty element with many attributes' => [
+            ['strip_emptytags' => true],
+            $manyAttributes,
+            $manyAttributes,
+        ];
         yield 'strip_emptytags keeps whitespace-only strings' => [['strip_emptytags' => true], '   ', '   '];
         yield 'strip_tags' => [['strip_tags' => true], '<p>Hello <b>World</b></p>', 'Hello World'];
         yield 'htmlspecialchars' => [
@@ -90,6 +106,21 @@ final class CleanPreProcessorTest extends TestCase
     public function testAppliesOptions(array $options, string $value, string $expected): void
     {
         self::assertSame(['foo' => $expected], self::process(['foo' => $options], ['foo' => $value]));
+    }
+
+    public function testKeepsValueIfStripEmptytagsFails(): void
+    {
+        $jit = \ini_get('pcre.jit');
+        $backtrackLimit = \ini_get('pcre.backtrack_limit');
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '1');
+        try {
+            $value = '<p class="x"></p><p>text</p>';
+            self::assertSame(['foo' => $value], self::process(['foo' => ['strip_emptytags' => true]], ['foo' => $value]));
+        } finally {
+            ini_set('pcre.jit', (string)$jit);
+            ini_set('pcre.backtrack_limit', (string)$backtrackLimit);
+        }
     }
 
     public function testCleansSeveralFields(): void
