@@ -18,11 +18,11 @@ These fields are kept as they are:
 * with `child`: a field without that key, or whose key holds neither an
   array nor a string
 
-The values of the array should be strings or numbers. If the array holds a
-nested array, the field is kept as it is and the error 1796169600 (`Nested
-array`) is logged with the field name. The other fields are still joined,
-and the record is passed on. Before version 0.7.2 a nested array was joined
-as the text `Array`, with a PHP warning.
+The values of the array should be strings or numbers. A nested array is
+joined as the text `Array`, and the warning 1796169600 (`Nested array`) is
+logged with the field name. A configuration can react to it with
+`hasMessage: '1796169600'`. Before version 0.7.2 PHP also emitted an
+"Array to string conversion" warning.
 
 The pre-processor replaces `ImplodeArray` of t3import_export.
 

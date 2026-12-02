@@ -108,12 +108,12 @@ final class ImplodeArrayPreProcessorTest extends TestCase
         yield 'nested array' => [
             ['foo' => [], 'bar' => []],
             ['foo' => ['a', ['b'], 'c'], 'bar' => ['d', 'e']],
-            ['foo' => ['a', ['b'], 'c'], 'bar' => 'd,e'],
+            ['foo' => 'a,Array,c', 'bar' => 'd,e'],
         ];
         yield 'nested array in child' => [
             ['foo' => ['child' => 'tag']],
             ['foo' => ['tag' => ['a', ['b']]]],
-            ['foo' => ['tag' => ['a', ['b']]]],
+            ['foo' => 'a,Array'],
         ];
     }
 
@@ -123,7 +123,7 @@ final class ImplodeArrayPreProcessorTest extends TestCase
      * @param array<mixed> $expected
      */
     #[DataProvider('nestedArrayProvider')]
-    public function testKeepsFieldWithNestedArrayAndLogsError(array $fields, array $record, array $expected): void
+    public function testJoinsNestedArrayAsTextAndLogsWarning(array $fields, array $record, array $expected): void
     {
         $subject = new ImplodeArrayPreProcessor();
         $subject->setConfiguration(['fields' => $fields]);
@@ -131,8 +131,8 @@ final class ImplodeArrayPreProcessorTest extends TestCase
         self::assertSame($expected, $subject->process($record));
         $messages = $subject->getMessages();
         self::assertCount(1, $messages);
-        self::assertSame(ImplodeArrayPreProcessor::ERROR_NESTED_ARRAY, $messages[0]->getId());
-        self::assertSame(Message::SEVERITY_ERROR, $messages[0]->getSeverity());
+        self::assertSame(ImplodeArrayPreProcessor::WARNING_NESTED_ARRAY, $messages[0]->getId());
+        self::assertSame(Message::SEVERITY_WARNING, $messages[0]->getSeverity());
         self::assertStringContainsString('"foo"', $messages[0]->getMessage());
     }
 
