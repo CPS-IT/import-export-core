@@ -28,6 +28,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 use CPSIT\ImportExportCore\Pipeline\TaskContext;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Checkpoint;
+use CPSIT\ImportExportCore\State\CheckpointStoreInterface;
 use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -251,15 +252,57 @@ class DataTransferProcessorFailureTest extends TestCase
             }
         };
         $task = $this->createTask($source, $this->createTarget());
+        $checkpoints = new InMemoryCheckpointStore();
+        $checkpoints->save(new Checkpoint('task', 1, 0));
 
         try {
-            (new DataTransferProcessor())->process($task);
+            (new DataTransferProcessor(checkpointStore: $checkpoints))->process($task);
             self::fail('The exception should be passed on.');
         } catch (\RuntimeException $exception) {
             self::assertSame($error, $exception);
         }
 
         self::assertSame(['target persistAll', 'target fail: Complete broken', 'source fail: Complete broken'], $this->log);
+        // The source did not complete: the checkpoint is kept.
+        self::assertFalse($checkpoints->get('task')->isInitial());
+    }
+
+    public function testExceptionOfCheckpointStoreDoesNotHideFinisherException(): void
+    {
+        $error = new \RuntimeException('Finisher broken');
+        $task = $this->createTask($this->createSource(), $this->createTarget());
+        $task->setFinishers([$this->failingFinisher($error)]);
+        $checkpoints = new class implements CheckpointStoreInterface {
+            public function get(string $taskKey): Checkpoint
+            {
+                return new Checkpoint($taskKey);
+            }
+
+            public function save(Checkpoint $checkpoint): void
+            {
+            }
+
+            public function clear(string $taskKey): void
+            {
+                throw new \LogicException('Store unavailable');
+            }
+        };
+        $result = new TaskResult();
+
+        try {
+            (new DataTransferProcessor(checkpointStore: $checkpoints))->process($task, $result);
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(
+            ['target persistAll', 'source complete', 'target fail: Finisher broken', 'source fail: Finisher broken'],
+            $this->log
+        );
+        self::assertTrue($result->hasMessageWithId(DataTransferProcessor::ERROR_CHECKPOINT_CLEAR_THREW));
+        $messages = array_map(static fn ($message): string => $message->getMessage(), $result->getMessages());
+        self::assertStringContainsString('LogicException: Store unavailable', implode("\n", $messages));
     }
 
     public function testNotifiesSourceAndTargetOnError(): void

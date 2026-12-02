@@ -94,7 +94,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * If an exception ends a task, the target and then the source get `fail()` if
  * they implement `FailureAwareInterface`, before the exception is passed on.
  * If a finisher throws, the checkpoint is cleared first, since all records
- * were written; `TaskFinished` is not dispatched then.
+ * were written; `TaskFinished` is not dispatched then. An exception thrown
+ * while clearing it is added to the result as error message, and the
+ * exception of the finisher is passed on.
  */
 class DataTransferProcessor implements TransferProcessorInterface
 {
@@ -104,6 +106,12 @@ class DataTransferProcessor implements TransferProcessorInterface
      * Message ID: `fail()` of a source or target threw an exception.
      */
     public const int ERROR_FAIL_THREW = 1794800001;
+
+    /**
+     * Message ID: clearing the checkpoint after a finisher failed threw an
+     * exception.
+     */
+    public const int ERROR_CHECKPOINT_CLEAR_THREW = 1794800002;
 
     /**
      * Records read in advance, by task key
@@ -280,7 +288,7 @@ class DataTransferProcessor implements TransferProcessorInterface
             $this->processFinishers($task, $context);
         } catch (\Throwable $error) {
             // All records were written: a resumed run would skip them.
-            $this->checkpointStore->clear($key);
+            $this->clearCheckpointAfterFinisherFailure($key, $result);
 
             throw $error;
         }
@@ -288,6 +296,30 @@ class DataTransferProcessor implements TransferProcessorInterface
         $this->eventDispatcher->dispatch(new TaskFinished($task, $key, $recordCount, $result));
 
         return $result;
+    }
+
+    /**
+     * Clears the checkpoint after a finisher threw. An exception of the
+     * checkpoint store is added to the result as error message, so that it
+     * does not replace the exception of the finisher.
+     */
+    protected function clearCheckpointAfterFinisherFailure(string $key, ResultInterface $result): void
+    {
+        try {
+            $this->checkpointStore->clear($key);
+        } catch (\Throwable $clearError) {
+            $result->addMessages([new Message(
+                \sprintf(
+                    '%s::clear() threw %s: %s',
+                    $this->checkpointStore::class,
+                    $clearError::class,
+                    $clearError->getMessage()
+                ),
+                'Failure handling',
+                Message::SEVERITY_ERROR,
+                self::ERROR_CHECKPOINT_CLEAR_THREW
+            )]);
+        }
     }
 
     /**

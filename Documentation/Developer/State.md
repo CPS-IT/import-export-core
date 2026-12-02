@@ -106,7 +106,8 @@ source.
 * After each batch, the processor saves a checkpoint, if the target is batch
   aware (`BatchAwareInterface`). Other targets may hold records until
   `persistAll()`, so their progress is not known.
-* When the task completed, its checkpoint is cleared.
+* When the task completed, or when a finisher threw, its checkpoint is
+  cleared.
 * When a task starts with a checkpoint, it resumes: a
   `ResumableSourceInterface` source continues from the stored cursor; other
   sources are read from the beginning, and the records already processed are
