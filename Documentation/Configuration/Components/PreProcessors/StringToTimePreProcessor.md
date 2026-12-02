@@ -23,7 +23,8 @@ they are added with `null` if they are missing there. Child rows that are
 not arrays, and `multipleRowFields` that are missing or hold no array, are
 skipped.
 
-The timestamp 0 (`1970-01-01 00:00:00 UTC`) also becomes `null`.
+A date that converts to the timestamp 0 (`1970-01-01 00:00:00 UTC`) gives
+`0`. Before version 0.7.2 it became `null`.
 
 The pre-processor replaces `StringToTime` of t3import_export.
 
