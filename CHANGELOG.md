@@ -12,7 +12,8 @@ a new minor version may contain breaking changes.
   a `DataSourceQueue`. Before, if the target was batch aware and the
   processor had a checkpoint store, the run after a failed run skipped as
   many of its newly claimed items as the failed run had processed, and marked
-  them as finished without writing them
+  them as finished without writing them. A checkpoint left by 0.7.0 or 0.7.1
+  for a queue task is ignored and removed after the next successful run
   ([#142](https://github.com/CPS-IT/import-export-core/issues/142))
 
 ## 0.7.1 - 2026-12-02
