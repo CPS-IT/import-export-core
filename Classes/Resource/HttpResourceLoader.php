@@ -29,13 +29,25 @@ use Psr\Http\Message\StreamInterface;
  * Loading URLs is not enabled by default: an application adds this loader
  * explicitly, e.g. to a {@see DelegatingResourceLoader}. A configuration can
  * then make the application request any URL the client reaches. Pass the
- * hosts that are needed as `$allowedHosts`: `example.org` allows this host,
- * `*.example.org` its subdomains. Requests to other hosts throw a
- * `MissingResourceException` before they are sent.
+ * hosts that are needed as `$allowedHosts`:
+ *
+ * - `example.org`: this host with the default port of the scheme (80 for
+ *   http, 443 for https)
+ * - `example.org:8080`: this host with port 8080 only
+ * - `*.example.org`, `*.example.org:8080`: the subdomains of example.org, with
+ *   the default port or the given port
+ * - `[2001:db8::1]`, `[2001:db8::1]:8080`: an IPv6 address in brackets
+ *
+ * Malformed entries (e.g. `example.org:`, `example.org:abc`, an IPv6 address
+ * without brackets or a URL instead of a host) are not rejected and never
+ * match; `*` has no special meaning and does not allow all hosts.
+ *
+ * Requests to other hosts or ports throw a `MissingResourceException` before
+ * they are sent.
  *
  * Redirects (301, 302, 303, 307, 308) are followed by the loader, at most
  * `MAX_REDIRECTS`, with a GET request. The target of each redirect must be an
- * http(s) URL with an allowed host as well; the port may change. A redirect
+ * http(s) URL with an allowed host and port as well. A redirect
  * from https to http is not followed. Default headers of the client are sent
  * with every request, also to the target of a redirect.
  *
@@ -57,14 +69,16 @@ final class HttpResourceLoader implements ResourceLoaderInterface
     private const array REDIRECT_STATUS = [301, 302, 303, 307, 308];
 
     /**
-     * @var list<string>|null
+     * @var list<array{host: string, port: int|null}>|null
      */
     private readonly ?array $allowedHosts;
 
     /**
      * @param list<string>|null $allowedHosts hosts that may be requested,
+     *                                        `host` (default port of the
+     *                                        scheme), `host:port`,
      *                                        `*.example.org` for subdomains;
-     *                                        null: all hosts
+     *                                        null: all hosts and ports
      */
     public function __construct(
         private readonly ClientInterface $client,
@@ -73,9 +87,17 @@ final class HttpResourceLoader implements ResourceLoaderInterface
     ) {
         $this->allowedHosts = $allowedHosts === null
             ? null
-            : array_map(static fn (string $host): string => strtolower(trim($host)), $allowedHosts);
+            : array_map(static fn (string $host): array => self::parseAllowedHost($host), $allowedHosts);
     }
 
+    /**
+     * Whether the host and port of a URL are allowed. An entry without port
+     * allows only the default port of the scheme (80 for http, 443 for
+     * https), also when the URL names it explicitly.
+     *
+     * Only host and port are checked. Callers check the scheme with
+     * `supports()` first: any scheme other than https is treated as port 80.
+     */
     public function isHostAllowed(string $location): bool
     {
         if ($this->allowedHosts === null) {
@@ -85,15 +107,33 @@ final class HttpResourceLoader implements ResourceLoaderInterface
         if ($host === '') {
             return false;
         }
+        $defaultPort = strtolower((string)parse_url($location, PHP_URL_SCHEME)) === 'https' ? 443 : 80;
+        $port = parse_url($location, PHP_URL_PORT) ?? $defaultPort;
         foreach ($this->allowedHosts as $allowedHost) {
-            if ($host === $allowedHost
-                || (str_starts_with($allowedHost, '*.') && str_ends_with($host, substr($allowedHost, 1)))
-            ) {
+            $hostMatches = $host === $allowedHost['host']
+                || (str_starts_with($allowedHost['host'], '*.') && str_ends_with($host, substr($allowedHost['host'], 1)));
+            if ($hostMatches && $port === ($allowedHost['port'] ?? $defaultPort)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Splits an entry of `$allowedHosts` into host and port. An IPv6 address
+     * has to be written in brackets to be combined with a port.
+     *
+     * @return array{host: string, port: int|null}
+     */
+    private static function parseAllowedHost(string $allowedHost): array
+    {
+        $allowedHost = strtolower(trim($allowedHost));
+        if (preg_match('/^(\[[^\]]+\]|[^:\[\]]+):(\d+)$/', $allowedHost, $matches) === 1) {
+            return ['host' => rtrim($matches[1], '.'), 'port' => (int)$matches[2]];
+        }
+
+        return ['host' => rtrim($allowedHost, '.'), 'port' => null];
     }
 
     public function supports(string $location): bool

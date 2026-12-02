@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## Unreleased
+
+### Security
+
+* `HttpResourceLoader` checks the port of the URL and of each redirect target
+  against `$allowedHosts`. An entry `host` or `*.domain` allows only the
+  default port of the scheme (80 for `http`, 443 for `https`); an entry
+  `host:port` or `*.domain:port` allows only that port. Before, only the host
+  was checked and any port was allowed. See [UPGRADE.md](UPGRADE.md).
+
 ## 0.7.0 - 2026-11-23
 
 ### Added
