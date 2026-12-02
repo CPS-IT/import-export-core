@@ -45,13 +45,17 @@ error, an unknown variable (only `record` is available) or an unknown
 function makes the configuration invalid: the exception (code 1451659793)
 names the expression and the error, and its previous exception has the code
 1794172347. A task with such an expression is refused even if the source has
-no records.
+no records. Functions of your own must be registered on an injected
+`ExpressionLanguage` before the task is configured, because Symfony refuses
+new functions after the first parse.
+
+A custom `ExpressionEvaluatorInterface` is not asked in advance; it reports
+all its errors, including syntax errors, when the first record is processed.
 
 Other errors are found when a record is processed:
 
 | Exception | Code | When |
 |---|---|---|
-| `InvalidConfigurationException` | 1794172347 | Only with a custom `ExpressionEvaluatorInterface`, whose expressions are not parsed in advance: the expression has a syntax error, or uses an unknown variable or function. |
 | `InvalidConfigurationException` | 1795400001 | The expression fails while it is evaluated, e.g. `record.title` on an array, or a function gets an argument of the wrong type. |
 | `InvalidConfigurationException` | 1795400002 | A range (`1..n`) has more than 10000 elements. |
 
