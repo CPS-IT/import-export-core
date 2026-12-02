@@ -17,6 +17,10 @@ The file is read row by row, so large files are not held in memory. Details:
   error 1795200501, with its row number. With `strict`, it ends the task
   with a `ParseException` instead. Row numbers count the rows of the file,
   including the header and empty rows.
+* If the header row has duplicate column names, only the last column of
+  each name is used; the values of the other columns are not in the
+  record. This is reported once as warning 1795200504, with the names. To
+  read all columns, name them with `fields` and `header: true`.
 
 The source is resumable: the cursor holds the number and the byte position
 of the last record read. If a task is interrupted, the next run continues
@@ -70,6 +74,7 @@ missing.
 |---|---|---|
 | 1795200501 | error message | A row has a wrong number of values. The row is skipped. |
 | 1795200501 | `ParseException` | The same, with `strict: true`. The task ends. |
+| 1795200504 | warning message | The header row has duplicate column names. Only the last column of each name is used. |
 | 1795200801 | `InvalidConfigurationException` | `file` has a type that is not allowed. Thrown when the records are read. |
 | 1795200201 | `MissingResourceException` | The file does not exist or cannot be read, or the default loader got a `url`. Thrown when the records are read. |
 | 1795200101 | `MissingResourceException` | The path is not allowed, e.g. absolute or outside of the working directory (default loader). |

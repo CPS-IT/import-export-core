@@ -21,6 +21,7 @@ use CPSIT\ImportExportCore\Exception\MissingResourceException;
 use CPSIT\ImportExportCore\Exception\ParseException;
 use CPSIT\ImportExportCore\LoggingInterface;
 use CPSIT\ImportExportCore\LoggingTrait;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\ResumableSourceInterface;
 use CPSIT\ImportExportCore\Resource\FileResourceLoader;
@@ -37,6 +38,8 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * reported as error 1795200501 with its row number, or, with `strict`, ends
  * the task with a `ParseException`. Rows are counted in the file, including
  * the header and empty rows; a value with line breaks is part of one row.
+ * If the header row has duplicate column names, only the last column of each
+ * name is used; this is reported once as warning 1795200504 with the names.
  *
  * The source is resumable: the cursor holds the number and the position of
  * the last record read, so an interrupted task continues after it.
@@ -104,6 +107,7 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
     public const int ERROR_INVALID_ROW = 1795200501;
     public const int ERROR_INVALID_CURSOR = 1795200502;
     public const int ERROR_INVALID_CONFIGURATION = 1795200503;
+    public const int WARNING_DUPLICATE_COLUMNS = 1795200504;
 
     public const array ERROR_CODES = [
         self::ERROR_INVALID_ROW => [
@@ -183,7 +187,10 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
                 if ($row === null) {
                     return;
                 }
-                $fields ??= array_map(static fn (?string $value): string => (string)$value, $row);
+                if ($fields === null) {
+                    $fields = array_map(static fn (?string $value): string => (string)$value, $row);
+                    $this->reportDuplicateColumns($fields, $location);
+                }
             }
 
             $recordNumber = 0;
@@ -243,6 +250,30 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
     {
         $this->parseCursor($cursor);
         $this->resumeCursor = $cursor;
+    }
+
+    /**
+     * Reports duplicate column names of the header row as warning. Only the
+     * last column of each name is used.
+     *
+     * @param list<string> $fields
+     */
+    protected function reportDuplicateColumns(array $fields, string $location): void
+    {
+        $duplicates = array_keys(array_filter(array_count_values($fields), static fn (int $count): bool => $count > 1));
+        if ($duplicates === []) {
+            return;
+        }
+        $this->logMessage(
+            'Duplicate column names',
+            \sprintf(
+                'The header row of "%s" has duplicate column names: %s. Only the last column of each name is used.',
+                $location,
+                implode(', ', array_map(static fn (int|string $name): string => '"' . $name . '"', $duplicates))
+            ),
+            Message::SEVERITY_WARNING,
+            self::WARNING_DUPLICATE_COLUMNS
+        );
     }
 
     /**

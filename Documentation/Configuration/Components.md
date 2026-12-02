@@ -65,6 +65,8 @@ removed. A row with more or fewer values than fields is skipped and
 reported as error 1795200501 with its row number, or, with `strict`, ends
 the task with a `ParseException`. Rows are counted in the file, including
 the header and empty rows; a value with line breaks is part of one row.
+If the header row has duplicate column names, only the last column of each
+name is used; this is reported once as warning 1795200504 with the names.
 
 The source is resumable: the cursor holds the number and the position of
 the last record read, so an interrupted task continues after it.
