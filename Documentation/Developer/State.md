@@ -111,6 +111,8 @@ source.
   `ResumableSourceInterface` source continues from the stored cursor; other
   sources are read from the beginning, and the records already processed are
   skipped.
+* Tasks with a `DataSourceQueue` get no checkpoint: each run claims new
+  items, so the records of an earlier run are not read again.
 
 Initializers and finishers get the checkpoint the run started from in the
 `TaskContext` (`$context->resumedFrom`). An initializer that resets the target,

@@ -25,6 +25,7 @@ use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
+use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
 use CPSIT\ImportExportCore\Tests\Unit\Dbal\ConnectionFactoryTrait;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
@@ -52,11 +53,11 @@ class QueueToDbalFailureTest extends TestCase
         }
     }
 
-    private function createTask(int $failAtId): TransferTask
+    private function createTask(int $failAtId, int $limit = 4): TransferTask
     {
         $connections = new ConnectionRegistry(['default' => $this->connection]);
         $source = new DataSourceQueue($this->repository);
-        $source->setConfiguration(['identifier' => 'news', 'limit' => 4]);
+        $source->setConfiguration(['identifier' => 'news', 'limit' => $limit]);
         $target = new DataTargetDBAL($connections);
         $target->setConfiguration(['table' => 'news', 'key' => ['id']]);
         $task = new TransferTask();
@@ -114,6 +115,35 @@ class QueueToDbalFailureTest extends TestCase
         self::assertFalse($this->connection->isTransactionActive());
         self::assertSame(2, $this->countRows());
         self::assertSame(4, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    /**
+     * A queue source claims new items in each run, so a checkpoint of a failed
+     * run must not be applied to the next run: no claimed item may be skipped
+     * and marked as finished without being written.
+     */
+    public function testNextRunAfterFailureDoesNotSkipNewlyClaimedItems(): void
+    {
+        foreach ([5, 6] as $id) {
+            $this->repository->enqueue('news', ['id' => $id, 'title' => 'News ' . $id]);
+        }
+        $processor = new DataTransferProcessor(1, checkpointStore: new InMemoryCheckpointStore());
+
+        try {
+            $processor->process($this->createTask(3, 3), new TaskResult());
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException) {
+        }
+        self::assertSame(2, $this->countRows());
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Failed));
+
+        $result = $processor->process($this->createTask(0, 3), new TaskResult());
+
+        self::assertSame(3, $result->getStatistics()->getPersisted());
+        self::assertSame([1, 2, 4, 5, 6], array_map(intval(...), $this->connection->fetchFirstColumn('SELECT id FROM news ORDER BY id')));
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Failed));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
     }
 }

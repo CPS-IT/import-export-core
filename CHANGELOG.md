@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## Unreleased
+
+### Fixed
+
+* `DataTransferProcessor` neither saves nor uses a checkpoint for a task with
+  a `DataSourceQueue`. Before, if the target was batch aware and the
+  processor had a checkpoint store, the run after a failed run skipped as
+  many of its newly claimed items as the failed run had processed, and marked
+  them as finished without writing them
+  ([#142](https://github.com/CPS-IT/import-export-core/issues/142))
+
 ## 0.7.1 - 2026-12-02
 
 ### Security
