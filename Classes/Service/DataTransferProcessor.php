@@ -34,6 +34,7 @@ use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
+use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Persistence\EmptyRunAwareInterface;
 use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
@@ -78,7 +79,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * checkpoint continues after it: resumable sources continue from their
  * cursor, other sources are read from the beginning and the records already
  * processed are skipped. Without a checkpoint store, every run starts from the
- * beginning.
+ * beginning. Tasks with a `DataSourceQueue` get no checkpoint: each run claims
+ * new items of the queue, so a checkpoint of an earlier run does not apply.
  *
  * Filters run first, on the record as read from the source; records they do
  * not accept are skipped. Filters implementing `ProcessedRecordFilterInterface`
@@ -212,8 +214,9 @@ class DataTransferProcessor implements TransferProcessorInterface
     protected function run(TransferTaskInterface $task, DataTargetInterface $target, ResultInterface $result): ResultInterface
     {
         $key = $this->getTaskKey($task);
-        $checkpoint = $this->checkpointStore->get($key);
         $source = $task->getSource();
+        $useCheckpoint = $this->usesCheckpoint($source);
+        $checkpoint = $useCheckpoint ? $this->checkpointStore->get($key) : new Checkpoint($key);
         $resumableSource = null;
         $skip = $checkpoint->recordsProcessed;
         if (\array_key_exists($key, $this->queue)) {
@@ -247,13 +250,17 @@ class DataTransferProcessor implements TransferProcessorInterface
                 $this->processBatch($batch, ++$batchNumber, $task, $key, $target, $result);
                 $recordCount += \count($batch);
                 $batch = [];
-                $this->saveCheckpoint($key, $batchNumber, $checkpoint->recordsProcessed + $recordCount, $target, $resumableSource);
+                if ($useCheckpoint) {
+                    $this->saveCheckpoint($key, $batchNumber, $checkpoint->recordsProcessed + $recordCount, $target, $resumableSource);
+                }
             }
         }
         if ($batch !== []) {
             $this->processBatch($batch, ++$batchNumber, $task, $key, $target, $result);
             $recordCount += \count($batch);
-            $this->saveCheckpoint($key, $batchNumber, $checkpoint->recordsProcessed + $recordCount, $target, $resumableSource);
+            if ($useCheckpoint) {
+                $this->saveCheckpoint($key, $batchNumber, $checkpoint->recordsProcessed + $recordCount, $target, $resumableSource);
+            }
         }
 
         if ($recordCount > 0) {
@@ -354,6 +361,17 @@ class DataTransferProcessor implements TransferProcessorInterface
         $statistics->countBatch();
         $this->gatherSourceAndTargetMessages($task, $result);
         $this->eventDispatcher->dispatch(new BatchProcessed($task, $key, $batchNumber, \count($batch), $result));
+    }
+
+    /**
+     * Whether a task with this source resumes from a checkpoint and saves
+     * one. A `DataSourceQueue` claims new items in each run: skipping records
+     * of an earlier run would skip items that were never processed, and they
+     * would be marked as finished.
+     */
+    protected function usesCheckpoint(?DataSourceInterface $source): bool
+    {
+        return !$source instanceof DataSourceQueue;
     }
 
     /**

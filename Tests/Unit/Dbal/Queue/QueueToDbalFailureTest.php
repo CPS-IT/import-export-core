@@ -22,9 +22,13 @@ use CPSIT\ImportExportCore\Dbal\Schema\SchemaInstaller;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
+use CPSIT\ImportExportCore\Pipeline\InitializerInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
+use CPSIT\ImportExportCore\Pipeline\TaskContext;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
+use CPSIT\ImportExportCore\State\Checkpoint;
+use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
 use CPSIT\ImportExportCore\Tests\Unit\Dbal\ConnectionFactoryTrait;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
@@ -52,11 +56,11 @@ class QueueToDbalFailureTest extends TestCase
         }
     }
 
-    private function createTask(int $failAtId): TransferTask
+    private function createTask(int $failAtId, int $limit = 4): TransferTask
     {
         $connections = new ConnectionRegistry(['default' => $this->connection]);
         $source = new DataSourceQueue($this->repository);
-        $source->setConfiguration(['identifier' => 'news', 'limit' => 4]);
+        $source->setConfiguration(['identifier' => 'news', 'limit' => $limit]);
         $target = new DataTargetDBAL($connections);
         $target->setConfiguration(['table' => 'news', 'key' => ['id']]);
         $task = new TransferTask();
@@ -88,6 +92,14 @@ class QueueToDbalFailureTest extends TestCase
         return is_numeric($count) ? (int)$count : -1;
     }
 
+    /**
+     * @return list<int>
+     */
+    private function fetchIds(): array
+    {
+        return array_map(intval(...), $this->connection->fetchFirstColumn('SELECT id FROM news ORDER BY id'));
+    }
+
     public function testClaimedItemsAreFailedAndOpenBatchIsRolledBack(): void
     {
         try {
@@ -115,5 +127,94 @@ class QueueToDbalFailureTest extends TestCase
         self::assertSame(2, $this->countRows());
         self::assertSame(4, $this->repository->count('news', QueueItemStatus::Failed));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    /**
+     * A queue source claims new items in each run, so a checkpoint of a failed
+     * run must not be applied to the next run: no claimed item may be skipped
+     * and marked as finished without being written.
+     */
+    public function testNextRunAfterFailureDoesNotSkipNewlyClaimedItems(): void
+    {
+        foreach ([5, 6] as $id) {
+            $this->repository->enqueue('news', ['id' => $id, 'title' => 'News ' . $id]);
+        }
+        $processor = new DataTransferProcessor(1, checkpointStore: new InMemoryCheckpointStore());
+
+        try {
+            $processor->process($this->createTask(3, 3), new TaskResult());
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException) {
+        }
+        self::assertSame(2, $this->countRows());
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Failed));
+
+        $result = $processor->process($this->createTask(0, 3), new TaskResult());
+
+        self::assertSame(3, $result->getStatistics()->getPersisted());
+        self::assertSame([1, 2, 4, 5, 6], $this->fetchIds());
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    /**
+     * A checkpoint left by 0.7.0 or 0.7.1 for a queue task is ignored and
+     * removed after the next successful run.
+     */
+    public function testStaleCheckpointOfQueueTaskIsIgnoredAndCleared(): void
+    {
+        $checkpoints = new InMemoryCheckpointStore();
+        $checkpoints->save(new Checkpoint('drain', 2, 2));
+        $task = $this->createTask(0);
+        $initializer = new class implements InitializerInterface {
+            public ?bool $resumed = null;
+
+            public function initialize(TaskContext $context): void
+            {
+                $this->resumed = $context->isResumed();
+            }
+        };
+        $task->setInitializers([$initializer]);
+
+        $result = (new DataTransferProcessor(2, checkpointStore: $checkpoints))->process($task, new TaskResult());
+
+        self::assertFalse($initializer->resumed);
+        self::assertSame(4, $result->getStatistics()->getPersisted());
+        self::assertSame([1, 2, 3, 4], $this->fetchIds());
+        self::assertSame(4, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertTrue($checkpoints->get('drain')->isInitial());
+    }
+
+    public function testFailedQueueRunSavesNoCheckpoint(): void
+    {
+        $checkpoints = new InMemoryCheckpointStore();
+
+        try {
+            (new DataTransferProcessor(1, checkpointStore: $checkpoints))->process($this->createTask(4), new TaskResult());
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame([1, 2, 3], $this->fetchIds());
+        self::assertTrue($checkpoints->get('drain')->isInitial());
+    }
+
+    public function testFailedQueueRunDoesNotApplyStaleCheckpoint(): void
+    {
+        $checkpoints = new InMemoryCheckpointStore();
+        $checkpoints->save(new Checkpoint('drain', 2, 2));
+
+        try {
+            (new DataTransferProcessor(1, checkpointStore: $checkpoints))->process($this->createTask(4), new TaskResult());
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame([1, 2, 3], $this->fetchIds());
+        self::assertSame(4, $this->repository->count('news', QueueItemStatus::Failed));
+        $checkpoint = $checkpoints->get('drain');
+        self::assertSame(2, $checkpoint->batchNumber);
+        self::assertSame(2, $checkpoint->recordsProcessed);
     }
 }

@@ -35,12 +35,8 @@ Items of an interrupted run stay in processing until the application
 releases them (`QueueRepositoryInterface::release()`).
 
 The source is not resumable; claimed items are not claimed again by the
-next run. Note that the processor still resumes a failed task from its
-checkpoint if the target is batch aware and the processor has a checkpoint
-store: the next run claims new items and skips as many records as the failed
-run had processed. These items are then marked as finished without being
-written. Clear the checkpoint of the task after a failed run, or run such
-tasks without a checkpoint store.
+next run. The processor neither saves nor uses a checkpoint for a task with
+this source, since each run claims new items.
 
 ## When to use
 
