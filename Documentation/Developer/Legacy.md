@@ -40,6 +40,8 @@ Differences to the behaviour before 0.2.0:
   run resumes. Migrate initializers that reset the target before using a
   checkpoint store, see [State](State.md#checkpoints).
 * Finishers receive an empty list of records and the result of the task.
+  The bool returned by `process()` is ignored: returning `false` does not
+  stop or fail the task. Throw an exception to fail it.
 * Changes of post-processors to `$record` are discarded; changes to
   `$convertedRecord` are kept.
 

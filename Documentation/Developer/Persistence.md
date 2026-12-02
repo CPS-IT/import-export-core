@@ -56,7 +56,8 @@ before the source updates its own state, which may use the same connection.
 Use it to undo or mark what the run left open, e.g. to roll back a
 transaction. Initializers and finishers are not told. `fail()` may be called
 after `complete()` or `persistAll()` if a finisher fails, so it should only
-act on what is still open.
+act on what is still open. The checkpoint of the task is cleared in that case,
+since all records were written.
 
 If `fail()` throws, the exception is added to the result as an error message
 (`DataTransferProcessor::ERROR_FAIL_THREW`), the other component is still

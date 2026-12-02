@@ -24,7 +24,9 @@ use CPSIT\ImportExportCore\Dbal\State\DbalIdMap;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Event\NullEventDispatcher;
+use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
+use CPSIT\ImportExportCore\Pipeline\TaskContext;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
 use CPSIT\ImportExportCore\State\IdMapSettings;
@@ -216,5 +218,59 @@ class DbalTransferTest extends TestCase
         );
         self::assertSame('2', $this->idMap->get('news', '11')->targetId);
         self::assertSame('5', $this->idMap->get('news', '15')->targetId);
+    }
+
+    private function failingFinisher(): FinisherInterface
+    {
+        return new class implements FinisherInterface {
+            public function finish(TaskContext $context): void
+            {
+                throw new \RuntimeException('Finisher broken', 1794800102);
+            }
+        };
+    }
+
+    /**
+     * The target committed before the finishers ran; nothing is rolled back.
+     */
+    public function testFinisherFailureKeepsCommittedRows(): void
+    {
+        $task = $this->createTask();
+        $task->setFinishers([$this->failingFinisher()]);
+
+        try {
+            $this->createProcessor()->process($task, new TaskResult());
+            self::fail('The finisher should have stopped the task.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame(1794800102, $exception->getCode());
+        }
+
+        self::assertSame(['11', '13', '14', '15'], $this->target->fetchFirstColumn('SELECT import_id FROM tx_news ORDER BY uid'));
+        self::assertFalse($this->target->isTransactionActive());
+    }
+
+    /**
+     * A checkpoint left by a run whose records were all committed would make
+     * the next run skip them.
+     */
+    public function testFinisherFailureClearsCheckpoint(): void
+    {
+        $task = $this->createTask();
+        $task->setFinishers([$this->failingFinisher()]);
+        try {
+            $this->createProcessor()->process($task, new TaskResult());
+            self::fail('The finisher should have stopped the task.');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertTrue($this->checkpoints->get('news')->isInitial());
+
+        $this->legacy->update('news', ['headline' => 'One, changed'], ['id' => 11]);
+        $this->createProcessor()->process($this->createTask(), new TaskResult());
+
+        self::assertSame(
+            ['One, changed', 'Three', 'Four', 'Five'],
+            $this->target->fetchFirstColumn('SELECT title FROM tx_news ORDER BY uid')
+        );
     }
 }

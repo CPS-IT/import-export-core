@@ -18,6 +18,7 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Service;
 use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
+use CPSIT\ImportExportCore\Event\TaskFinished;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
@@ -26,7 +27,10 @@ use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 use CPSIT\ImportExportCore\Pipeline\TaskContext;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
+use CPSIT\ImportExportCore\State\Checkpoint;
+use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Sources and targets are told when a task fails.
@@ -161,11 +165,9 @@ class DataTransferProcessorFailureTest extends TestCase
         self::assertTrue($result->hasMessageWithId(DataTransferProcessor::ERROR_FAIL_THREW));
     }
 
-    public function testNotifiesSourceAndTargetIfFinisherFails(): void
+    private function failingFinisher(\Throwable $error): FinisherInterface
     {
-        $error = new \RuntimeException('Finisher broken');
-        $task = $this->createTask($this->createSource(), $this->createTarget());
-        $task->setFinishers([new class($error) implements FinisherInterface {
+        return new class($error) implements FinisherInterface {
             public function __construct(private readonly \Throwable $error)
             {
             }
@@ -174,10 +176,37 @@ class DataTransferProcessorFailureTest extends TestCase
             {
                 throw $this->error;
             }
-        }]);
+        };
+    }
+
+    /**
+     * Target and source are told as for other exceptions. The checkpoint is
+     * cleared, since all records were written, and `TaskFinished` is not
+     * dispatched.
+     */
+    public function testNotifiesSourceAndTargetAndClearsCheckpointIfFinisherFails(): void
+    {
+        $error = new \RuntimeException('Finisher broken');
+        $task = $this->createTask($this->createSource(), $this->createTarget());
+        $task->setFinishers([$this->failingFinisher($error)]);
+        $checkpoints = new InMemoryCheckpointStore();
+        $checkpoints->save(new Checkpoint('task', 1, 0));
+        $dispatcher = new class implements EventDispatcherInterface {
+            /**
+             * @var list<object>
+             */
+            public array $events = [];
+
+            public function dispatch(object $event): object
+            {
+                $this->events[] = $event;
+
+                return $event;
+            }
+        };
 
         try {
-            (new DataTransferProcessor())->process($task);
+            (new DataTransferProcessor(eventDispatcher: $dispatcher, checkpointStore: $checkpoints))->process($task);
             self::fail('The exception should be passed on.');
         } catch (\RuntimeException $exception) {
             self::assertSame($error, $exception);
@@ -187,6 +216,50 @@ class DataTransferProcessorFailureTest extends TestCase
             ['target persistAll', 'source complete', 'target fail: Finisher broken', 'source fail: Finisher broken'],
             $this->log
         );
+        self::assertTrue($checkpoints->get('task')->isInitial());
+        self::assertSame([], array_filter($dispatcher->events, static fn (object $event): bool => $event instanceof TaskFinished));
+    }
+
+    /**
+     * The target committed, but the source did not complete: both are told,
+     * as for other exceptions.
+     */
+    public function testNotifiesSourceAndTargetIfCompleteFails(): void
+    {
+        $error = new \RuntimeException('Complete broken');
+        $source = new class($this->log, $error) implements DataSourceInterface, FailureAwareInterface, CompletableSourceInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log, private readonly \Throwable $error)
+            {
+            }
+
+            public function getRecords(array $configuration): iterable
+            {
+                yield ['id' => 1];
+            }
+
+            public function complete(ResultInterface $result): void
+            {
+                throw $this->error;
+            }
+
+            public function fail(\Throwable $error): void
+            {
+                $this->log[] = 'source fail: ' . $error->getMessage();
+            }
+        };
+        $task = $this->createTask($source, $this->createTarget());
+
+        try {
+            (new DataTransferProcessor())->process($task);
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(['target persistAll', 'target fail: Complete broken', 'source fail: Complete broken'], $this->log);
     }
 
     public function testNotifiesSourceAndTargetOnError(): void

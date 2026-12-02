@@ -82,6 +82,10 @@ For each task:
 6. Finishers run (`FinisherInterface::finish()`).
 7. The checkpoint is cleared and `TaskFinished` is dispatched.
 
+If a finisher throws an exception, the checkpoint is cleared as well, since
+all records were written, and the exception is passed on. `TaskFinished` is
+not dispatched, see [Failed tasks](Persistence.md#failed-tasks).
+
 A record that a filter does not accept, or that a disabled target skips, is
 counted as skipped. Records need to be arrays as soon as the task has filters,
 pre-processors, converters, post-processors or ID map settings.

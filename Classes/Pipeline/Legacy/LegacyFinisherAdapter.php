@@ -21,7 +21,9 @@ use CPSIT\ImportExportCore\Pipeline\TaskContext;
 
 /**
  * The adapted finisher receives an empty list of records. Replacing the
- * result has no effect.
+ * result has no effect. The bool returned by `process()` is ignored: a
+ * finisher returning `false` does not stop or fail the task. To fail the
+ * task, the finisher has to throw an exception.
  *
  * @internal
  * @extends AbstractLegacyAdapter<LegacyFinisherInterface>

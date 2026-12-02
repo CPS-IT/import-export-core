@@ -93,6 +93,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * If an exception ends a task, the target and then the source get `fail()` if
  * they implement `FailureAwareInterface`, before the exception is passed on.
+ * If a finisher throws, the checkpoint is cleared first, since all records
+ * were written; `TaskFinished` is not dispatched then.
  */
 class DataTransferProcessor implements TransferProcessorInterface
 {
@@ -274,7 +276,14 @@ class DataTransferProcessor implements TransferProcessorInterface
             $source->complete($result);
         }
 
-        $this->processFinishers($task, $context);
+        try {
+            $this->processFinishers($task, $context);
+        } catch (\Throwable $error) {
+            // All records were written: a resumed run would skip them.
+            $this->checkpointStore->clear($key);
+
+            throw $error;
+        }
         $this->checkpointStore->clear($key);
         $this->eventDispatcher->dispatch(new TaskFinished($task, $key, $recordCount, $result));
 
