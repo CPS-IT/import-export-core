@@ -30,10 +30,11 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *
  * - `fields` (map of field => options, required, not empty). Options:
  *   - `str_replace`: `{search: string, replace: string}`
- *   - `stripslashes`, `strip_emptytags` (removes empty HTML elements),
- *     `strip_tags`, `htmlspecialchars`, `strip_spaces` (removes all
- *     whitespace), `trim`, `ltrim`, `rtrim`, `strtolower`, `strtoupper`:
- *     enabled unless the value is false
+ *   - `stripslashes`, `strip_emptytags` (removes empty HTML elements in
+ *     one pass, so an element that becomes empty is kept), `strip_tags`,
+ *     `htmlspecialchars`, `strip_spaces` (removes all whitespace), `trim`,
+ *     `ltrim`, `rtrim`, `strtolower`, `strtoupper`: enabled unless the value
+ *     is false
  */
 final class CleanPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
@@ -53,7 +54,7 @@ final class CleanPreProcessor implements PreProcessorInterface, ConfigurableInte
         'strtoupper',
     ];
 
-    private const string EMPTY_TAG_PATTERN = '/<(\w+)\b(?:\s+[\w\-.:]+(?:\s*=\s*(?:"[^"]*"|"[^"]*"|[\w\-.:]+))?)*\s*\/?>\s*<\/\1\s*>/';
+    private const string EMPTY_TAG_PATTERN = '/<(\w+)\b(?:\s+[\w\-.:]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[\w\-.:]+))?)*\s*\/?>\s*<\/\1\s*>/';
 
     public function isConfigurationValid(array $configuration): bool
     {

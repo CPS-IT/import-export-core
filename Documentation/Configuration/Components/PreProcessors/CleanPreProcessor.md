@@ -37,7 +37,7 @@ Options of a field, in the order in which they are applied:
 |---|---|---|
 | `str_replace` | map: `search` (string, not empty), `replace` (string) | Replaces every occurrence of `search` with `replace` (`str_replace()`). |
 | `stripslashes` | enabled | Removes backslashes used for escaping (`stripslashes()`). |
-| `strip_emptytags` | enabled | Removes empty HTML elements, e.g. `<p></p>` or `<p class="x"> </p>`. One pass: `<div><span></span></div>` becomes `<div></div>`. |
+| `strip_emptytags` | enabled | Removes empty HTML elements, e.g. `<p></p>`, `<p class="x"> </p>` or `<p class='x'></p>`. One pass: `<div><span></span></div>` becomes `<div></div>`. |
 | `strip_tags` | enabled | Removes HTML and PHP tags (`strip_tags()`). |
 | `htmlspecialchars` | enabled | Converts `&`, `"`, `'`, `<` and `>` to HTML entities (`htmlspecialchars()`). |
 | `strip_spaces` | enabled | Removes all whitespace, also inside the value. |

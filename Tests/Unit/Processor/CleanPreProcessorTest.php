@@ -55,6 +55,16 @@ final class CleanPreProcessorTest extends TestCase
             '<p>text</p><p></p><span class="x"> </span><br/>',
             '<p>text</p><br/>',
         ];
+        yield 'strip_emptytags with single-quoted attributes' => [
+            ['strip_emptytags' => true],
+            "<p class='y'></p><a href='x' title=\"t\"> </a><p class='y'>text</p>",
+            "<p class='y'>text</p>",
+        ];
+        yield 'strip_emptytags removes one level of nesting only' => [
+            ['strip_emptytags' => true],
+            '<div><span></span></div>',
+            '<div></div>',
+        ];
         yield 'strip_emptytags keeps whitespace-only strings' => [['strip_emptytags' => true], '   ', '   '];
         yield 'strip_tags' => [['strip_tags' => true], '<p>Hello <b>World</b></p>', 'Hello World'];
         yield 'htmlspecialchars' => [
