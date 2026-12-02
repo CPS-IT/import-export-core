@@ -109,14 +109,23 @@ expects:
 new HttpResourceLoader($httpClient, $requestFactory, ['data.example.org', '*.example.com']);
 ```
 
-A URL with another host throws a `MissingResourceException`
+An entry is matched against the host and the port of the URL:
+
+* `data.example.org`: this host with the default port of the scheme (80 for
+  `http`, 443 for `https`, also when the URL names it explicitly)
+* `data.example.org:8443`: this host with port 8443 only
+* `*.example.com`, `*.example.com:8443`: the subdomains of example.com, with
+  the default port or the given port
+* `[2001:db8::1]`, `[2001:db8::1]:8443`: an IPv6 address in brackets
+
+A URL with another host or port throws a `MissingResourceException`
 (`HttpResourceLoader::ERROR_HOST_NOT_ALLOWED`) before a request is sent.
-Without the list, all hosts are allowed.
+Without the list, all hosts and ports are allowed.
 
 The loader follows redirects itself (301, 302, 303, 307, 308), at most
 `HttpResourceLoader::MAX_REDIRECTS` (5), with a GET request. The target of
-each redirect must be an `http` or `https` URL with an allowed host as well;
-otherwise the same exceptions are thrown. The port may change. A redirect
+each redirect must be an `http` or `https` URL with an allowed host and port
+as well; otherwise the same exceptions are thrown. A redirect
 from `https` to `http` is not followed (`ERROR_REQUEST_FAILED`). Default
 headers configured on the client are sent with every request, also to the
 target of a redirect.

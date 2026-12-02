@@ -13,6 +13,35 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
+## Unreleased
+
+### Allowed hosts of `HttpResourceLoader` include the port
+
+**Affects**: applications that create `HttpResourceLoader` with a list of
+allowed hosts and load URLs, or follow redirects, with a port other than the
+default port of the scheme.
+
+**Change**: `HttpResourceLoader` checks the port of the URL and of each
+redirect target. An entry without port, e.g. `data.example.org` or
+`*.example.com`, allows only the default port of the scheme (80 for `http`,
+443 for `https`). Before, these entries allowed any port. URLs with another
+port throw a `MissingResourceException`
+(`HttpResourceLoader::ERROR_HOST_NOT_ALLOWED`). Without a list (`null`), all
+hosts and ports are still allowed.
+
+**Migration**: add an entry with the port for each host that is requested on
+another port:
+
+```php
+// before: allowed https://data.example.org:8443/ as well
+new HttpResourceLoader($client, $requestFactory, ['data.example.org']);
+
+// now
+new HttpResourceLoader($client, $requestFactory, ['data.example.org', 'data.example.org:8443']);
+```
+
+IPv6 addresses with a port are written in brackets, e.g. `[2001:db8::1]:8443`.
+
 ## 0.7.0
 
 ### Failed tasks tell the target before the source

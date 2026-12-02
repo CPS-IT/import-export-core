@@ -120,6 +120,16 @@ class HttpResourceLoaderTest extends TestCase
             'suffix of another domain' => ['https://evilexample.com/a.csv', false],
             'user info' => ['https://example.org@example.net/a.csv', false],
             'internal address' => ['http://127.0.0.1/a.csv', false],
+            'default port of https, implicit' => ['https://example.org/a.csv', true],
+            'default port of https, explicit' => ['https://example.org:443/a.csv', true],
+            'default port of http, implicit' => ['http://example.org/a.csv', true],
+            'default port of http, explicit' => ['http://example.org:80/a.csv', true],
+            'other port' => ['http://example.org:8080/a.csv', false],
+            'other port with https' => ['https://example.org:6379/a.csv', false],
+            'port of http with https' => ['https://example.org:80/a.csv', false],
+            'port of https with http' => ['http://example.org:443/a.csv', false],
+            'wildcard with default port' => ['https://data.example.com:443/a.csv', true],
+            'wildcard with other port' => ['https://data.example.com:8443/a.csv', false],
         ];
     }
 
@@ -135,11 +145,83 @@ class HttpResourceLoaderTest extends TestCase
         self::assertSame($expected, $subject->isHostAllowed($location));
     }
 
-    public function testAllowsAllHostsWithoutList(): void
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function hostWithPortProvider(): array
+    {
+        return [
+            'host with the port' => ['https://data.example.org:8443/a.csv', true],
+            'host with the port, http' => ['http://data.example.org:8443/a.csv', true],
+            'host without port' => ['https://data.example.org/a.csv', false],
+            'host with default port' => ['https://data.example.org:443/a.csv', false],
+            'host with other port' => ['https://data.example.org:9443/a.csv', false],
+            'wildcard with the port' => ['https://files.example.com:8080/a.csv', true],
+            'wildcard without port' => ['https://files.example.com/a.csv', false],
+            'wildcard with other port' => ['https://files.example.com:8081/a.csv', false],
+            'IPv6 with default port' => ['https://[2001:db8::1]/a.csv', true],
+            'IPv6 with default port, explicit' => ['https://[2001:db8::1]:443/a.csv', true],
+            'IPv6 with other port' => ['https://[2001:db8::1]:8443/a.csv', false],
+            'IPv6 with the port' => ['http://[2001:db8::2]:8080/a.csv', true],
+            'IPv6 without port' => ['http://[2001:db8::2]/a.csv', false],
+            'other IPv6 address' => ['https://[2001:db8::3]/a.csv', false],
+        ];
+    }
+
+    #[DataProvider('hostWithPortProvider')]
+    public function testAllowsConfiguredPortsOnly(string $location, bool $expected): void
+    {
+        $subject = new HttpResourceLoader(
+            $this->createStub(ClientInterface::class),
+            $this->createStub(RequestFactoryInterface::class),
+            ['data.example.org:8443', '*.example.com:8080', '[2001:db8::1]', '[2001:DB8::2]:8080']
+        );
+
+        self::assertSame($expected, $subject->isHostAllowed($location));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function anyLocationProvider(): array
+    {
+        return [
+            'internal address' => ['http://127.0.0.1/a.csv'],
+            'other port' => ['http://127.0.0.1:6379/a.csv'],
+            'IPv6 with port' => ['https://[::1]:8443/a.csv'],
+        ];
+    }
+
+    #[DataProvider('anyLocationProvider')]
+    public function testAllowsAllHostsAndPortsWithoutList(string $location): void
     {
         $subject = new HttpResourceLoader($this->createStub(ClientInterface::class), $this->createStub(RequestFactoryInterface::class));
 
-        self::assertTrue($subject->isHostAllowed('http://127.0.0.1/a.csv'));
+        self::assertTrue($subject->isHostAllowed($location));
+    }
+
+    public function testDoesNotSendRequestToOtherPort(): void
+    {
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects(self::never())->method('sendRequest');
+
+        $this->expectException(MissingResourceException::class);
+        $this->expectExceptionCode(HttpResourceLoader::ERROR_HOST_NOT_ALLOWED);
+
+        (new HttpResourceLoader($client, $this->requestFactory(), ['example.org']))->open('https://example.org:8443/a.csv');
+    }
+
+    public function testDoesNotFollowRedirectToOtherPort(): void
+    {
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects(self::once())->method('sendRequest')
+            ->willReturn($this->response(302, new TemporaryStream(), 'http://example.org:6379/a.csv'));
+
+        $this->expectException(MissingResourceException::class);
+        $this->expectExceptionCode(HttpResourceLoader::ERROR_HOST_NOT_ALLOWED);
+        $this->expectExceptionMessage('a redirect leads to a host that is not allowed');
+
+        (new HttpResourceLoader($client, $this->requestFactory(), ['example.org']))->open('http://example.org/a.csv');
     }
 
     public function testDoesNotSendRequestToOtherHost(): void
@@ -192,7 +274,8 @@ class HttpResourceLoaderTest extends TestCase
             'dot segments' => ['./b/../../c/./d.csv', 'https://example.org:8443/c/d.csv'],
             'dot segments above the root' => ['/../../b.csv', 'https://example.org:8443/b.csv'],
             'fragment' => ['b.csv#part', 'https://example.org:8443/files/b.csv'],
-            'other port' => ['https://example.org:9443/b.csv', 'https://example.org:9443/b.csv'],
+            'other allowed port' => ['https://example.org:9443/b.csv', 'https://example.org:9443/b.csv'],
+            'default port' => ['https://example.org/b.csv', 'https://example.org/b.csv'],
             'empty path with query and fragment' => ['#part', 'https://example.org:8443/files/a.csv'],
         ];
     }
@@ -216,7 +299,7 @@ class HttpResourceLoaderTest extends TestCase
             $this->response(307, new TemporaryStream(), $target),
             $this->response(200, $body)
         );
-        $subject = new HttpResourceLoader($client, $requestFactory, ['example.org', '*.example.com']);
+        $subject = new HttpResourceLoader($client, $requestFactory, ['example.org', 'example.org:8443', 'example.org:9443', '*.example.com']);
 
         self::assertSame($body, $subject->open('https://example.org:8443/files/a.csv'));
         self::assertSame(['https://example.org:8443/files/a.csv', $expected], $urls);
