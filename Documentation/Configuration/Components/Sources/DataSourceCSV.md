@@ -19,8 +19,8 @@ The file is read row by row, so large files are not held in memory. Details:
   including the header and empty rows.
 * If the header row has duplicate column names, only the last column of
   each name is used; the values of the other columns are not in the
-  record. This is reported once as warning 1795200504, with the names. To
-  read all columns, name them with `fields` and `header: true`.
+  record. This is reported once per read as warning 1795200504, with the
+  names. To read all columns, name them with `fields` and `header: true`.
 
 The source is resumable: the cursor holds the number and the byte position
 of the last record read. If a task is interrupted, the next run continues

@@ -39,7 +39,8 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * the task with a `ParseException`. Rows are counted in the file, including
  * the header and empty rows; a value with line breaks is part of one row.
  * If the header row has duplicate column names, only the last column of each
- * name is used; this is reported once as warning 1795200504 with the names.
+ * name is used; this is reported once per read as warning 1795200504 with
+ * the names.
  *
  * The source is resumable: the cursor holds the number and the position of
  * the last record read, so an interrupted task continues after it.
@@ -258,7 +259,7 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
      *
      * @param list<string> $fields
      */
-    protected function reportDuplicateColumns(array $fields, string $location): void
+    private function reportDuplicateColumns(array $fields, string $location): void
     {
         $duplicates = array_keys(array_filter(array_count_values($fields), static fn (int $count): bool => $count > 1));
         if ($duplicates === []) {
