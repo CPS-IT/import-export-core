@@ -25,7 +25,9 @@ use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\PrefixPreProc
 use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\ReplacingSetValuesPreProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\UntaggedPreProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\VersionedPreProcessor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 require_once __DIR__ . '/Fixtures/Components.php';
@@ -129,16 +131,30 @@ class ComponentPassTest extends TestCase
         } catch (InvalidArgumentException $exception) {
             self::assertSame(ComponentPass::DUPLICATE_IDENTIFIER_EXCEPTION_CODE, $exception->getCode());
             self::assertStringContainsString('"processor.acme.prefix@1"', $exception->getMessage());
-            self::assertStringContainsString('"' . PrefixPreProcessor::class . '"', $exception->getMessage());
+            self::assertStringContainsString('"' . PrefixPreProcessor::class . '" (service "' . PrefixPreProcessor::class . '")', $exception->getMessage());
             self::assertStringContainsString('"' . UntaggedPreProcessor::class . '" (service "acme.other")', $exception->getMessage());
             self::assertStringContainsString('replace: true', $exception->getMessage());
         }
     }
 
-    public function testReplaceOverridesRegisteredClassInAnyOrder(): void
+    /**
+     * @return iterable<string, array{list<class-string>}>
+     */
+    public static function replaceOrderProvider(): iterable
     {
-        $this->addService(ReplacingSetValuesPreProcessor::class);
-        $this->addService(SetValuesPreProcessor::class);
+        yield 'replacement first' => [[ReplacingSetValuesPreProcessor::class, SetValuesPreProcessor::class]];
+        yield 'replacement last' => [[SetValuesPreProcessor::class, ReplacingSetValuesPreProcessor::class]];
+    }
+
+    /**
+     * @param list<class-string> $classNames
+     */
+    #[DataProvider('replaceOrderProvider')]
+    public function testReplaceOverridesRegisteredClassInAnyOrder(array $classNames): void
+    {
+        foreach ($classNames as $className) {
+            $this->addService($className);
+        }
 
         $registry = $this->compileRegistry();
 
@@ -241,15 +257,231 @@ class ComponentPassTest extends TestCase
         self::assertSame([], $this->compileRegistry()->getRegistered(PreProcessorInterface::class));
     }
 
-    public function testDoesNothingWithoutRegistry(): void
+    public function testDoesNothingWithoutRegistryAndTags(): void
     {
         $container = new ContainerBuilder();
-        $container->register('acme.untagged', UntaggedPreProcessor::class)->addTag(ComponentPass::TAG);
+        $container->register('acme.untagged', UntaggedPreProcessor::class);
         $container->addCompilerPass(new ComponentPass());
 
         $container->compile();
 
         self::assertFalse($container->has(ComponentRegistry::class));
+    }
+
+    public function testTaggedServicesWithoutRegistryFail(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('acme.untagged', UntaggedPreProcessor::class)
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.untagged@1']);
+        $container->addCompilerPass(new ComponentPass());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentPass::MISSING_REGISTRY_EXCEPTION_CODE);
+        $this->expectExceptionMessage('Services are tagged "import_export.component" (acme.untagged), but the container has no component registry');
+
+        $container->compile();
+    }
+
+    public function testCustomRegistryIdWithDefaultPassFails(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('acme.registry', ComponentRegistry::class)->setPublic(true);
+        $container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class);
+        $container->addCompilerPass(new ComponentPass());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentPass::MISSING_REGISTRY_EXCEPTION_CODE);
+        $this->expectExceptionMessage('no component registry "' . ComponentRegistry::class . '"');
+
+        $container->compile();
+    }
+
+    public function testDefaultPassUsesAliasOfRegistry(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('acme.registry', ComponentRegistry::class)->setPublic(true);
+        $container->setAlias(ComponentRegistry::class, 'acme.registry');
+        $container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class);
+        $container->addCompilerPass(new ComponentPass());
+
+        $container->compile();
+        $registry = $container->get('acme.registry');
+
+        self::assertInstanceOf(ComponentRegistry::class, $registry);
+        self::assertSame(
+            ['processor.set-values@1' => SetValuesPreProcessor::class],
+            $registry->getRegistered(PreProcessorInterface::class)
+        );
+    }
+
+    public function testTagsCoreComponentWithoutAutoconfiguration(): void
+    {
+        $this->container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class)->setPublic(true);
+
+        self::assertSame(
+            ['processor.set-values@1' => SetValuesPreProcessor::class],
+            $this->compileRegistry()->getRegistered(PreProcessorInterface::class)
+        );
+    }
+
+    public function testTagFromAttributesTagsGivenClasses(): void
+    {
+        $this->container->register(VersionedPreProcessor::class, VersionedPreProcessor::class)->setPublic(true);
+        $this->container->register(PrefixPreProcessor::class, PrefixPreProcessor::class)->setAbstract(true);
+
+        ComponentPass::tagFromAttributes($this->container, [VersionedPreProcessor::class, PrefixPreProcessor::class, UntaggedPreProcessor::class]);
+
+        self::assertCount(2, $this->container->getDefinition(VersionedPreProcessor::class)->getTag(ComponentPass::TAG));
+        self::assertFalse($this->container->getDefinition(PrefixPreProcessor::class)->hasTag(ComponentPass::TAG));
+    }
+
+    public function testResolvesClassOfChildDefinitionFromParent(): void
+    {
+        $this->container->register('acme.parent', UntaggedPreProcessor::class)->setAbstract(true);
+        $this->container->setDefinition('acme.child', (new ChildDefinition('acme.parent'))
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.untagged@1']));
+
+        self::assertSame(
+            ['processor.acme.untagged@1' => UntaggedPreProcessor::class],
+            $this->compileRegistry()->getRegistered(PreProcessorInterface::class)
+        );
+    }
+
+    public function testHandWrittenRegisterCallWithOtherClassFails(): void
+    {
+        $this->container->getDefinition(ComponentRegistry::class)
+            ->addMethodCall('register', [PreProcessorInterface::class, 'processor.acme.prefix@1', UntaggedPreProcessor::class]);
+        $this->addService(PrefixPreProcessor::class);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentPass::DUPLICATE_IDENTIFIER_EXCEPTION_CODE);
+        $this->expectExceptionMessage(
+            '"' . UntaggedPreProcessor::class . '" (a register() call on the registry definition "' . ComponentRegistry::class . '")'
+        );
+
+        $this->container->compile();
+    }
+
+    public function testHandWrittenRegisterCallWithSameClassIsNotRepeated(): void
+    {
+        $this->container->getDefinition(ComponentRegistry::class)
+            ->addMethodCall('register', [PreProcessorInterface::class, 'processor.acme.prefix@1', PrefixPreProcessor::class])
+            ->addMethodCall('register', [PreProcessorInterface::class, 'mapFields', UntaggedPreProcessor::class]);
+        $this->addService(PrefixPreProcessor::class);
+
+        $registry = $this->compileRegistry();
+
+        self::assertCount(2, $this->container->getDefinition(ComponentRegistry::class)->getMethodCalls());
+        self::assertSame(
+            ['processor.acme.prefix@1' => PrefixPreProcessor::class, 'mapFields' => UntaggedPreProcessor::class],
+            $registry->getRegistered(PreProcessorInterface::class)
+        );
+    }
+
+    public function testHandWrittenReplaceCallAndReplaceTagFail(): void
+    {
+        $this->container->getDefinition(ComponentRegistry::class)
+            ->addMethodCall('replace', [PreProcessorInterface::class, 'processor.set-values@1', UntaggedPreProcessor::class]);
+        $this->addService(ReplacingSetValuesPreProcessor::class);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentPass::DUPLICATE_REPLACEMENT_EXCEPTION_CODE);
+
+        $this->container->compile();
+    }
+
+    public function testConflictingDeprecationsFail(): void
+    {
+        $this->container->register('acme.first', UntaggedPreProcessor::class)
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.old@1', 'deprecated' => 'processor.acme.new@1']);
+        $this->container->register('acme.second', UntaggedPreProcessor::class)
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.old@1', 'deprecated' => 'processor.acme.other@1']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentPass::CONFLICTING_DEPRECATION_EXCEPTION_CODE);
+        $this->expectExceptionMessage('"processor.acme.new@1" and "processor.acme.other@1"');
+
+        $this->container->compile();
+    }
+
+    public function testDeprecationWithReplacementWinsOverTrue(): void
+    {
+        $this->container->register('acme.first', UntaggedPreProcessor::class)
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.old@1', 'deprecated' => true])
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.old@1', 'deprecated' => 'processor.acme.new@1']);
+
+        $this->container->compile();
+
+        $calls = $this->container->getDefinition(ComponentRegistry::class)->getMethodCalls();
+        self::assertSame(['deprecate', [PreProcessorInterface::class, 'processor.acme.old@1', 'processor.acme.new@1']], $calls[1]);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidDeprecationProvider(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'not an identifier' => ['newer'];
+        yield 'integer' => [1];
+    }
+
+    #[DataProvider('invalidDeprecationProvider')]
+    public function testInvalidDeprecationFails(mixed $deprecated): void
+    {
+        $this->container->register('acme.untagged', UntaggedPreProcessor::class)
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.old@1', 'deprecated' => $deprecated]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentPass::INVALID_DEPRECATION_EXCEPTION_CODE);
+
+        $this->container->compile();
+    }
+
+    /**
+     * @return iterable<string, array{mixed, bool}>
+     */
+    public static function replaceValueProvider(): iterable
+    {
+        yield 'true' => [true, true];
+        yield 'false' => [false, false];
+        yield 'string true' => ['true', true];
+        yield 'string yes' => ['yes', true];
+        yield 'string 0' => ['0', false];
+        yield 'string false' => ['false', false];
+    }
+
+    #[DataProvider('replaceValueProvider')]
+    public function testReplaceValues(mixed $replace, bool $expected): void
+    {
+        $this->container->register('acme.untagged', UntaggedPreProcessor::class)
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.untagged@1', 'replace' => $replace]);
+
+        $this->container->compile();
+
+        $calls = $this->container->getDefinition(ComponentRegistry::class)->getMethodCalls();
+        self::assertSame($expected ? 'replace' : 'register', $calls[0][0]);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidReplaceProvider(): iterable
+    {
+        yield 'string' => ['maybe'];
+        yield 'integer' => [1];
+    }
+
+    #[DataProvider('invalidReplaceProvider')]
+    public function testInvalidReplaceFails(mixed $replace): void
+    {
+        $this->container->register('acme.untagged', UntaggedPreProcessor::class)
+            ->addTag(ComponentPass::TAG, ['identifier' => 'processor.acme.untagged@1', 'replace' => $replace]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentPass::INVALID_REPLACE_EXCEPTION_CODE);
+
+        $this->container->compile();
     }
 
     public function testUsesCustomRegistryIdAndTag(): void
