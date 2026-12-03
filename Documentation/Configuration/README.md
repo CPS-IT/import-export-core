@@ -83,6 +83,12 @@ must use keys that do not start at `0` (see above).
 | `config` | map | the options of the component, see [Components.md](Components.md). A missing `config` is passed as an empty map. |
 | `identifier` | string | for components implementing `IdentifiableInterface` |
 
+An option of `config` set to `~` (`null`), e.g. by a later file to remove
+it, counts as not set; validators of the [JSON schemas](Schemas.md) drop it
+before validating. Where `null` is a value, e.g. in `where` (`IS NULL`) or in
+`values` of `SetValuesPreProcessor`, it keeps its meaning. A few options do
+not accept `null` yet, see [Schemas.md](Schemas.md#options-set-to-null).
+
 The configuration is validated when the task is created. An invalid
 configuration raises an `InvalidConfigurationException` that names the task.
 

@@ -78,6 +78,32 @@ wrapper.
 An application that changes the type of an option, e.g. `file` as a map,
 needs its own copy of the schema.
 
+## Options set to null
+
+A schema describes the complete `config` map, after all configuration files
+are merged. An option at the top level of `config` that is set to `~`
+(`null`), e.g. by a later file to remove it, counts as not set. Validators
+drop such keys before validating; the schemas do not accept `null` for
+options.
+
+`null` keeps its meaning where it is a value: in `where` (`IS NULL`), in
+`values` of `processor.set-values@1`, and in `value`, `otherwise` and
+`equals` of `processor.value-rules@1`. In the map `schema` of
+`processor.validate-xml@1` and `finisher.validate-xml@1`, `file: ~` or
+`url: ~` counts as not set as well, so a later file can switch between them.
+
+Known exceptions: the components still reject `null` for `filter` and
+`timezone` of `source.database@1` and for `fields` of `source.csv@1` and
+`target.csv@1` ([#182](https://github.com/CPS-IT/import-export-core/issues/182)).
+
+## The option `disable`
+
+The definition of `disable` in `common.v1.json` follows the condition
+evaluator of the core (`ConditionEvaluator`): `true`, `1`, `'1'`,
+`{expression: ...}` and `{if: {result: {hasMessage: ...}}}`. An application
+that uses an evaluator of its own with other forms needs its own copy of the
+schemas that contain `disable`.
+
 ## Validators
 
 The schemas use `$ref` across files with URN identifiers. A validator has to
@@ -85,8 +111,7 @@ map these identifiers to the files, e.g. with
 [opis/json-schema](https://opis.io/json-schema/):
 
 ```php
-$validator = new \Opis\JsonSchema\Validator();
-$validator->parser()->setOption('allowDefaults', false);
+$validator = new \Opis\JsonSchema\CompliantValidator();
 foreach ([...glob($dir . '/*.json'), ...glob($dir . '/components/*.json')] as $file) {
     $id = json_decode(file_get_contents($file))->{'$id'};
     $validator->resolver()->registerFile($id, $file);
@@ -94,11 +119,13 @@ foreach ([...glob($dir . '/*.json'), ...glob($dir . '/components/*.json')] as $f
 $result = $validator->validate($configuration, 'urn:cpsit:import-export:component:processor.set-values@1');
 ```
 
-opis/json-schema inserts `default` values into the data by default. The
-inserted options then count as unevaluated and the closed schema rejects
-them, so switch this off with `allowDefaults`. The configuration must be
-decoded as objects (`json_decode($json)`, `Yaml::PARSE_OBJECT_FOR_MAP`), so
-that an empty map stays a map.
+Use `CompliantValidator`: the default `Validator` of opis/json-schema
+inserts `default` values into the data, which the closed schemas then reject
+as unevaluated options.
+
+The configuration must be decoded as objects (`json_decode($json)`,
+`Yaml::PARSE_OBJECT_FOR_MAP`), so that an empty map stays a map. Write empty
+maps as `{}` in YAML: PHP treats `[]` and `{}` alike, the schemas do not.
 
 ## What the schemas do not check
 
@@ -113,16 +140,22 @@ named in the description of the schema, e.g.:
 * `processor.evaluate-expressions@1`: the syntax of the expressions.
 * `source.csv@1`, `target.csv@1`: names in a comma-separated `fields` must
   be unique.
+* Integer options such as `limit` and `pageSize`: JSON Schema accepts `1.0`
+  as integer, the components accept only integers (`1`).
 * File types of `file`: they can be changed by the application.
 
-In some places the schemas are stricter than the components: `null` for an
-optional option, unknown keys in nested maps and other letter case of a CSV
-`encoding` are accepted by the components, but not by the schemas.
+In some places the schemas are stricter than the components: unknown keys in
+nested maps, other letter case of a CSV `encoding`, values other than
+booleans for the options of `processor.clean@1`, and values of `disable`
+that the condition evaluator treats as "not disabled" (e.g. `'yes'`) are
+accepted by the components, but not by the schemas.
 
 ## Editors
 
 The YAML language server (used e.g. by the YAML extension of VS Code)
 supports JSON Schema 2020-12, including `unevaluatedProperties`, since
 version 1.20.0. It loads `$ref`s by file path or URL, though, not by URN.
-Editor support therefore needs a bundled schema or a mapping of the URNs;
-this is not provided yet. Support in PhpStorm has not been checked.
+The plan is to generate bundled schemas for editors: per component the
+closed schema with the base schema and `common.v1.json` inlined
+([#184](https://github.com/CPS-IT/import-export-core/issues/184)). Support
+in PhpStorm has not been checked.
