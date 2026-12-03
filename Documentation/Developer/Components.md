@@ -226,12 +226,17 @@ services:
 The class of a tagged service is the class of its definition; a child
 definition without an own class uses the class of its parent.
 
-The components of the core (`CoreServices::COMPONENTS`) get their tags in
-the pass even if their definitions are not autoconfigured.
+The components of the core (`CoreServices::COMPONENTS`) get their tags from
+`DependencyInjection\CoreComponentTagPass` even if their definitions are
+not autoconfigured. It runs with `PassConfig::TYPE_BEFORE_OPTIMIZATION` and
+priority 100, after the autoconfiguration of Symfony, so passes with a
+priority from 1 to 99 see all tags. `CoreServices::configure()` adds it.
 `ComponentPass::tagFromAttributes($containerBuilder, $classNames)` does the
 same for other classes: it adds the tags of their attributes to the
 definitions with the class name as service ID that have no tag yet. Call it
-after the definitions are loaded, e.g. in an own compiler pass.
+after the definitions are loaded, e.g. in an own compiler pass. Definitions
+with the tag `container.ignore_attributes` are skipped, like by the
+autoconfiguration.
 
 On the registry definition, use the tag (or `replace()`) to add
 identifiers, not `register()` calls: the pass reads `register()` and
@@ -265,6 +270,12 @@ priority from 1 to 99 (after the autoconfiguration at 100, before
 `ComponentPass` at 0). Alternatively it removes the tags of both and
 registers its own class with `replace: true`.
 
+This works for the components of the core, too. To drop an identifier of the
+core, an application removes the tag of its service in such a pass, adds the
+tag `container.ignore_attributes` to the definition, or removes the
+definition (`$containerBuilder->removeDefinition(...)`) if it does not use
+the class at all.
+
 #### Services of the core
 
 `DependencyInjection\CoreServices::configure($containerBuilder)` adds the
@@ -288,7 +299,8 @@ services of the core to a `ContainerBuilder`:
   using one throws an `InvalidConfigurationException`, e.g. "No
   IdMapInterface configured; register an implementation in the container".
   The core does not choose an ID map or a queue for the application;
-* the autoconfiguration of the attribute and the `ComponentPass`.
+* the autoconfiguration of the attribute, the `CoreComponentTagPass`
+  (priority 100) and the `ComponentPass` (priority 0).
 
 Definitions that exist already are kept. The parameter
 `import_export.allow_class_names` (default `true`) is passed to the
@@ -326,12 +338,20 @@ $processor = $container->get(DataTransferProcessor::class);
 
 Applications with an own Symfony container call
 `CoreServices::configure()`, or, if they define the services themselves,
-only register the attribute and the pass:
+register the attribute and both passes:
 
 ```php
+use CPSIT\ImportExportCore\DependencyInjection\ComponentPass;
+use CPSIT\ImportExportCore\DependencyInjection\CoreComponentTagPass;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
+
 ComponentPass::registerAttributeForAutoconfiguration($containerBuilder);
+$containerBuilder->addCompilerPass(new CoreComponentTagPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, CoreComponentTagPass::PRIORITY);
 $containerBuilder->addCompilerPass(new ComponentPass());
 ```
+
+Without `CoreComponentTagPass`, core components whose definitions are not
+autoconfigured get no identifiers.
 
 The services of the components are not shared: every `get()` returns a new
 object, and `ContainerInstantiator` clones it once more, so state of an

@@ -58,6 +58,7 @@ use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
 use CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter;
 use CPSIT\ImportExportCore\State\IdMapInterface;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -82,7 +83,8 @@ use Symfony\Component\DependencyInjection\Reference;
  *   placeholders for `IdMapInterface` (`UnconfiguredIdMap`) and
  *   `QueueRepositoryInterface`/`ClaimAwareQueueRepositoryInterface`
  *   (`UnconfiguredQueueRepository`) that throw when they are used;
- * * the autoconfiguration of `#[AsComponent]` and the `ComponentPass`.
+ * * the autoconfiguration of `#[AsComponent]`, the `CoreComponentTagPass`
+ *   (priority 100) and the `ComponentPass` (priority 0).
  *
  * Definitions that exist already are kept. The parameter
  * `import_export.allow_class_names` (default true) is passed to the registry.
@@ -171,6 +173,7 @@ final class CoreServices
         }
 
         ComponentPass::registerAttributeForAutoconfiguration($container);
+        $container->addCompilerPass(new CoreComponentTagPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, CoreComponentTagPass::PRIORITY);
         $container->addCompilerPass(new ComponentPass());
     }
 

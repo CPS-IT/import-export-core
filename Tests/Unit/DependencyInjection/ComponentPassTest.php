@@ -16,9 +16,11 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Tests\Unit\DependencyInjection;
 
 use CPSIT\ImportExportCore\DependencyInjection\ComponentPass;
+use CPSIT\ImportExportCore\DependencyInjection\CoreComponentTagPass;
 use CPSIT\ImportExportCore\Exception\InvalidArgumentException;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
+use CPSIT\ImportExportCore\Processor\CleanPreProcessor;
 use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\PlainTarget;
 use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\PrefixPreProcessor;
@@ -28,6 +30,8 @@ use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\VersionedPreP
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ChildDefinition;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 require_once __DIR__ . '/Fixtures/Components.php';
@@ -41,7 +45,7 @@ class ComponentPassTest extends TestCase
         $this->container = new ContainerBuilder();
         $this->container->register(ComponentRegistry::class, ComponentRegistry::class)->setPublic(true);
         ComponentPass::registerAttributeForAutoconfiguration($this->container);
-        $this->container->addCompilerPass(new ComponentPass());
+        self::addPasses($this->container);
     }
 
     public function testRegistersAutoconfiguredClassWithAttribute(): void
@@ -287,7 +291,7 @@ class ComponentPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->register('acme.registry', ComponentRegistry::class)->setPublic(true);
         $container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class);
-        $container->addCompilerPass(new ComponentPass());
+        self::addPasses($container);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionCode(ComponentPass::MISSING_REGISTRY_EXCEPTION_CODE);
@@ -302,7 +306,7 @@ class ComponentPassTest extends TestCase
         $container->register('acme.registry', ComponentRegistry::class)->setPublic(true);
         $container->setAlias(ComponentRegistry::class, 'acme.registry');
         $container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class);
-        $container->addCompilerPass(new ComponentPass());
+        self::addPasses($container);
 
         $container->compile();
         $registry = $container->get('acme.registry');
@@ -322,6 +326,73 @@ class ComponentPassTest extends TestCase
             ['processor.set-values@1' => SetValuesPreProcessor::class],
             $this->compileRegistry()->getRegistered(PreProcessorInterface::class)
         );
+    }
+
+    public function testComponentPassAloneDoesNotTagCoreComponentWithoutAutoconfiguration(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register(ComponentRegistry::class, ComponentRegistry::class)->setPublic(true);
+        $container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class)->setPublic(true);
+        $container->addCompilerPass(new ComponentPass());
+
+        $container->compile();
+
+        self::assertSame([], $container->getDefinition(ComponentRegistry::class)->getMethodCalls());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function autoconfigurationProvider(): iterable
+    {
+        yield 'autoconfigured' => [true];
+        yield 'not autoconfigured' => [false];
+    }
+
+    #[DataProvider('autoconfigurationProvider')]
+    public function testTagRemovedByPassBeforeComponentPassIsNotRestored(bool $autoconfigured): void
+    {
+        $this->container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class)
+            ->setAutoconfigured($autoconfigured)
+            ->setPublic(true);
+        $this->container->register(CleanPreProcessor::class, CleanPreProcessor::class)
+            ->setAutoconfigured($autoconfigured)
+            ->setPublic(true);
+        $this->container->addCompilerPass(new class implements CompilerPassInterface {
+            public function process(ContainerBuilder $container): void
+            {
+                $container->getDefinition(SetValuesPreProcessor::class)->clearTag(ComponentPass::TAG);
+            }
+        }, PassConfig::TYPE_BEFORE_OPTIMIZATION, 50);
+
+        self::assertSame(
+            ['processor.clean@1' => CleanPreProcessor::class],
+            $this->compileRegistry()->getRegistered(PreProcessorInterface::class)
+        );
+    }
+
+    #[DataProvider('autoconfigurationProvider')]
+    public function testIgnoresAttributesOfCoreDefinitionWithIgnoreTag(bool $autoconfigured): void
+    {
+        $this->container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class)
+            ->setAutoconfigured($autoconfigured)
+            ->addTag('container.ignore_attributes')
+            ->setPublic(true);
+
+        self::assertSame([], $this->compileRegistry()->getRegistered(PreProcessorInterface::class));
+    }
+
+    public function testRemovedCoreDefinitionIsNotRegistered(): void
+    {
+        $this->container->register(SetValuesPreProcessor::class, SetValuesPreProcessor::class)->setPublic(true);
+        $this->container->addCompilerPass(new class implements CompilerPassInterface {
+            public function process(ContainerBuilder $container): void
+            {
+                $container->removeDefinition(SetValuesPreProcessor::class);
+            }
+        }, PassConfig::TYPE_BEFORE_OPTIMIZATION, 50);
+
+        self::assertSame([], $this->compileRegistry()->getRegistered(PreProcessorInterface::class));
     }
 
     public function testTagFromAttributesTagsGivenClasses(): void
@@ -500,6 +571,12 @@ class ComponentPassTest extends TestCase
             ['processor.acme.untagged@1' => UntaggedPreProcessor::class],
             $registry->getRegistered(PreProcessorInterface::class)
         );
+    }
+
+    private static function addPasses(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new CoreComponentTagPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, CoreComponentTagPass::PRIORITY);
+        $container->addCompilerPass(new ComponentPass());
     }
 
     /**

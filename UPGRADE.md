@@ -171,8 +171,8 @@ without a container.
 **Migration**: nothing to change for code that creates the registry with
 `new ComponentRegistry()`. To use the identifiers of the core, build the
 registry with a container: `ContainerFactory::create()`, or
-`CoreServices::configure()` or `ComponentPass` in an own Symfony container
-(see
+`CoreServices::configure()` or `CoreComponentTagPass` and `ComponentPass`
+in an own Symfony container (see
 [Writing components](Documentation/Developer/Components.md#registering-with-an-attribute)).
 `CoreServices` registers placeholders for `IdMapInterface` and
 `QueueRepositoryInterface` that throw when they are used; register the

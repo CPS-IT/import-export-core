@@ -17,6 +17,7 @@ namespace CPSIT\ImportExportCore\Tests\Unit\DependencyInjection;
 
 use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\Condition\ConditionEvaluatorInterface;
+use CPSIT\ImportExportCore\DependencyInjection\ComponentPass;
 use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
 use CPSIT\ImportExportCore\DependencyInjection\CoreServices;
 use CPSIT\ImportExportCore\DependencyInjection\UnconfiguredIdMap;
@@ -26,6 +27,8 @@ use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\Factory\ComponentIdentifier;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
 use CPSIT\ImportExportCore\Factory\ComponentRole;
+use CPSIT\ImportExportCore\Processor\CleanPreProcessor;
+use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
@@ -36,6 +39,8 @@ use CPSIT\ImportExportCore\State\NullIdMap;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 class CoreServicesTest extends TestCase
@@ -137,6 +142,41 @@ class CoreServicesTest extends TestCase
     public function testContainerCreatesComponentWithItsDependencies(string $className): void
     {
         self::assertInstanceOf($className, ContainerFactory::create()->get($className));
+    }
+
+    public function testTagsOfCoreComponentsCanBeRemovedBeforeRegistration(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register(CleanPreProcessor::class)->setPublic(true);
+        CoreServices::configure($container);
+        $container->addCompilerPass(new class implements CompilerPassInterface {
+            public function process(ContainerBuilder $container): void
+            {
+                $container->getDefinition(SetValuesPreProcessor::class)->clearTag(ComponentPass::TAG);
+                $container->getDefinition(CleanPreProcessor::class)->clearTag(ComponentPass::TAG);
+            }
+        }, PassConfig::TYPE_BEFORE_OPTIMIZATION, 50);
+        $container->compile();
+        $registry = $container->get(ComponentRegistry::class);
+        self::assertInstanceOf(ComponentRegistry::class, $registry);
+
+        $registered = $registry->getRegistered(ComponentRole::PreProcessor->interface());
+
+        self::assertArrayNotHasKey('processor.set-values@1', $registered);
+        self::assertArrayNotHasKey('processor.clean@1', $registered);
+        self::assertArrayHasKey('processor.value-rules@1', $registered);
+    }
+
+    public function testTagsCoreComponentDefinedWithoutAutoconfiguration(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register(CleanPreProcessor::class)->setPublic(true);
+        CoreServices::configure($container);
+        $container->compile();
+        $registry = $container->get(ComponentRegistry::class);
+        self::assertInstanceOf(ComponentRegistry::class, $registry);
+
+        self::assertSame(CleanPreProcessor::class, $registry->resolve(ComponentRole::PreProcessor->interface(), 'processor.clean@1'));
     }
 
     public function testKeepsExistingDefinitions(): void

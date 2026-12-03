@@ -39,9 +39,8 @@ use Symfony\Component\DependencyInjection\Definition;
  * * `deprecated` (true or identifier, default false): mark the identifier as
  *   deprecated; an identifier names the one to use instead.
  *
- * Before collecting the tags, the pass adds the tags of `#[AsComponent]` to
- * the definitions of the core components (`CoreServices::COMPONENTS`) that
- * do not have the tag yet, e.g. because they are not autoconfigured.
+ * The tags of the core components without autoconfiguration are added
+ * earlier by `CoreComponentTagPass`.
  *
  * The pass adds `register()`, `replace()` and `deprecate()` calls to the
  * definition of the registry. `register()` and `replace()` calls with
@@ -73,6 +72,8 @@ final class ComponentPass implements CompilerPassInterface
     public const int CONFLICTING_DEPRECATION_EXCEPTION_CODE = 1794230058;
     public const int INVALID_REPLACE_EXCEPTION_CODE = 1794230059;
 
+    private const string IGNORE_ATTRIBUTES_TAG = 'container.ignore_attributes';
+
     private const string REGISTRY_CALL = 'a %s() call on the registry definition "%s"';
 
     public function __construct(
@@ -97,11 +98,12 @@ final class ComponentPass implements CompilerPassInterface
     /**
      * Adds the tags of the `#[AsComponent]` attributes of the classes to their
      * service definitions (service ID = class name), e.g. for definitions
-     * without autoconfiguration. Definitions that have the tag already,
-     * abstract definitions and classes without a definition are skipped.
+     * without autoconfiguration. Definitions that have the tag already or the
+     * tag `container.ignore_attributes`, abstract definitions and classes
+     * without a definition are skipped.
      *
      * Call it after the definitions are loaded, e.g. in a compiler pass.
-     * `ComponentPass` calls it for the core components.
+     * `CoreComponentTagPass` calls it for the core components.
      *
      * @param iterable<string> $classNames
      */
@@ -112,7 +114,7 @@ final class ComponentPass implements CompilerPassInterface
                 continue;
             }
             $definition = $container->getDefinition($className);
-            if ($definition->isAbstract() || $definition->hasTag($tag)) {
+            if ($definition->isAbstract() || $definition->hasTag($tag) || $definition->hasTag(self::IGNORE_ATTRIBUTES_TAG)) {
                 continue;
             }
             $class = self::resolveClass($container, $className, $definition);
@@ -127,8 +129,6 @@ final class ComponentPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
-        self::tagFromAttributes($container, CoreServices::COMPONENTS, $this->tag);
-
         $tagged = array_filter(
             $container->findTaggedServiceIds($this->tag),
             static fn (string $serviceId): bool => !$container->getDefinition($serviceId)->isAbstract(),
