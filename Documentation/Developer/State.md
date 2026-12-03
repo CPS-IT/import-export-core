@@ -33,6 +33,11 @@ idMap:
   $targetIdField)` of the record after the pre-processors, without its ID
   fields.
 
+Only records that the target wrote get a mapping: records that a filter
+rejects, that a disabled target skips, or for which `persist()` returns
+`false` get none, so `UnchangedRecordFilter` passes them again in the next
+run.
+
 A source record without a value in `sourceIdField` raises an
 `UnexpectedValueException`. With a batch aware target, the mappings of a
 batch are recorded after `flushBatch()`, so a record cannot refer to another

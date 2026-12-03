@@ -178,6 +178,49 @@ in an own Symfony container (see
 `QueueRepositoryInterface` that throw when they are used; register the
 implementations the application uses.
 
+### Records that the target did not write count as skipped
+
+Issue: [#144](https://github.com/CPS-IT/import-export-core/issues/144)
+
+**Affects**: implementations of `Persistence\DataTargetInterface` whose
+`persist()` returns `false`, subclasses of `Dbal\DataTargetDBAL` that use the
+return value of `persist()`, and applications or conditions that read
+`getPersisted()`, `getSkipped()` or the collected records of the result.
+
+**Change**: `DataTransferProcessor` now evaluates the return value of
+`persist()`. If it is `false`, the record was not written: it is counted as
+skipped instead of persisted, it is not collected in the result
+(`toArray()`), and it gets no ID mapping (`getTargetId()` is not called for
+it). Any other return value, including `true`, `null` and no return value,
+counts the record as persisted, as before. In detail:
+
+* `DataTargetQueue`: a record already in the queue (without `allowUpdate`)
+  was counted as persisted and collected; it is now counted as skipped and
+  not collected.
+* `DataTargetDBAL::persist()` returned `false` for a record that updated a
+  row; it now returns `true` for inserts and updates. It returns `false` only
+  for records it did not write in mode `update-only` (no target ID, or no
+  row with the target ID). Such a record, whose target ID was changed by a
+  converter or post-processor, made a task with `idMap` fail with the
+  `LogicException` 1794700024; it is now counted as skipped and gets no ID
+  mapping.
+* A target of another package whose `persist()` returns `false` with another
+  meaning (e.g. "updated, not inserted", as `DataTargetDBAL` did) now has
+  these records counted as skipped, not collected and not mapped.
+* `TransferStatistics::getSkipped()` includes the records the target did not
+  write, in addition to records rejected by filters and records for which a
+  disabled target was skipped.
+
+**Migration**:
+
+* In targets, return `false` from `persist()` only if the record was not
+  written; return `true` (or nothing) otherwise.
+* Code that used the return value of `DataTargetDBAL::persist()` to tell
+  inserts from updates cannot do so anymore; compare the target ID with the
+  ID mapping of an earlier run instead, or look up the row before.
+* Conditions, finishers and reports that counted queue duplicates through
+  `getPersisted()` or the collected records find them in `getSkipped()` now.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port

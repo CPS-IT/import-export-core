@@ -89,8 +89,10 @@ completed run, and writes the records again. Targets that only insert (e.g.
 passed on and `TaskFinished` is not dispatched, see
 [Failed tasks](Persistence.md#failed-tasks).
 
-A record that a filter does not accept, or that a disabled target skips, is
-counted as skipped. Records need to be arrays as soon as the task has filters,
+A record that a filter does not accept, that a disabled target skips, or
+that the target does not write (`persist()` returns `false`), is counted as
+skipped. Only records that the target wrote are counted as persisted and
+collected in the result. Records need to be arrays as soon as the task has filters,
 pre-processors, converters, post-processors or ID map settings.
 
 Records of several tasks can be read in advance with
@@ -104,8 +106,10 @@ set before any task writes. Queued records are held in memory.
 * messages of the components (`getMessages()`, `hasMessageWithId()`), see
   [Components](Components.md#messages)
 * the converted records, if `collectRecords` is `true` (`toArray()`)
-* counters (`getStatistics()`): `getRead()`, `getPersisted()`,
-  `getSkipped()`, `getBatches()`
+* counters (`getStatistics()`): `getRead()`, `getPersisted()` (records the
+  target wrote), `getSkipped()` (records not written: rejected by a filter,
+  skipped by a disabled target, or not written by the target),
+  `getBatches()`
 * additional information set by components (`setInfo()`, `getInfo()`)
 
 ## Events

@@ -118,8 +118,8 @@ processed again in the next run, e.g. after the missing row was written by
 another task. The check uses the record after the pre-processors, so
 converters and post-processors should not change the target ID. If they do,
 `persist()` looks up the row again; a record whose row then does not exist is
-not written either, and with `idMap` the task fails with the
-`LogicException` 1794700024.
+not written either: `persist()` returns `false`, and the record is counted
+as skipped and gets no entry in the ID map as well.
 
 `targetIdField` lets the target ID be part of the checksum of the ID map of
 the task (it is left out only if it is the `targetIdField` of the `idMap`
