@@ -26,6 +26,9 @@ The target reports the value of `idField` as target ID for the ID map: from
 the record, from the existing row on update, or the generated ID after an
 insert. So the target can be used with the task option `idMap`.
 
+With `mode: update-only`, the target only updates rows that exist and never
+inserts. See [Mode update-only](#mode-update-only).
+
 ## When to use
 
 * Records are imported into a database table without an application layer,
@@ -34,6 +37,9 @@ insert. So the target can be used with the task option `idMap`.
   inserting them again (`key`, or the ID map with `TargetIdPreProcessor`).
 * Source and target are different databases: the source and the target name
   their connection separately.
+* A second task sets fields of rows written by a first task, e.g. references
+  to records that did not exist yet when the first task ran
+  (`mode: update-only`).
 
 ## Requirements
 
@@ -52,8 +58,10 @@ insert. So the target can be used with the task option `idMap`.
 |---|---|---|---|---|
 | `table` | string | | yes | Table name, optionally `schema.table`. Letters, digits and `_`, not starting with a digit. |
 | `connection` | string | `default` | no | Name of the connection in the connection provider. Must not be empty. |
-| `key` | list of strings | `[]` | no | Columns that identify an existing row, e.g. `[import_source, import_id]`. Without `key`, all records are inserted. A comma-separated string is not accepted. |
-| `idField` | string | `id` | no | Primary key column. Its value is reported as target ID. Set it to `''` for tables without such a column; the target reports no IDs then. |
+| `key` | list of strings | `[]` | no | Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`. A comma-separated string is not accepted. |
+| `idField` | string | `id` | no | Primary key column. Its value is reported as target ID. Set it to `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`. |
+| `mode` | string | `upsert` | no | `upsert`: update existing rows, insert the other records. `update-only`: only update existing rows, see below. Other values make the configuration invalid. In mode `update-only`, `key` must be empty or `[idField]`. |
+| `targetIdField` | string | | no | Only in mode `update-only`, without `key`: field of the record holding the target ID. Must differ from `idField`. The field is not written. Not allowed in mode `upsert`. |
 
 Column names (`key`, `idField` and the fields of the records) must consist
 of letters, digits and `_` and must not start with a digit. An invalid
@@ -71,9 +79,49 @@ Errors while records are written:
 | `UnexpectedValueException` | 1794700026 | The record is empty. |
 | `UnexpectedValueException` | 1794700027 | A value is not a scalar or `null`, e.g. a list. |
 | `LogicException` | 1794700028 | The task has `idMap`, but the target got no ID for a record, e.g. with `idField: ''`. |
+| `LogicException` | 1794700024 | The ID of a record was requested that the target did not write in the current batch, e.g. in mode `update-only` when a converter or post-processor changed the target ID to one without row. |
 
 Errors of the database, e.g. a missing column, are passed on as exceptions
 of Doctrine DBAL.
+
+## Mode update-only
+
+With `mode: update-only`, the target updates existing rows and never inserts
+a row:
+
+* The target ID of a record is taken from `targetIdField` if it is set,
+  otherwise from `idField`. Records without a valid target ID (missing,
+  empty, `null`, `0`, a number below 1, or not a string or number) are not
+  written. The target reports one notice per batch (message ID 1794700033)
+  with their number and the field.
+* The row whose `idField` holds the target ID is updated. Exactly one row is
+  touched, so `key` must be empty or `[idField]`, and is not allowed together
+  with `targetIdField`. Finding rows by other columns without a target ID is
+  not supported.
+* The fields of the record are written, except `idField` and
+  `targetIdField`; the primary key of the row is never changed. Other
+  columns keep their values. The ID of the row is reported as target ID.
+* A record whose row does not exist is not written. The target reports one
+  warning per batch and table (message ID 1794700032) with the target IDs of
+  these records, at most 20 of them, e.g.
+  `2 record(s) were not written: table "pages" has no row with "uid" = 98, 99.`
+* Lookups and updates use the transaction of the batch, like the writes in
+  mode `upsert`: if the task fails, the updates of the current batch are
+  rolled back.
+
+In the processor, the target skips these records before `persist()`
+(`isDisabled()`). They are counted as skipped in the statistics of the result
+and get no entry in the ID map. With `UnchangedRecordFilter`, they are
+processed again in the next run, e.g. after the missing row was written by
+another task. The check uses the record after the pre-processors, so
+converters and post-processors should not change the target ID. If they do,
+`persist()` looks up the row again; a record whose row then does not exist is
+not written either, and with `idMap` the task fails with the
+`LogicException` 1794700024.
+
+`targetIdField` lets the target ID be part of the checksum of the ID map of
+the task (it is left out only if it is the `targetIdField` of the `idMap`
+settings), so that a record is written again when its target ID changes.
 
 ## Simple example
 
@@ -131,6 +179,70 @@ import:
           table: app.pages
           key: [import_source, import_id]
           idField: uid
+```
+
+## Example with mode update-only
+
+A second task sets the field `parent` of the pages written by the task
+above. `TargetIdPreProcessor` sets the target ID from the ID map of the
+first task (namespace `pages`) in `target_uid`, and
+`ResolveReferencePreProcessor` resolves the legacy parent ID. Pages without
+an entry in the ID map, or whose row was deleted in the meantime, are
+skipped; with `UnchangedRecordFilter` and the task's own ID map, they are
+processed again in the next run.
+
+The task must run after the first task: `ResolveReferencePreProcessor` fails
+by default (`onMissing: fail`) if a parent page has no entry in the ID map.
+
+```yaml
+import:
+  tasks:
+    page-parents:
+      label: Parents of the pages
+      idMap:
+        namespace: page-parents
+        sourceIdField: uid
+      source:
+        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        config:
+          connection: legacy
+          table: pages
+          fields: [uid, pid]
+      filters:
+        10:
+          class: CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter
+          config:
+            namespace: page-parents
+            sourceIdField: uid
+      preProcessors:
+        10:
+          class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+          config:
+            namespace: pages
+            sourceIdField: uid
+            targetIdField: target_uid
+        20:
+          class: CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor
+          config:
+            field: pid
+            namespace: pages
+        30:
+          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          config:
+            rules:
+              - rule: rename
+                field: parent
+                from: pid
+              - rule: remove
+                fields: [uid]
+      target:
+        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        config:
+          connection: default
+          table: app.pages
+          idField: uid
+          mode: update-only
+          targetIdField: target_uid
 ```
 
 See the options in the generated

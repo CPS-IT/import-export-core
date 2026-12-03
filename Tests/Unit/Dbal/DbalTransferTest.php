@@ -24,11 +24,14 @@ use CPSIT\ImportExportCore\Dbal\State\DbalIdMap;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Event\NullEventDispatcher;
+use CPSIT\ImportExportCore\Messaging\MessageInterface;
 use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
+use CPSIT\ImportExportCore\Pipeline\PostProcessorInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 use CPSIT\ImportExportCore\Pipeline\TaskContext;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
+use CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter;
 use CPSIT\ImportExportCore\State\IdMapSettings;
 use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
@@ -218,6 +221,159 @@ class DbalTransferTest extends TestCase
         );
         self::assertSame('2', $this->idMap->get('news', '11')->targetId);
         self::assertSame('5', $this->idMap->get('news', '15')->targetId);
+    }
+
+    /**
+     * A second task that updates the titles of the rows written by the first
+     * task (`createTask()`), with the target IDs from its ID map.
+     */
+    private function createUpdateTask(): TransferTask
+    {
+        $task = $this->createTask();
+        $task->setIdentifier('news-titles');
+        $target = new DataTargetDBAL($this->connections);
+        $target->setConfiguration(['table' => 'tx_news', 'idField' => 'uid', 'mode' => 'update-only', 'targetIdField' => 'target_uid']);
+        $task->setTarget($target);
+        $targetId = new TargetIdPreProcessor($this->idMap);
+        $targetId->setConfiguration(['namespace' => 'news', 'sourceIdField' => 'id', 'targetIdField' => 'target_uid']);
+        $task->setPreProcessors([$targetId, new class implements PreProcessorInterface {
+            public function process(array $record): array
+            {
+                return array_intersect_key($record, ['target_uid' => true]) + ['title' => strtoupper((string)$record['headline'])];
+            }
+        }]);
+        $unchanged = new UnchangedRecordFilter($this->idMap);
+        $unchanged->setConfiguration(['namespace' => 'news-titles', 'sourceIdField' => 'id']);
+        $task->setFilters([$unchanged]);
+        $task->setIdMapSettings(new IdMapSettings('news-titles', 'id'));
+
+        return $task;
+    }
+
+    /**
+     * Records without target ID or without row are skipped and get no ID
+     * mapping, so the next run sends them again.
+     */
+    public function testUpdateOnlyTaskSkipsRecordsNotWrittenAndSendsThemAgain(): void
+    {
+        $this->createProcessor()->process($this->createTask(), new TaskResult());
+        $this->target->delete('tx_news', ['uid' => 2]);
+        $this->legacy->insert('news', ['id' => 16, 'headline' => 'Six', 'deleted' => 0]);
+
+        $result = new TaskResult();
+        $this->createProcessor()->process($this->createUpdateTask(), $result);
+
+        self::assertSame(
+            [[1, 'ONE'], [3, 'FOUR'], [4, 'FIVE']],
+            array_map(array_values(...), $this->target->fetchAllAssociative('SELECT uid, title FROM tx_news ORDER BY uid'))
+        );
+        self::assertSame(5, $result->getStatistics()->getRead());
+        self::assertSame(3, $result->getStatistics()->getPersisted());
+        self::assertSame(2, $result->getStatistics()->getSkipped());
+        $warnings = self::messagesWithId($result, DataTargetDBAL::WARNING_ROWS_NOT_FOUND);
+        self::assertCount(1, $warnings);
+        self::assertStringEndsWith('has no row with "uid" = 2.', $warnings[0]->getMessage());
+        $notices = self::messagesWithId($result, DataTargetDBAL::NOTICE_NO_TARGET_ID);
+        self::assertCount(1, $notices);
+        self::assertStringStartsWith('1 record(s) without target ID in field "target_uid"', $notices[0]->getMessage());
+        self::assertSame('3', $this->idMap->get('news-titles', '14')->targetId);
+        self::assertFalse($this->idMap->has('news-titles', '13'));
+        self::assertFalse($this->idMap->has('news-titles', '16'));
+        self::assertFalse($this->target->isTransactionActive());
+
+        $this->target->insert('tx_news', ['uid' => 2, 'import_id' => '13', 'title' => 'Three']);
+        $result = new TaskResult();
+        $this->createProcessor()->process($this->createUpdateTask(), $result);
+
+        self::assertSame(['ONE', 'THREE', 'FOUR', 'FIVE'], $this->target->fetchFirstColumn('SELECT title FROM tx_news ORDER BY uid'));
+        self::assertSame(1, $result->getStatistics()->getPersisted());
+        self::assertSame(4, $result->getStatistics()->getSkipped());
+        self::assertSame('2', $this->idMap->get('news-titles', '13')->targetId);
+        self::assertFalse($this->idMap->has('news-titles', '16'));
+    }
+
+    public function testUpdateOnlyTaskWarnsOncePerBatch(): void
+    {
+        $this->createProcessor()->process($this->createTask(), new TaskResult());
+        $this->target->executeStatement('DELETE FROM tx_news WHERE uid IN (2, 3)');
+
+        $result = new TaskResult();
+        $this->createProcessor()->process($this->createUpdateTask(), $result);
+
+        $warnings = self::messagesWithId($result, DataTargetDBAL::WARNING_ROWS_NOT_FOUND);
+        self::assertSame(
+            ['1 record(s) were not written: table "tx_news" has no row with "uid" = 2.', '1 record(s) were not written: table "tx_news" has no row with "uid" = 3.'],
+            array_map(static fn (MessageInterface $message): string => $message->getMessage(), $warnings)
+        );
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(2, $result->getStatistics()->getSkipped());
+    }
+
+    /**
+     * The failed batch is rolled back; its records get no ID mapping and no
+     * checkpoint is saved for it.
+     */
+    public function testFailureInUpdateOnlyBatchRecordsNoMappingAndNoCheckpoint(): void
+    {
+        $this->createProcessor()->process($this->createTask(), new TaskResult());
+        $task = $this->createUpdateTask();
+        $task->setPostProcessors([new class implements PostProcessorInterface {
+            public function process(mixed $convertedRecord, array $record): mixed
+            {
+                if (($record['title'] ?? '') === 'FIVE') {
+                    throw new \RuntimeException('Post-processor broken', 1794800103);
+                }
+
+                return $convertedRecord;
+            }
+        }]);
+
+        try {
+            $this->createProcessor()->process($task, new TaskResult());
+            self::fail('The post-processor should have stopped the task.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame(1794800103, $exception->getCode());
+        }
+
+        self::assertFalse($this->target->isTransactionActive());
+        self::assertSame(['ONE', 'THREE', 'Four', 'Five'], $this->target->fetchFirstColumn('SELECT title FROM tx_news ORDER BY uid'));
+        self::assertTrue($this->idMap->has('news-titles', '13'));
+        self::assertFalse($this->idMap->has('news-titles', '14'));
+        self::assertFalse($this->idMap->has('news-titles', '15'));
+        self::assertSame('13', $this->checkpoints->get('news-titles')->cursor);
+    }
+
+    /**
+     * The target checks the record after the pre-processors. If a
+     * post-processor changes the target ID to one without row, the record is
+     * not written, and the ID map cannot get a target ID for it.
+     */
+    public function testUpdateOnlyTaskFailsIfAPostProcessorChangesTheTargetIdToAMissingRow(): void
+    {
+        $this->createProcessor()->process($this->createTask(), new TaskResult());
+        $task = $this->createUpdateTask();
+        $task->setPostProcessors([new class implements PostProcessorInterface {
+            public function process(mixed $convertedRecord, array $record): mixed
+            {
+                return \is_array($convertedRecord) ? ['target_uid' => 99] + $convertedRecord : $convertedRecord;
+            }
+        }]);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionCode(1794700024);
+
+        $this->createProcessor()->process($task, new TaskResult());
+    }
+
+    /**
+     * @return list<MessageInterface>
+     */
+    private static function messagesWithId(TaskResult $result, int $id): array
+    {
+        return array_values(array_filter(
+            $result->getMessages(),
+            static fn (MessageInterface $message): bool => $message->getId() === $id
+        ));
     }
 
     private function failingFinisher(): FinisherInterface

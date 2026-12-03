@@ -527,17 +527,45 @@ Each batch is written in one transaction, committed in `flushBatch()`. If a
 task fails, the transaction of the current batch is rolled back in
 `fail()`, and a resumed run continues after the last committed batch.
 
+Mode `update-only`, e.g. for a second task that sets fields referring to
+records written later, only updates rows that exist and never inserts:
+
+* The target ID of a record is taken from `targetIdField` if set,
+  otherwise from `idField`. Records without a target ID (missing, empty,
+  `0`, a number below 1, or not a string or number) are not written; the
+  target reports notice 1794700033 once per batch with their number.
+* The row whose `idField` holds the target ID is updated, with the fields
+  of the record except `idField` and `targetIdField`. Exactly one row is
+  touched, and the target ID reported for the ID map is the ID of that row.
+* A record whose row does not exist is not written; the target reports
+  warning 1794700032 once per batch with the target IDs.
+* Lookups and updates use the transaction of the batch.
+
+In the processor, these records are skipped before `persist()`
+(`isDisabled()`), on the record after the pre-processors: they are counted
+as skipped and get no ID mapping, so they are processed again in the next
+run. If a converter or post-processor changes the target ID, `persist()`
+looks up the row again; a record whose row does not exist then is not
+written, and with an ID map the task fails (exception 1794700024).
+
 Configuration:
 
 - `table` (string, required): table name, optionally `schema.table`
 - `connection` (string, default `default`): name of the connection in the
   connection provider
 - `key` (list of strings): fields identifying an existing row, e.g.
-  `['import_source', 'import_id']`. Without key, all records are inserted.
+  `['import_source', 'import_id']`. In mode `upsert`, all records are
+  inserted without key.
 - `idField` (string, default `id`): primary key column. Its value is
   reported as target ID for the ID map: taken from the record, from the
   existing row on update, or from the generated ID after an insert. Set it
   to '' for tables without such a column; the target reports no IDs then.
+- `mode` (string, default `upsert`): `upsert` updates existing rows and
+  inserts the other records, as described above. `update-only` only
+  updates existing rows, as described above; `idField` must not be empty,
+  and `key` must be empty or `[idField]`.
+- `targetIdField` (string): only in mode `update-only`, without `key`.
+  Field of the record holding the target ID; must differ from `idField`.
 
 ### DataTargetCSV
 

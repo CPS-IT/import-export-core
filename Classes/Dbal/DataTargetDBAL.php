@@ -15,9 +15,13 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Dbal;
 
+use CPSIT\ImportExportCore\Component\DisableableInterface;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
+use CPSIT\ImportExportCore\LoggingInterface;
+use CPSIT\ImportExportCore\LoggingTrait;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
@@ -37,27 +41,77 @@ use Doctrine\DBAL\Connection;
  * task fails, the transaction of the current batch is rolled back in
  * `fail()`, and a resumed run continues after the last committed batch.
  *
+ * Mode `update-only`, e.g. for a second task that sets fields referring to
+ * records written later, only updates rows that exist and never inserts:
+ *
+ * * The target ID of a record is taken from `targetIdField` if set,
+ *   otherwise from `idField`. Records without a target ID (missing, empty,
+ *   `0`, a number below 1, or not a string or number) are not written; the
+ *   target reports notice 1794700033 once per batch with their number.
+ * * The row whose `idField` holds the target ID is updated, with the fields
+ *   of the record except `idField` and `targetIdField`. Exactly one row is
+ *   touched, and the target ID reported for the ID map is the ID of that row.
+ * * A record whose row does not exist is not written; the target reports
+ *   warning 1794700032 once per batch with the target IDs.
+ * * Lookups and updates use the transaction of the batch.
+ *
+ * In the processor, these records are skipped before `persist()`
+ * (`isDisabled()`), on the record after the pre-processors: they are counted
+ * as skipped and get no ID mapping, so they are processed again in the next
+ * run. If a converter or post-processor changes the target ID, `persist()`
+ * looks up the row again; a record whose row does not exist then is not
+ * written, and with an ID map the task fails (exception 1794700024).
+ *
  * Configuration:
  *
  * - `table` (string, required): table name, optionally `schema.table`
  * - `connection` (string, default `default`): name of the connection in the
  *   connection provider
  * - `key` (list of strings): fields identifying an existing row, e.g.
- *   `['import_source', 'import_id']`. Without key, all records are inserted.
+ *   `['import_source', 'import_id']`. In mode `upsert`, all records are
+ *   inserted without key.
  * - `idField` (string, default `id`): primary key column. Its value is
  *   reported as target ID for the ID map: taken from the record, from the
  *   existing row on update, or from the generated ID after an insert. Set it
  *   to '' for tables without such a column; the target reports no IDs then.
+ * - `mode` (string, default `upsert`): `upsert` updates existing rows and
+ *   inserts the other records, as described above. `update-only` only
+ *   updates existing rows, as described above; `idField` must not be empty,
+ *   and `key` must be empty or `[idField]`.
+ * - `targetIdField` (string): only in mode `update-only`, without `key`.
+ *   Field of the record holding the target ID; must differ from `idField`.
  */
-class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, BatchAwareInterface, IdentifyingTargetInterface, FailureAwareInterface
+class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, BatchAwareInterface, IdentifyingTargetInterface, FailureAwareInterface, DisableableInterface, LoggingInterface
 {
     use ConfigurableTrait;
+    use LoggingTrait;
 
     public const string KEY_CONNECTION = 'connection';
     public const string KEY_TABLE = 'table';
     public const string KEY_KEY = 'key';
     public const string KEY_ID_FIELD = 'idField';
     public const string DEFAULT_ID_FIELD = 'id';
+    public const string KEY_MODE = 'mode';
+    public const string KEY_TARGET_ID_FIELD = 'targetIdField';
+    public const string MODE_UPSERT = 'upsert';
+    public const string MODE_UPDATE_ONLY = 'update-only';
+
+    /**
+     * Message ID: in mode `update-only`, records were not written because
+     * their row does not exist.
+     */
+    public const int WARNING_ROWS_NOT_FOUND = 1794700032;
+
+    /**
+     * Message ID: in mode `update-only`, records were not written because
+     * they have no target ID.
+     */
+    public const int NOTICE_NO_TARGET_ID = 1794700033;
+
+    /**
+     * Target IDs listed at most in warning WARNING_ROWS_NOT_FOUND
+     */
+    public const int MAX_IDS_IN_WARNING = 20;
 
     /**
      * Records of the current batch with their IDs.
@@ -77,6 +131,33 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
      * @var array<string, Connection>
      */
     protected array $transactions = [];
+
+    /**
+     * Mode `update-only`: target IDs of the records of the current batch that
+     * were not written because their row does not exist, by table and ID
+     * field.
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    private array $rowsNotFound = [];
+
+    /**
+     * Mode `update-only`: number of records of the current batch that were
+     * not written because they have no target ID, by table and target ID
+     * field.
+     *
+     * @var array<string, array<string, int>>
+     */
+    private array $withoutTargetId = [];
+
+    /**
+     * Mode `update-only`: the row that `isDisabled()` found for the last
+     * record, so that `persist()` does not look it up again: connection name,
+     * table, target ID and ID of the row.
+     *
+     * @var array{string, string, string, string}|null
+     */
+    private ?array $checkedRow = null;
 
     public function __construct(protected readonly ConnectionProviderInterface $connectionProvider)
     {
@@ -99,12 +180,64 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
             return false;
         }
         $key = $configuration[self::KEY_KEY] ?? [];
+        if (!\is_array($key) || !array_is_list($key) || array_filter($key, Identifier::isColumn(...)) !== $key) {
+            return false;
+        }
+        $mode = $configuration[self::KEY_MODE] ?? self::MODE_UPSERT;
+        if ($mode === self::MODE_UPSERT) {
+            return !isset($configuration[self::KEY_TARGET_ID_FIELD]);
+        }
+        $idField = self::idFieldIn($configuration);
+        if ($mode !== self::MODE_UPDATE_ONLY || $idField === '') {
+            return false;
+        }
+        $targetIdField = $configuration[self::KEY_TARGET_ID_FIELD] ?? null;
+        if ($targetIdField === null) {
+            return $key === [] || $key === [$idField];
+        }
 
-        return \is_array($key) && array_is_list($key) && array_filter($key, Identifier::isColumn(...)) === $key;
+        return \is_string($targetIdField) && $targetIdField !== '' && $targetIdField !== $idField && $key === [];
+    }
+
+    /**
+     * In mode `update-only`, a record is skipped if it has no target ID or if
+     * its row does not exist. In mode `upsert`, no record is skipped.
+     *
+     * The lookup starts the batch, so that it is part of the transaction of
+     * the batch.
+     */
+    public function isDisabled(array $configuration, array $record = [], ?ResultInterface $result = null): bool
+    {
+        $this->checkedRow = null;
+        if (!self::isUpdateOnly($configuration) || !$this->isConfigurationValid($configuration)) {
+            return false;
+        }
+        /** @var string $connectionName */
+        $connectionName = $configuration[self::KEY_CONNECTION] ?? ConnectionProviderInterface::DEFAULT_CONNECTION;
+        /** @var string $table */
+        $table = $configuration[self::KEY_TABLE];
+        $idField = self::idFieldIn($configuration);
+        $targetIdField = self::targetIdFieldIn($configuration);
+        $targetId = $record[$targetIdField] ?? null;
+        if (!self::isValidTargetId($targetId)) {
+            $this->withoutTargetId[$table][$targetIdField] = ($this->withoutTargetId[$table][$targetIdField] ?? 0) + 1;
+
+            return true;
+        }
+        $existingId = $this->findTargetRow($connectionName, $table, $idField, $targetId);
+        if ($existingId === null) {
+            $this->rowsNotFound[$table][$idField][] = (string)$targetId;
+
+            return true;
+        }
+        $this->checkedRow = [$connectionName, $table, (string)$targetId, $existingId];
+
+        return false;
     }
 
     /**
      * @return bool true if the record was inserted, false if it updated a row
+     *              or, in mode `update-only`, was not written
      */
     public function persist(array|object $object, ?array $configuration = null): bool
     {
@@ -118,26 +251,23 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
         if (!$this->isConfigurationValid($configuration)) {
             throw new \UnexpectedValueException('Invalid configuration for the DBAL data target.', 1794700022);
         }
-        $this->assertValidRecord($object);
-
         /** @var string $connectionName */
         $connectionName = $configuration[self::KEY_CONNECTION] ?? ConnectionProviderInterface::DEFAULT_CONNECTION;
-        $connection = $this->connectionProvider->getConnection($connectionName);
         /** @var string $table */
         $table = $configuration[self::KEY_TABLE];
+        if (self::isUpdateOnly($configuration)) {
+            return $this->updateExisting($object, $configuration, $connectionName, $table);
+        }
+        $this->checkedRow = null;
+        $this->assertValidRecord($object);
+
+        $connection = $this->connectionProvider->getConnection($connectionName);
         /** @var string $idField */
         $idField = $configuration[self::KEY_ID_FIELD] ?? self::DEFAULT_ID_FIELD;
         /** @var list<string> $key */
         $key = $configuration[self::KEY_KEY] ?? [];
 
-        if ($this->batchFlushed) {
-            $this->written = [];
-            $this->batchFlushed = false;
-        }
-        if (!isset($this->transactions[$connectionName])) {
-            $connection->beginTransaction();
-            $this->transactions[$connectionName] = $connection;
-        }
+        $this->beginBatch($connectionName, $connection);
 
         $conditions = $this->keyConditions($key, $object);
         if ($conditions !== []) {
@@ -163,11 +293,13 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
     {
         $this->commit();
         $this->batchFlushed = true;
+        $this->reportSkipped();
     }
 
     public function persistAll(mixed $result = null, ?array $configuration = null): void
     {
         $this->commit();
+        $this->reportSkipped();
     }
 
     /**
@@ -181,6 +313,9 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
         $this->transactions = [];
         $this->written = [];
         $this->batchFlushed = false;
+        $this->rowsNotFound = [];
+        $this->withoutTargetId = [];
+        $this->checkedRow = null;
         $rollbackError = null;
         foreach ($transactions as $connection) {
             try {
@@ -329,5 +464,168 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
                 );
             }
         }
+    }
+
+    /**
+     * Mode `update-only`: updates the row of the record with the fields of
+     * the record, except `idField` and `targetIdField`. A record without
+     * target ID, or whose row does not exist, is not written.
+     *
+     * @param array<mixed> $record
+     * @param array<mixed> $configuration
+     */
+    private function updateExisting(array $record, array $configuration, string $connectionName, string $table): bool
+    {
+        $checkedRow = $this->checkedRow;
+        $this->checkedRow = null;
+        $idField = self::idFieldIn($configuration);
+        $targetIdField = self::targetIdFieldIn($configuration);
+        $targetId = $record[$targetIdField] ?? null;
+        if (!self::isValidTargetId($targetId)) {
+            $this->withoutTargetId[$table][$targetIdField] = ($this->withoutTargetId[$table][$targetIdField] ?? 0) + 1;
+
+            return false;
+        }
+        $columns = $record;
+        unset($columns[$idField], $columns[$targetIdField]);
+        if ($columns !== []) {
+            $this->assertValidRecord($columns);
+        }
+
+        if ($checkedRow !== null && [$checkedRow[0], $checkedRow[1], $checkedRow[2]] === [$connectionName, $table, (string)$targetId]) {
+            $existingId = $checkedRow[3];
+        } else {
+            $existingId = $this->findTargetRow($connectionName, $table, $idField, $targetId);
+        }
+        if ($existingId === null) {
+            $this->rowsNotFound[$table][$idField][] = (string)$targetId;
+
+            return false;
+        }
+        $connection = $this->connectionProvider->getConnection($connectionName);
+        $this->beginBatch($connectionName, $connection);
+        if ($columns !== []) {
+            /** @var array<string, mixed> $columns checked by assertValidRecord() */
+            Queries::update($connection, $table, $columns, [$idField => $existingId]);
+        }
+        $this->written[] = [$record, $existingId];
+
+        return false;
+    }
+
+    /**
+     * Mode `update-only`: returns the ID of the row with the target ID in
+     * `idField`, or null if there is none. Starts the batch first, so that the
+     * lookup is part of its transaction. The target ID is a string or number
+     * (`isValidTargetId()`), so the condition is a plain comparison.
+     */
+    private function findTargetRow(string $connectionName, string $table, string $idField, int|float|string $targetId): ?string
+    {
+        $connection = $this->connectionProvider->getConnection($connectionName);
+        $this->beginBatch($connectionName, $connection);
+
+        return $this->findExisting($connection, $table, $idField, [$idField => $targetId]);
+    }
+
+    /**
+     * Starts the batch on the first write, and its transaction on the first
+     * write to the connection.
+     */
+    private function beginBatch(string $connectionName, Connection $connection): void
+    {
+        if ($this->batchFlushed) {
+            $this->written = [];
+            $this->batchFlushed = false;
+        }
+        if (!isset($this->transactions[$connectionName])) {
+            $connection->beginTransaction();
+            $this->transactions[$connectionName] = $connection;
+        }
+    }
+
+    /**
+     * Logs one message per table and field for the records of the batch that
+     * were not written in mode `update-only`.
+     */
+    private function reportSkipped(): void
+    {
+        foreach ($this->withoutTargetId as $table => $fields) {
+            foreach ($fields as $field => $count) {
+                $this->logMessage(
+                    'Records without target ID',
+                    \sprintf('%d record(s) without target ID in field "%s" were not written to table "%s".', $count, $field, $table),
+                    Message::SEVERITY_NOTICE,
+                    self::NOTICE_NO_TARGET_ID
+                );
+            }
+        }
+        foreach ($this->rowsNotFound as $table => $fields) {
+            foreach ($fields as $field => $targetIds) {
+                $more = \count($targetIds) - self::MAX_IDS_IN_WARNING;
+                $this->logMessage(
+                    'Rows to update not found',
+                    \sprintf(
+                        '%d record(s) were not written: table "%s" has no row with "%s" = %s.',
+                        \count($targetIds),
+                        $table,
+                        $field,
+                        implode(', ', \array_slice($targetIds, 0, self::MAX_IDS_IN_WARNING)) . ($more > 0 ? \sprintf(' and %d more', $more) : '')
+                    ),
+                    Message::SEVERITY_WARNING,
+                    self::WARNING_ROWS_NOT_FOUND
+                );
+            }
+        }
+        $this->withoutTargetId = [];
+        $this->rowsNotFound = [];
+    }
+
+    /**
+     * @param array<mixed> $configuration
+     */
+    private static function isUpdateOnly(array $configuration): bool
+    {
+        return ($configuration[self::KEY_MODE] ?? null) === self::MODE_UPDATE_ONLY;
+    }
+
+    /**
+     * @param array<mixed> $configuration
+     */
+    private static function idFieldIn(array $configuration): string
+    {
+        $idField = $configuration[self::KEY_ID_FIELD] ?? self::DEFAULT_ID_FIELD;
+
+        return \is_string($idField) ? $idField : self::DEFAULT_ID_FIELD;
+    }
+
+    /**
+     * Field of the record holding the target ID in mode `update-only`
+     *
+     * @param array<mixed> $configuration
+     */
+    private static function targetIdFieldIn(array $configuration): string
+    {
+        $targetIdField = $configuration[self::KEY_TARGET_ID_FIELD] ?? null;
+
+        return \is_string($targetIdField) && $targetIdField !== '' ? $targetIdField : self::idFieldIn($configuration);
+    }
+
+    /**
+     * A target ID is a number of at least 1, or a non-empty string that is
+     * not a number below 1.
+     *
+     * @phpstan-assert-if-true int|float|string $targetId
+     */
+    private static function isValidTargetId(mixed $targetId): bool
+    {
+        if (\is_int($targetId) || \is_float($targetId)) {
+            return $targetId >= 1;
+        }
+        if (!\is_string($targetId)) {
+            return false;
+        }
+        $targetId = trim($targetId);
+
+        return $targetId !== '' && (!is_numeric($targetId) || (float)$targetId >= 1);
     }
 }
