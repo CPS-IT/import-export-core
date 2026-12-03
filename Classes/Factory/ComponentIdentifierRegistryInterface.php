@@ -36,10 +36,15 @@ interface ComponentIdentifierRegistryInterface extends ComponentRegistryInterfac
      * replaced component, because configurations using the identifier expect
      * them. A deprecation of the name is kept.
      *
+     * The order of the calls does not matter: a later `register()` of a
+     * replaced name validates the name and the class, but keeps the
+     * replacement. If `replace()` is called several times for a name, the
+     * last call wins.
+     *
      * @param class-string<ComponentInterface> $interface
      * @param class-string $className
      * @throws InvalidClassException if the class does not implement the interface
-     * @throws InvalidArgumentException if the name is invalid
+     * @throws InvalidArgumentException if the name is not accepted (empty, invalid identifier, identifier of another role)
      */
     public function replace(string $interface, string $name, string $className): void;
 

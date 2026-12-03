@@ -54,6 +54,11 @@ final class ComponentRegistry implements ComponentIdentifierRegistryInterface
     private array $deprecated = [];
 
     /**
+     * @var array<string, array<string, true>> interface => name => true
+     */
+    private array $replaced = [];
+
+    /**
      * @var array<string, class-string>
      */
     private array $defaults = [];
@@ -64,8 +69,13 @@ final class ComponentRegistry implements ComponentIdentifierRegistryInterface
 
     public function register(string $interface, string $name, string $className): void
     {
+        $className = $this->normalizeClassName($className);
         $this->assertValidName($interface, $name);
         $this->assertImplements($interface, $className);
+
+        if (isset($this->replaced[$interface][$name])) {
+            return;
+        }
 
         $registered = $this->classes[$interface][$name] ?? null;
         if ($registered === $className) {
@@ -90,9 +100,11 @@ final class ComponentRegistry implements ComponentIdentifierRegistryInterface
 
     public function replace(string $interface, string $name, string $className): void
     {
+        $className = $this->normalizeClassName($className);
         $this->assertValidName($interface, $name);
         $this->assertImplements($interface, $className);
         $this->classes[$interface][$name] = $className;
+        $this->replaced[$interface][$name] = true;
     }
 
     public function deprecate(string $interface, string $name, ?string $replacement = null): void
@@ -108,6 +120,7 @@ final class ComponentRegistry implements ComponentIdentifierRegistryInterface
 
     public function setDefault(string $interface, string $className): void
     {
+        $className = $this->normalizeClassName($className);
         $this->assertImplements($interface, $className);
         $this->defaults[$interface] = $className;
     }
@@ -130,10 +143,10 @@ final class ComponentRegistry implements ComponentIdentifierRegistryInterface
         } elseif (!$this->allowClassNames) {
             throw new InvalidConfigurationException(
                 \sprintf(
-                    'Class names are not allowed for components: "%s" is not registered for %s. %s',
+                    'Component "%s" is not registered for %s (class names are not allowed). %s',
                     $name,
                     $this->describeRole($interface),
-                    $this->describeAvailable($interface)
+                    $this->describeAvailable($interface, true)
                 ),
                 self::CLASS_NAMES_NOT_ALLOWED_EXCEPTION_CODE
             );
@@ -164,7 +177,7 @@ final class ComponentRegistry implements ComponentIdentifierRegistryInterface
 
     public function identifierOf(string $interface, string $className): ?string
     {
-        $className = ltrim($className, '\\');
+        $className = $this->normalizeClassName($className);
         $candidates = [];
         foreach ($this->classes[$interface] ?? [] as $name => $registered) {
             $name = (string)$name;
@@ -269,30 +282,61 @@ final class ComponentRegistry implements ComponentIdentifierRegistryInterface
             );
         }
 
+        $hint = '';
+        $identifier = ComponentIdentifier::fromString($name);
+        if ($identifier->role !== ComponentRole::tryFromInterface($interface)) {
+            $hint = \sprintf(
+                ' The prefix "%s" belongs to role "%s" (task key "%s").',
+                $identifier->role->prefix(),
+                $identifier->role->prefix(),
+                $identifier->role->taskKey()
+            );
+        }
+
         return new InvalidConfigurationException(
             \sprintf(
-                'Component "%s" is not registered for %s. %s',
+                'Component "%s" is not registered for %s.%s %s',
                 $name,
                 $this->describeRole($interface),
+                $hint,
                 $this->describeAvailable($interface)
             ),
             self::UNKNOWN_IDENTIFIER_EXCEPTION_CODE
         );
     }
 
-    private function describeAvailable(string $interface): string
+    private function describeAvailable(string $interface, bool $withShortNames = false): string
     {
-        $identifiers = array_values(array_filter(
-            array_map(strval(...), array_keys($this->classes[$interface] ?? [])),
-            static fn (string $name): bool => ComponentIdentifier::isValid($name)
-        ));
+        $identifiers = [];
+        $shortNames = [];
+        foreach (array_keys($this->classes[$interface] ?? []) as $name) {
+            $name = (string)$name;
+            if (ComponentIdentifier::isValid($name)) {
+                $identifiers[] = $name;
+            } else {
+                $shortNames[] = $name;
+            }
+        }
         sort($identifiers);
+        sort($shortNames);
 
-        if ($identifiers === []) {
-            return \sprintf('No identifiers are registered for %s.', $this->describeRole($interface));
+        $description = $identifiers === []
+            ? \sprintf('No identifiers are registered for %s.', $this->describeRole($interface))
+            : \sprintf('Available identifiers: %s.', implode(', ', $identifiers));
+        if ($withShortNames && $shortNames !== []) {
+            $description .= \sprintf(' Available short names: %s.', implode(', ', $shortNames));
         }
 
-        return \sprintf('Available identifiers: %s.', implode(', ', $identifiers));
+        return $description;
+    }
+
+    /**
+     * @return class-string
+     */
+    private function normalizeClassName(string $className): string
+    {
+        /** @var class-string */
+        return ltrim($className, '\\');
     }
 
     private function describeRole(string $interface): string

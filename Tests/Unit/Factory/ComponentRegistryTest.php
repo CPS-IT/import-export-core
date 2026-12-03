@@ -216,6 +216,82 @@ class ComponentRegistryTest extends TestCase
         self::assertSame(['Component "target.database@1" is deprecated, use "target.database@2" instead.'], $messages);
     }
 
+    public function testRegisterAfterReplaceKeepsReplacement(): void
+    {
+        $this->subject->replace(DataTargetInterface::class, 'target.database@1', ExtendedTarget::class);
+        $this->subject->register(DataTargetInterface::class, 'target.database@1', BaseTarget::class);
+
+        self::assertSame(ExtendedTarget::class, $this->subject->resolve(DataTargetInterface::class, 'target.database@1'));
+    }
+
+    public function testRegisterAfterReplaceValidatesClass(): void
+    {
+        $this->subject->replace(DataTargetInterface::class, 'target.database@1', ExtendedTarget::class);
+
+        $this->expectException(InvalidClassException::class);
+        $this->expectExceptionCode(1794230006);
+
+        $this->subject->register(DataTargetInterface::class, 'target.database@1', IdentifiableSource::class);
+    }
+
+    public function testRegisterAfterReplaceValidatesName(): void
+    {
+        $this->subject->replace(DataTargetInterface::class, 'target.database@1', ExtendedTarget::class);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentRegistry::ROLE_MISMATCH_EXCEPTION_CODE);
+
+        $this->subject->register(DataSourceInterface::class, 'target.database@1', IdentifiableSource::class);
+    }
+
+    public function testLastReplaceWins(): void
+    {
+        $this->subject->register(DataTargetInterface::class, 'target.database@1', BaseTarget::class);
+        $this->subject->replace(DataTargetInterface::class, 'target.database@1', ExtendedTarget::class);
+        $this->subject->replace(DataTargetInterface::class, 'target.database@1', InMemoryTarget::class);
+
+        self::assertSame(InMemoryTarget::class, $this->subject->resolve(DataTargetInterface::class, 'target.database@1'));
+    }
+
+    public function testReplaceRejectsInvalidIdentifier(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentIdentifier::INVALID_IDENTIFIER_EXCEPTION_CODE);
+
+        $this->subject->replace(DataTargetInterface::class, 'target.database', ExtendedTarget::class);
+    }
+
+    public function testReplaceRejectsIdentifierOfOtherRole(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionCode(ComponentRegistry::ROLE_MISMATCH_EXCEPTION_CODE);
+
+        $this->subject->replace(DataTargetInterface::class, 'source.database@1', ExtendedTarget::class);
+    }
+
+    public function testNormalizesLeadingBackslashOfClassNames(): void
+    {
+        $this->subject->register(DataSourceInterface::class, 'source.array@1', '\\' . IdentifiableSource::class);
+        $this->subject->register(DataSourceInterface::class, 'source.array@1', IdentifiableSource::class);
+        $this->subject->register(DataSourceInterface::class, 'array', IdentifiableSource::class);
+        $this->subject->register(DataSourceInterface::class, 'array', '\\' . IdentifiableSource::class);
+        $this->subject->setDefault(DataSourceInterface::class, '\\' . StrictSource::class);
+
+        self::assertSame('source.array@1', $this->subject->identifierOf(DataSourceInterface::class, IdentifiableSource::class));
+        self::assertSame(IdentifiableSource::class, $this->subject->resolve(DataSourceInterface::class, 'array'));
+        self::assertSame(StrictSource::class, $this->subject->resolve(DataSourceInterface::class));
+    }
+
+    public function testIdentifierForDeprecatedComponentInterfaceIsRegisteredForPipelineInterface(): void
+    {
+        $this->subject->register(Pipeline\PreProcessorInterface::class, 'processor.set-field@1', SetFieldPreProcessor::class);
+
+        self::assertSame(
+            SetFieldPreProcessor::class,
+            $this->subject->resolve(Pipeline\PreProcessorInterface::class, 'processor.set-field@1')
+        );
+    }
+
     public function testRegisterRejectsInvalidIdentifier(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -271,6 +347,16 @@ class ComponentRegistryTest extends TestCase
         self::assertSame([], $this->collectDeprecations(fn () => $this->subject->resolve(DataSourceInterface::class, 'source.array@1')));
     }
 
+    public function testDeprecatedShortNameTriggersDeprecation(): void
+    {
+        $this->subject->register(DataSourceInterface::class, 'array', IdentifiableSource::class);
+        $this->subject->deprecate(DataSourceInterface::class, 'array', 'source.array@1');
+
+        $messages = $this->collectDeprecations(fn () => $this->subject->resolve(DataSourceInterface::class, 'array'));
+
+        self::assertSame(['Component "array" is deprecated, use "source.array@1" instead.'], $messages);
+    }
+
     public function testDeprecateThrowsForUnregisteredName(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -316,6 +402,18 @@ class ComponentRegistryTest extends TestCase
         $this->subject->resolve(DataSourceInterface::class, 'target.database@1');
     }
 
+    public function testUnregisteredIdentifierOfOtherRoleNamesRoleOfPrefix(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentRegistry::UNKNOWN_IDENTIFIER_EXCEPTION_CODE);
+        $this->expectExceptionMessage(
+            'Component "target.csv@1" is not registered for role "source" (task key "source"). '
+            . 'The prefix "target" belongs to role "target" (task key "target").'
+        );
+
+        $this->subject->resolve(DataSourceInterface::class, 'target.csv@1');
+    }
+
     public function testInvalidIdentifierFails(): void
     {
         $this->subject->register(DataSourceInterface::class, 'source.array@1', IdentifiableSource::class);
@@ -337,6 +435,32 @@ class ComponentRegistryTest extends TestCase
         $this->expectExceptionMessage('Available identifiers: processor.field@1.');
 
         $subject->resolve(Pipeline\PreProcessorInterface::class, FieldPreProcessor::class);
+    }
+
+    public function testUnregisteredShortNameWithoutClassNamesListsShortNames(): void
+    {
+        $subject = new ComponentRegistry(allowClassNames: false);
+        $subject->register(DataSourceInterface::class, 'source.array@1', IdentifiableSource::class);
+        $subject->register(DataSourceInterface::class, 'strict', StrictSource::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentRegistry::CLASS_NAMES_NOT_ALLOWED_EXCEPTION_CODE);
+        $this->expectExceptionMessage(
+            'Component "strcit" is not registered for role "source" (task key "source") (class names are not allowed). '
+            . 'Available identifiers: source.array@1. Available short names: strict.'
+        );
+
+        $subject->resolve(DataSourceInterface::class, 'strcit');
+    }
+
+    public function testEmptyNameWithoutClassNamesNeedsDefault(): void
+    {
+        $subject = new ComponentRegistry(allowClassNames: false);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(1794230003);
+
+        $subject->resolve(DataSourceInterface::class, '');
     }
 
     public function testRegisteredNamesAndDefaultsWorkWithoutClassNames(): void
@@ -368,6 +492,14 @@ class ComponentRegistryTest extends TestCase
         $this->subject->deprecate(DataSourceInterface::class, 'source.array@3');
 
         self::assertSame('source.array@2', $this->subject->identifierOf(DataSourceInterface::class, IdentifiableSource::class));
+    }
+
+    public function testIdentifierOfSortsByNameAtSameMajor(): void
+    {
+        $this->subject->register(DataSourceInterface::class, 'source.b@1', IdentifiableSource::class);
+        $this->subject->register(DataSourceInterface::class, 'source.acme.a@1', IdentifiableSource::class);
+
+        self::assertSame('source.acme.a@1', $this->subject->identifierOf(DataSourceInterface::class, IdentifiableSource::class));
     }
 
     public function testIdentifierOfReturnsNullWithoutIdentifier(): void

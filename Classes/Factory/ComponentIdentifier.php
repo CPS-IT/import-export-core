@@ -74,12 +74,7 @@ final readonly class ComponentIdentifier implements \Stringable
 
     public static function tryFromString(string $identifier): ?self
     {
-        $roles = implode('|', array_map(
-            static fn (ComponentRole $role): string => preg_quote($role->prefix(), '/'),
-            ComponentRole::cases()
-        ));
-        $pattern = '/^(' . $roles . ')\.(' . self::SEGMENT . ')(?:\.(' . self::SEGMENT . '))?@([1-9][0-9]{0,8})$/D';
-        if (preg_match($pattern, $identifier, $matches) !== 1) {
+        if (preg_match(self::pattern(), $identifier, $matches) !== 1) {
             return null;
         }
 
@@ -90,6 +85,20 @@ final readonly class ComponentIdentifier implements \Stringable
         }
 
         return new self($role, null, $matches[2], $major);
+    }
+
+    private static function pattern(): string
+    {
+        static $pattern = null;
+        if ($pattern === null) {
+            $roles = implode('|', array_map(
+                static fn (ComponentRole $role): string => preg_quote($role->prefix(), '/'),
+                ComponentRole::cases()
+            ));
+            $pattern = '/^(' . $roles . ')\.(' . self::SEGMENT . ')(?:\.(' . self::SEGMENT . '))?@([1-9][0-9]{0,8})$/D';
+        }
+
+        return $pattern;
     }
 
     public static function isValid(string $identifier): bool
