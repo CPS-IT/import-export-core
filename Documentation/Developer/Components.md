@@ -210,7 +210,9 @@ The attribute is read when a Symfony container
 
 For a class one does not own, add the tag to its service instead of the
 attribute. The tag has the same attributes: `identifier` (required),
-`replace` and `deprecated`.
+`replace` (a boolean; the strings `true`/`false`, `1`/`0`, `yes`/`no`,
+`on`/`off` are accepted) and `deprecated` (`true` or the identifier of the
+replacement).
 
 ```yaml
 # Services.yaml of a consuming application
@@ -221,6 +223,22 @@ services:
         identifier: processor.acme.legacy-prefix@1
 ```
 
+The class of a tagged service is the class of its definition; a child
+definition without an own class uses the class of its parent.
+
+The components of the core (`CoreServices::COMPONENTS`) get their tags in
+the pass even if their definitions are not autoconfigured.
+`ComponentPass::tagFromAttributes($containerBuilder, $classNames)` does the
+same for other classes: it adds the tags of their attributes to the
+definitions with the class name as service ID that have no tag yet. Call it
+after the definitions are loaded, e.g. in an own compiler pass.
+
+On the registry definition, use the tag (or `replace()`) to add
+identifiers, not `register()` calls: the pass reads `register()` and
+`replace()` calls with literal arguments that the definition already has and
+checks them like tags, so a hand-written `register()` of an identifier that a
+component also declares fails with the same message.
+
 The container build fails with an `InvalidArgumentException` if
 
 * a tag has no `identifier` (code 1794230050) or an invalid one
@@ -228,11 +246,24 @@ The container build fails with an `InvalidArgumentException` if
 * the class of a tagged service does not exist (1794230052) or does not
   implement the interface of the role of the prefix (1794230053);
 * several classes are registered under the same identifier without
-  `replace` (1794230054); the message names the classes and their services;
-* several classes replace the same identifier (1794230055).
+  `replace` (1794230054); the message names the classes and their services
+  or registry calls;
+* several classes replace the same identifier (1794230055);
+* there are tagged services, but no registry service (1794230056);
+* `deprecated` is neither a boolean nor a valid identifier, e.g. `''`
+  (1794230057), or an identifier is deprecated with different replacements
+  (1794230058);
+* `replace` is not a boolean (1794230059).
 
-Registering the same class twice under an identifier is allowed. The pass
-does nothing if the container has no registry service.
+Registering the same class twice under an identifier is allowed.
+
+If two packages replace the same identifier, the application decides which
+class wins: it removes the tag from the service it does not want, e.g. with
+`$containerBuilder->getDefinition(TheirTarget::class)->clearTag(ComponentPass::TAG)`
+in a compiler pass of the type `PassConfig::TYPE_BEFORE_OPTIMIZATION` with a
+priority from 1 to 99 (after the autoconfiguration at 100, before
+`ComponentPass` at 0). Alternatively it removes the tags of both and
+registers its own class with `replace: true`.
 
 #### Services of the core
 
@@ -242,12 +273,21 @@ services of the core to a `ContainerBuilder`:
 * `ComponentRegistry` (also as `ComponentRegistryInterface` and
   `ComponentIdentifierRegistryInterface`), `ComponentFactory` with a
   `ContainerInstantiator`, `TransferTaskFactory` and `TransferSetFactory`;
-* the components of the core (`CoreServices::COMPONENTS`), public, autowired
-  and autoconfigured;
-* defaults for the services that components need, if the container has none:
-  `ConnectionProviderInterface` (an empty `ConnectionRegistry`),
-  `IdMapInterface` (`NullIdMap`) and `QueueRepositoryInterface`
-  (`InMemoryQueueRepository`);
+* `ExpressionEvaluator`, `ConditionEvaluator` (also as their interfaces) and
+  `DataTransferProcessor`, autowired: the processor gets the
+  `IdMapInterface` and `ConditionEvaluatorInterface` of the container, and
+  the `EventDispatcherInterface` and `CheckpointStoreInterface` if the
+  container has them;
+* the components of the core (`CoreServices::COMPONENTS`), public, not
+  shared, autowired and autoconfigured;
+* for the services that components need, if the container has none: an
+  empty `ConnectionRegistry` as `ConnectionProviderInterface`, and
+  placeholders for `IdMapInterface` (`UnconfiguredIdMap`) and
+  `QueueRepositoryInterface`/`ClaimAwareQueueRepositoryInterface`
+  (`UnconfiguredQueueRepository`). The container compiles without them, but
+  using one throws an `InvalidConfigurationException`, e.g. "No
+  IdMapInterface configured; register an implementation in the container".
+  The core does not choose an ID map or a queue for the application;
 * the autoconfiguration of the attribute and the `ComponentPass`.
 
 Definitions that exist already are kept. The parameter
@@ -261,19 +301,27 @@ container is compiled:
 
 ```php
 use CPSIT\ImportExportCore\Dbal\ConnectionProviderInterface;
+use CPSIT\ImportExportCore\Dbal\State\DbalIdMap;
 use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
 use CPSIT\ImportExportCore\Factory\TransferSetFactory;
+use CPSIT\ImportExportCore\Service\DataTransferProcessor;
+use CPSIT\ImportExportCore\State\IdMapInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 
 $container = ContainerFactory::create(static function (ContainerBuilder $container): void {
     $container->register(PrefixPreProcessor::class)
         ->setAutowired(true)
         ->setAutoconfigured(true)
+        ->setShared(false)
         ->setPublic(true);
     $container->register(MyConnectionProvider::class);
     $container->setAlias(ConnectionProviderInterface::class, MyConnectionProvider::class);
+    $container->register(DbalIdMap::class)->setArgument('$connection', new Reference('app.connection'));
+    $container->setAlias(IdMapInterface::class, DbalIdMap::class);
 });
 $setFactory = $container->get(TransferSetFactory::class);
+$processor = $container->get(DataTransferProcessor::class);
 ```
 
 Applications with an own Symfony container call
@@ -285,9 +333,12 @@ ComponentPass::registerAttributeForAutoconfiguration($containerBuilder);
 $containerBuilder->addCompilerPass(new ComponentPass());
 ```
 
-The services of the components are shared. `ContainerInstantiator` clones
-them, so every component in a task is a new object (see
-[Dependencies](#dependencies)).
+The services of the components are not shared: every `get()` returns a new
+object, and `ContainerInstantiator` clones it once more, so state of an
+object fetched elsewhere (e.g. messages) never reaches a task. Services
+injected into the components, e.g. the ID map, are shared (see
+[Dependencies](#dependencies)). Define own components with
+`setShared(false)` (`shared: false`) as well.
 
 ### Registering in code
 

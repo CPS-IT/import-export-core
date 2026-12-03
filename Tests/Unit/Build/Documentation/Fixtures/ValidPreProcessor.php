@@ -26,7 +26,8 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * - `field` (string, required): the field
  *   to set
  */
-#[AsComponent('processor.acme.valid@1')]
+#[AsComponent('processor.acme.valid@1', deprecated: 'processor.acme.valid@2')]
+#[AsComponent('processor.acme.valid@2')]
 final class ValidPreProcessor implements PreProcessorInterface
 {
     public function process(array $record): array

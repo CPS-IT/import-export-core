@@ -173,17 +173,27 @@ final class ConfigurationReferenceGenerator
     }
 
     /**
-     * Identifiers declared with `#[AsComponent]`.
+     * Identifiers declared with `#[AsComponent]`, as Markdown, with a note on
+     * deprecated ones.
      *
      * @param class-string $className
      * @return list<string>
      */
     private function getIdentifiers(string $className): array
     {
-        return array_map(
-            static fn (\ReflectionAttribute $attribute): string => $attribute->newInstance()->identifier,
-            (new \ReflectionClass($className))->getAttributes(AsComponent::class)
-        );
+        $identifiers = [];
+        foreach ((new \ReflectionClass($className))->getAttributes(AsComponent::class) as $attribute) {
+            $component = $attribute->newInstance();
+            $identifier = '`' . $component->identifier . '`';
+            if (\is_string($component->deprecated) && $component->deprecated !== '') {
+                $identifier .= ' (deprecated, use `' . $component->deprecated . '`)';
+            } elseif ($component->deprecated === true) {
+                $identifier .= ' (deprecated)';
+            }
+            $identifiers[] = $identifier;
+        }
+
+        return $identifiers;
     }
 
     /**
@@ -231,7 +241,7 @@ final class ConfigurationReferenceGenerator
                 $identifiers = $this->getIdentifiers($className);
                 if ($identifiers !== []) {
                     $lines[] = '';
-                    $lines[] = 'Identifier: `' . implode('`, `', $identifiers) . '`';
+                    $lines[] = (\count($identifiers) > 1 ? 'Identifiers: ' : 'Identifier: ') . implode(', ', $identifiers);
                 }
                 if ($documentation['summary'] !== '') {
                     $lines[] = '';

@@ -163,17 +163,20 @@ Issue: [#133](https://github.com/CPS-IT/import-export-core/issues/133)
 `symfony/dependency-injection` 7 (from 7.2) or 8.
 
 **Change**: the library requires `symfony/dependency-injection`
-`^7.2 || ^8.0`. The components of the core
-declare their identifiers with `#[AsComponent]`; `ComponentPass` registers
-them in the `ComponentRegistry` when a Symfony container is built.
-`ComponentRegistry` keeps working without a container.
+`^7.2 || ^8.0`. The components of the core declare their identifiers with
+`#[AsComponent]`; `ComponentPass` registers them in the `ComponentRegistry`
+when a Symfony container is built. `ComponentRegistry` keeps working
+without a container.
 
 **Migration**: nothing to change for code that creates the registry with
 `new ComponentRegistry()`. To use the identifiers of the core, build the
 registry with a container: `ContainerFactory::create()`, or
-`CoreServices::configure()` or `ComponentPass` in an own Symfony
-container (see
+`CoreServices::configure()` or `ComponentPass` in an own Symfony container
+(see
 [Writing components](Documentation/Developer/Components.md#registering-with-an-attribute)).
+`CoreServices` registers placeholders for `IdMapInterface` and
+`QueueRepositoryInterface` that throw when they are used; register the
+implementations the application uses.
 
 ## 0.7.1
 

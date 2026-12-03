@@ -92,14 +92,23 @@ dependencies from the container:
 ```php
 use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
 use CPSIT\ImportExportCore\Factory\TransferSetFactory;
+use CPSIT\ImportExportCore\State\IdMapInterface;
+use CPSIT\ImportExportCore\State\InMemoryIdMap;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 $container = ContainerFactory::create(static function (ContainerBuilder $container): void {
     // own components and services, e.g. a ConnectionProviderInterface
-    $container->register(MapFields::class)->setAutowired(true)->setAutoconfigured(true)->setPublic(true);
+    $container->register(MapFields::class)
+        ->setAutowired(true)->setAutoconfigured(true)->setShared(false)->setPublic(true);
+    $container->register(InMemoryIdMap::class);
+    $container->setAlias(IdMapInterface::class, InMemoryIdMap::class)->setPublic(true);
 });
 $setFactory = $container->get(TransferSetFactory::class);
 ```
+
+The container does not choose an ID map or a queue repository: until the
+application registers `IdMapInterface` and `QueueRepositoryInterface`,
+placeholders throw when they are used.
 
 Without a container, register names in the registry yourself:
 
@@ -124,16 +133,25 @@ $set = $setFactory->create(
 ```
 
 Process the tasks of the set in batches of 500 records, without keeping the
-converted records in memory:
+converted records in memory. The processor writes the ID map that components
+such as `processor.resolve-reference@1` read, so both must use the same ID
+map (`$container->get(DataTransferProcessor::class)` returns a processor
+wired that way, with the default batch size):
 
 ```php
 use CPSIT\ImportExportCore\Domain\Model\Dto\TaskDemand;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\Service\DemandProcessor;
+use CPSIT\ImportExportCore\State\IdMapInterface;
 
 $demand = new TaskDemand();
 $demand->setTasks($set->getTasks());
-$processor = new DataTransferProcessor(batchSize: 500, collectRecords: false, eventDispatcher: $dispatcher);
+$processor = new DataTransferProcessor(
+    batchSize: 500,
+    collectRecords: false,
+    eventDispatcher: $dispatcher,
+    idMap: $container->get(IdMapInterface::class),
+);
 $result = (new DemandProcessor($processor))->process($demand);
 echo $result->getStatistics()->getPersisted() . ' records persisted' . PHP_EOL;
 ```

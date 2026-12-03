@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Tests\Unit\Build\Documentation\Fixtures\Sub;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 
 /**
@@ -22,6 +23,7 @@ use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
  *
  * Configuration: none.
  */
+#[AsComponent('source.acme.nothing@1', deprecated: true)]
 final class SourceWithoutOptions implements DataSourceInterface
 {
     public function getRecords(array $configuration): iterable
