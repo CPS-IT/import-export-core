@@ -25,9 +25,16 @@ interface DataTargetInterface extends ComponentInterface
     /**
      * Persist both new and updated records.
      *
+     * Return `false` if the record was not written, e.g. because it is
+     * already in the target and is not updated. The processor counts it as
+     * skipped instead of persisted, does not collect it in the result and
+     * records no ID mapping for it. Any other return value, including `true`
+     * and `null` (or no return value), means that the record was written or
+     * will be written, e.g. on `flushBatch()` or `persistAll()`.
+     *
      * @param array<mixed>|object $object Record to persist. Either an array or an object, depending on the target.
      * @param array<string, mixed> $configuration Configuration array.
-     * @return mixed
+     * @return mixed `false` if the record was not written
      */
     public function persist(array|object $object, ?array $configuration = null);
 

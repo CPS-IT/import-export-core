@@ -21,7 +21,8 @@ namespace CPSIT\ImportExportCore\Persistence;
  * from source ID to target ID for each written record.
  *
  * The processor asks after the record was written: for batch aware targets
- * after `flushBatch()`, for other targets right after `persist()`. With a
+ * after `flushBatch()`, for other targets right after `persist()`. It does not
+ * ask for records for which `persist()` returned `false`. With a
  * batch aware target, a record cannot reference another record of the same
  * batch through the ID map; use a batch size of 1 or a second task for such
  * references (e.g. the parent page in a page tree).

@@ -153,6 +153,67 @@ class DataTransferProcessorIdMapTest extends TestCase
         self::assertFalse($this->idMap->has('pages', '7'));
     }
 
+    /**
+     * The target is not asked for the ID of a record it did not write
+     * (`IdentifyingTarget::getTargetId()` would throw).
+     */
+    public function testRecordsNoMappingForRecordsTheTargetDidNotWrite(): void
+    {
+        $target = new IdentifyingTarget();
+        $target->skippedIds = [8];
+
+        $result = $this->subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
+
+        self::assertSame('100', $this->idMap->get('pages', '7')->targetId);
+        self::assertFalse($this->idMap->has('pages', '8'));
+        self::assertSame('101', $this->idMap->get('pages', '9')->targetId);
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+    }
+
+    public function testRecordsNoMappingForRecordsABatchAwareTargetDidNotWrite(): void
+    {
+        $subject = new DataTransferProcessor(2, false, new NullEventDispatcher(), $this->idMap);
+        $target = new FlushingIdentifyingTarget();
+        $target->skippedIds = [7];
+
+        $result = $subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
+
+        self::assertFalse($this->idMap->has('pages', '7'));
+        self::assertSame('100', $this->idMap->get('pages', '8')->targetId);
+        self::assertSame('101', $this->idMap->get('pages', '9')->targetId);
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+    }
+
+    /**
+     * A record the target did not write gets no checksum, so
+     * `UnchangedRecordFilter` passes it again in the next run.
+     */
+    public function testIncrementalRunWritesRecordsTheTargetDidNotWriteBefore(): void
+    {
+        $filter = new UnchangedRecordFilter($this->idMap);
+        $filter->setConfiguration(['namespace' => 'pages', 'sourceIdField' => 'uid']);
+        $records = [['uid' => 1, 'title' => 'Home'], ['uid' => 2, 'title' => 'News']];
+
+        $skipping = new IdentifyingTarget();
+        $skipping->skippedIds = [2];
+        $first = $this->createTask($records, $skipping);
+        $first->setFilters([$filter]);
+        $this->subject->process($first);
+
+        $target = new IdentifyingTarget();
+        $second = $this->createTask($records, $target);
+        $second->setFilters([$filter]);
+        $result = new TaskResult();
+        $this->subject->process($second, $result);
+
+        self::assertSame([['uid' => 2, 'title' => 'News']], array_values($target->records));
+        self::assertSame(1, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertSame(IdMapping::recordChecksum(['uid' => 2, 'title' => 'News'], 'uid'), $this->idMap->get('pages', '2')->checksum);
+    }
+
     public function testThrowsIfTargetCannotReportIds(): void
     {
         $this->expectException(InvalidConfigurationException::class);

@@ -130,6 +130,48 @@ class QueueSourceAndTargetTest extends TestCase
         self::assertSame(1, $this->repository->count('news', QueueItemStatus::New));
     }
 
+    /**
+     * Records already in the queue are not written: they count as skipped,
+     * not as persisted, and are not collected in the result.
+     */
+    public function testDuplicatesCountAsSkipped(): void
+    {
+        $queueTarget = new DataTargetQueue($this->repository);
+        $queueTarget->setConfiguration(['identifier' => 'news']);
+        $task = new TransferTask();
+        $task->setIdentifier('fill');
+        $task->setSource(new ArraySource([['id' => 1], ['id' => 2], ['id' => 1]]));
+        $task->setTarget($queueTarget);
+        $processor = new DataTransferProcessor();
+
+        $first = $processor->process($task, new TaskResult());
+        $second = $processor->process($task, new TaskResult());
+
+        self::assertSame(2, $first->getStatistics()->getPersisted());
+        self::assertSame(1, $first->getStatistics()->getSkipped());
+        self::assertSame([['id' => 1], ['id' => 2]], $first->toArray());
+        self::assertSame(3, $second->getStatistics()->getRead());
+        self::assertSame(0, $second->getStatistics()->getPersisted());
+        self::assertSame(3, $second->getStatistics()->getSkipped());
+        self::assertSame([], $second->toArray());
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::New));
+    }
+
+    public function testDuplicatesCountAsPersistedWithAllowUpdate(): void
+    {
+        $queueTarget = new DataTargetQueue($this->repository);
+        $queueTarget->setConfiguration(['identifier' => 'news', 'allowUpdate' => true]);
+        $task = new TransferTask();
+        $task->setIdentifier('fill');
+        $task->setSource(new ArraySource([['id' => 1], ['id' => 1]]));
+        $task->setTarget($queueTarget);
+
+        $result = (new DataTransferProcessor())->process($task, new TaskResult());
+
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(0, $result->getStatistics()->getSkipped());
+    }
+
     public function testTargetRejectsObjects(): void
     {
         $subject = new DataTargetQueue($this->repository);

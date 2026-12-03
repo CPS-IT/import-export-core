@@ -587,7 +587,8 @@ In the processor, these records are skipped before `persist()`
 as skipped and get no ID mapping, so they are processed again in the next
 run. If a converter or post-processor changes the target ID, `persist()`
 looks up the row again; a record whose row does not exist then is not
-written, and with an ID map the task fails (exception 1794700024).
+written either: `persist()` returns `false`, and the record is counted as
+skipped and gets no ID mapping as well.
 
 Configuration:
 
@@ -650,7 +651,9 @@ Configuration:
 Identifier: `target.queue@1`
 
 Writes records into a queue. Records that are already in the queue (same
-checksum) are skipped, or set back to new with `allowUpdate`.
+checksum) are skipped, or set back to new with `allowUpdate`. Skipped
+records are counted as skipped in the statistics of the result, not as
+persisted.
 
 Configuration:
 

@@ -61,7 +61,8 @@ use Doctrine\DBAL\Connection;
  * as skipped and get no ID mapping, so they are processed again in the next
  * run. If a converter or post-processor changes the target ID, `persist()`
  * looks up the row again; a record whose row does not exist then is not
- * written, and with an ID map the task fails (exception 1794700024).
+ * written either: `persist()` returns `false`, and the record is counted as
+ * skipped and gets no ID mapping as well.
  *
  * Configuration:
  *
@@ -238,8 +239,9 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
     }
 
     /**
-     * @return bool true if the record was inserted, false if it updated a row
-     *              or, in mode `update-only`, was not written
+     * @return bool true if the record was inserted or updated a row, false if
+     *              it was not written (mode `update-only`: no target ID, or
+     *              no row with the target ID)
      */
     public function persist(array|object $object, ?array $configuration = null): bool
     {
@@ -278,7 +280,7 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
                 Queries::update($connection, $table, $object, $conditions);
                 $this->written[] = [$object, $existingId];
 
-                return false;
+                return true;
             }
         }
 
@@ -512,7 +514,7 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
         }
         $this->written[] = [$record, $existingId];
 
-        return false;
+        return true;
     }
 
     /**

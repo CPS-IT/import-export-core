@@ -348,7 +348,12 @@ class DbalTransferTest extends TestCase
      * post-processor changes the target ID to one without row, the record is
      * not written, and the ID map cannot get a target ID for it.
      */
-    public function testUpdateOnlyTaskFailsIfAPostProcessorChangesTheTargetIdToAMissingRow(): void
+    /**
+     * `persist()` looks up the row again and returns false: the records are
+     * counted as skipped and get no ID mapping, so the next run sends them
+     * again.
+     */
+    public function testUpdateOnlyTaskSkipsRecordsIfAPostProcessorChangesTheTargetIdToAMissingRow(): void
     {
         $this->createProcessor()->process($this->createTask(), new TaskResult());
         $task = $this->createUpdateTask();
@@ -358,11 +363,19 @@ class DbalTransferTest extends TestCase
                 return \is_array($convertedRecord) ? ['target_uid' => 99] + $convertedRecord : $convertedRecord;
             }
         }]);
+        $result = new TaskResult();
 
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionCode(1794700024);
+        $this->createProcessor()->process($task, $result);
 
-        $this->createProcessor()->process($task, new TaskResult());
+        self::assertSame(['One', 'Three', 'Four', 'Five'], $this->target->fetchFirstColumn('SELECT title FROM tx_news ORDER BY uid'));
+        self::assertSame(0, $result->getStatistics()->getPersisted());
+        self::assertSame(4, $result->getStatistics()->getSkipped());
+        self::assertSame([], $result->toArray());
+        self::assertCount(2, self::messagesWithId($result, DataTargetDBAL::WARNING_ROWS_NOT_FOUND));
+        foreach (['11', '13', '14', '15'] as $sourceId) {
+            self::assertFalse($this->idMap->has('news-titles', $sourceId));
+        }
+        self::assertFalse($this->target->isTransactionActive());
     }
 
     /**
