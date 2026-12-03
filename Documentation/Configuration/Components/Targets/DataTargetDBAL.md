@@ -60,8 +60,8 @@ inserts. See [Mode update-only](#mode-update-only).
 | `connection` | string | `default` | no | Name of the connection in the connection provider. Must not be empty. |
 | `key` | list of strings | `[]` | no | Columns that identify an existing row, e.g. `[import_source, import_id]`. Without `key`, all records are inserted. A comma-separated string is not accepted. |
 | `idField` | string | `id` | no | Primary key column. Its value is reported as target ID. Set it to `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`. |
-| `mode` | string | `upsert` | no | `upsert`: update existing rows, insert the other records. `update-only`: only update existing rows, see below. Other values make the configuration invalid. |
-| `targetIdField` | string | | no | Only in mode `update-only`: field of the record holding the target ID, if it is not `idField`. The field is not written. Not allowed in mode `upsert`. |
+| `mode` | string | `upsert` | no | `upsert`: update existing rows, insert the other records. `update-only`: only update existing rows, see below. Other values make the configuration invalid. In mode `update-only`, `key` must be empty or `[idField]`. |
+| `targetIdField` | string | | no | Only in mode `update-only`, without `key`: field of the record holding the target ID. Must differ from `idField`. The field is not written. Not allowed in mode `upsert`. |
 
 Column names (`key`, `idField` and the fields of the records) must consist
 of letters, digits and `_` and must not start with a digit. An invalid
@@ -79,7 +79,7 @@ Errors while records are written:
 | `UnexpectedValueException` | 1794700026 | The record is empty. |
 | `UnexpectedValueException` | 1794700027 | A value is not a scalar or `null`, e.g. a list. |
 | `LogicException` | 1794700028 | The task has `idMap`, but the target got no ID for a record, e.g. with `idField: ''`. |
-| `LogicException` | 1794700024 | The ID of a record was requested that the target did not write in the current batch, e.g. a record that `persist()` skipped in mode `update-only`. |
+| `LogicException` | 1794700024 | The ID of a record was requested that the target did not write in the current batch, e.g. in mode `update-only` when a converter or post-processor changed the target ID to one without row. |
 
 Errors of the database, e.g. a missing column, are passed on as exceptions
 of Doctrine DBAL.
@@ -91,28 +91,33 @@ a row:
 
 * The target ID of a record is taken from `targetIdField` if it is set,
   otherwise from `idField`. Records without a valid target ID (missing,
-  empty, `0`, a number below 1, or not a scalar) are not written.
-* With `targetIdField`, the row whose `idField` holds the target ID is
-  updated; `targetIdField` itself is not written, and `key` is not used.
-  Without `targetIdField`, the row is found by `key`, or by `idField` if
-  `key` is empty.
-* Only the fields of the record are written; other columns of the row keep
-  their values.
+  empty, `null`, `0`, a number below 1, or not a string or number) are not
+  written. The target reports one notice per batch (message ID 1794700033)
+  with their number and the field.
+* The row whose `idField` holds the target ID is updated. Exactly one row is
+  touched, so `key` must be empty or `[idField]`, and is not allowed together
+  with `targetIdField`. Finding rows by other columns without a target ID is
+  not supported.
+* The fields of the record are written, except `idField` and
+  `targetIdField`; the primary key of the row is never changed. Other
+  columns keep their values. The ID of the row is reported as target ID.
 * A record whose row does not exist is not written. The target reports one
   warning per batch and table (message ID 1794700032) with the target IDs of
-  these records, at most 20 of them.
-* Updates use the transaction of the batch, like in mode `upsert`: if the
-  task fails, the updates of the current batch are rolled back.
+  these records, at most 20 of them, e.g.
+  `2 record(s) were not written: table "pages" has no row with "uid" = 98, 99.`
+* Lookups and updates use the transaction of the batch, like the writes in
+  mode `upsert`: if the task fails, the updates of the current batch are
+  rolled back.
 
 In the processor, the target skips these records before `persist()`
 (`isDisabled()`). They are counted as skipped in the statistics of the result
 and get no entry in the ID map. With `UnchangedRecordFilter`, they are
 processed again in the next run, e.g. after the missing row was written by
 another task. The check uses the record after the pre-processors, so
-converters and post-processors should not change the target ID or the key
-fields. If they do, `persist()` looks up the row again; a record whose row
-then does not exist is not written either, and with `idMap` the task fails
-with the `LogicException` 1794700024.
+converters and post-processors should not change the target ID. If they do,
+`persist()` looks up the row again; a record whose row then does not exist is
+not written either, and with `idMap` the task fails with the
+`LogicException` 1794700024.
 
 `targetIdField` lets the target ID be part of the checksum of the ID map of
 the task (it is left out only if it is the `targetIdField` of the `idMap`
@@ -179,12 +184,15 @@ import:
 ## Example with mode update-only
 
 A second task sets the field `parent` of the pages written by the task
-above, once all pages exist. `TargetIdPreProcessor` sets the target ID from
-the ID map of the first task (namespace `pages`) in `target_uid`, and
+above. `TargetIdPreProcessor` sets the target ID from the ID map of the
+first task (namespace `pages`) in `target_uid`, and
 `ResolveReferencePreProcessor` resolves the legacy parent ID. Pages without
 an entry in the ID map, or whose row was deleted in the meantime, are
 skipped; with `UnchangedRecordFilter` and the task's own ID map, they are
-processed again in the next run:
+processed again in the next run.
+
+The task must run after the first task: `ResolveReferencePreProcessor` fails
+by default (`onMissing: fail`) if a parent page has no entry in the ID map.
 
 ```yaml
 import:

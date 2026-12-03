@@ -84,6 +84,60 @@ a task are merged as before.
 **Migration**: remove keys `component` that are not meant as the component
 of the configuration.
 
+### `DataTargetDBAL` implements `DisableableInterface` and `LoggingInterface`
+
+Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)
+
+**Affects**: subclasses of `Dbal\DataTargetDBAL`.
+
+**Change**: for the new option `mode: update-only`, `DataTargetDBAL`
+implements `Component\DisableableInterface` and `LoggingInterface`, and uses
+`LoggingTrait`. Configurations of the target itself are not affected; in
+mode `upsert` (the default), `isDisabled()` returns false and no messages are
+logged. For subclasses:
+
+* `LoggingTrait` adds the public methods `getErrorCodes()`,
+  `getNoticeCodes()`, `logError()`, `logNotice()`, `logMessage()`,
+  `renderTitle()`, `setMessageContainer()`, `addMessages()`, `getMessages()`,
+  `getAndPurgeMessages()` and `hasMessageWithId()`, the protected methods
+  `getMessageContainer()` and `renderDescription()`, and the protected
+  property `$messageContainer`. A subclass that declares one of them with
+  another signature or visibility causes a fatal error.
+* `DataTransferProcessor` now calls `isDisabled()` of the target for every
+  record, also for subclasses. A subclass that implemented
+  `DisableableInterface` before keeps its own `isDisabled()`; a subclass
+  that has a method `isDisabled()` without implementing the interface now
+  has it called by the processor.
+* A subclass that overrides `isDisabled()` replaces the skip of records
+  without target ID or row in mode `update-only`.
+* `mode` and `targetIdField` are reserved option keys:
+  `parent::isConfigurationValid()` rejects values other than `upsert` and
+  `update-only` for `mode`, and `targetIdField` outside of mode
+  `update-only`.
+
+**Migration**:
+
+* Remove members from the subclass that duplicate those of `LoggingTrait`,
+  or give them the same signature and visibility. A subclass that already
+  uses `LoggingTrait` can keep doing so.
+* Check that an existing method `isDisabled()` of the subclass is meant to
+  be called by the processor for each record, or rename it.
+* In an override of `isDisabled()`, call the parent method:
+
+  ```php
+  public function isDisabled(array $configuration, array $record = [], ?ResultInterface $result = null): bool
+  {
+      return parent::isDisabled($configuration, $record, $result)
+          || $this->isDisabledByMe($configuration, $record);
+  }
+  ```
+
+* A subclass with its own options `mode` or `targetIdField` renames them, or
+  removes them from the configuration before calling
+  `parent::isConfigurationValid()`. A subclass that already implements
+  `mode: update-only` and `targetIdField` can remove its implementation and
+  use the options of `DataTargetDBAL`.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port
