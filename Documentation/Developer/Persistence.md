@@ -259,9 +259,11 @@ only suggested by the core.
   can read in pages and resume with `cursorField`. It implements
   `ResumableSourceInterface`.
 * `DataTargetDBAL` inserts or updates rows (`key`) and reports their IDs
-  (`idField`). It implements `BatchAwareInterface` (one transaction per
-  batch), `IdentifyingTargetInterface` and `FailureAwareInterface` (rolls
-  back the open transaction).
+  (`idField`). With `mode: update-only`, it only updates existing rows. It
+  implements `BatchAwareInterface` (one transaction per batch),
+  `IdentifyingTargetInterface`, `FailureAwareInterface` (rolls back the open
+  transaction) and `DisableableInterface` (in mode `update-only`, records
+  that would not be written are skipped before `persist()`).
 * `RelationListPreProcessor` reads the related IDs of a record from a relation
   (MM) table.
 
