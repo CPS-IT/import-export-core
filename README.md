@@ -21,6 +21,7 @@ version may contain breaking changes.
 ## Requirements
 
 * PHP 8.3 or newer
+* `symfony/expression-language` 6.2 or newer
 * `symfony/yaml` 6 or 7
 * `psr/container` 1.1 or 2
 * `psr/event-dispatcher` 1
