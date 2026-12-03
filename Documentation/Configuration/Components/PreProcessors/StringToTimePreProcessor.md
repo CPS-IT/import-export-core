@@ -24,7 +24,7 @@ not arrays, and `multipleRowFields` that are missing or hold no array, are
 skipped.
 
 A date that converts to the timestamp 0 (`1970-01-01 00:00:00 UTC`) gives
-`0`. Before version 0.7.2 it became `null`.
+`0`. Before version 0.8.0 it became `null`.
 
 The pre-processor replaces `StringToTime` of t3import_export.
 

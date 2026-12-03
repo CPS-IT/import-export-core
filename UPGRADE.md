@@ -225,6 +225,29 @@ counts the record as persisted, as before. In detail:
 * Conditions, finishers and reports that counted queue duplicates through
   `getPersisted()` or the collected records find them in `getSkipped()` now.
 
+### `StringToTimePreProcessor` keeps the timestamp 0
+
+**Affects**: configurations with `StringToTimePreProcessor` whose input can
+be a date that converts to the timestamp 0 (`1970-01-01 00:00:00 UTC`, or the
+same moment in the effective time zone).
+
+**Change**: such a date gives `0` instead of `null`. Values that cannot be
+parsed, non-strings and missing fields still become `null`. Later components
+that treat `null` as empty see a value now; for example the `ValueRules` rules
+`default` and `fallback` and the condition `empty` no longer apply to the
+field, because `0` is not empty there.
+
+**Migration**: none if the epoch does not occur in the data. To keep the old
+behaviour of later rules, remove the field when it is `0`, with a
+`ValueRulesPreProcessor` after the conversion:
+
+```yaml
+rules:
+  - rule: remove
+    fields: [birthDate]
+    when: { field: birthDate, equals: 0 }
+```
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port
