@@ -107,7 +107,9 @@ logged. For subclasses:
   record, also for subclasses. A subclass that implemented
   `DisableableInterface` before keeps its own `isDisabled()`; a subclass
   that has a method `isDisabled()` without implementing the interface now
-  has it called by the processor.
+  has it called by the processor. If the signature of that method does not
+  match `DisableableInterface::isDisabled()`, the class fails with a fatal
+  error when it is loaded, not only when the method is called.
 * A subclass that overrides `isDisabled()` replaces the skip of records
   without target ID or row in mode `update-only`.
 * `mode` and `targetIdField` are reserved option keys:

@@ -68,7 +68,8 @@ use Doctrine\DBAL\Connection;
  * - `connection` (string, default `default`): name of the connection in the
  *   connection provider
  * - `key` (list of strings): fields identifying an existing row, e.g.
- *   `['import_source', 'import_id']`. Without key, all records are inserted.
+ *   `['import_source', 'import_id']`. In mode `upsert`, all records are
+ *   inserted without key.
  * - `idField` (string, default `id`): primary key column. Its value is
  *   reported as target ID for the ID map: taken from the record, from the
  *   existing row on update, or from the generated ID after an insert. Set it

@@ -58,7 +58,7 @@ inserts. See [Mode update-only](#mode-update-only).
 |---|---|---|---|---|
 | `table` | string | | yes | Table name, optionally `schema.table`. Letters, digits and `_`, not starting with a digit. |
 | `connection` | string | `default` | no | Name of the connection in the connection provider. Must not be empty. |
-| `key` | list of strings | `[]` | no | Columns that identify an existing row, e.g. `[import_source, import_id]`. Without `key`, all records are inserted. A comma-separated string is not accepted. |
+| `key` | list of strings | `[]` | no | Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`. A comma-separated string is not accepted. |
 | `idField` | string | `id` | no | Primary key column. Its value is reported as target ID. Set it to `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`. |
 | `mode` | string | `upsert` | no | `upsert`: update existing rows, insert the other records. `update-only`: only update existing rows, see below. Other values make the configuration invalid. In mode `update-only`, `key` must be empty or `[idField]`. |
 | `targetIdField` | string | | no | Only in mode `update-only`, without `key`: field of the record holding the target ID. Must differ from `idField`. The field is not written. Not allowed in mode `upsert`. |
