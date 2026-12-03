@@ -39,12 +39,23 @@ The pre-processor replaces `EvaluateExpressions` of t3import_export.
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
 
-The syntax of an expression is not checked when the task is created. Errors
-are found when the first record is processed:
+With the default `ExpressionEvaluator`, the expressions are parsed when the
+task is created, before any record is read. An expression with a syntax
+error, an unknown variable (only `record` is available) or an unknown
+function makes the configuration invalid: the exception (code 1451659793)
+names the expression and the error, and its previous exception has the code
+1794172347. A task with such an expression is refused even if the source has
+no records. Functions of your own must be registered on an injected
+`ExpressionLanguage` before the task is configured, because Symfony refuses
+new functions after the first parse.
+
+A custom `ExpressionEvaluatorInterface` is not asked in advance; it reports
+all its errors, including syntax errors, when the first record is processed.
+
+Other errors are found when a record is processed:
 
 | Exception | Code | When |
 |---|---|---|
-| `InvalidConfigurationException` | 1794172347 | The expression has a syntax error, or uses an unknown variable or function. |
 | `InvalidConfigurationException` | 1795400001 | The expression fails while it is evaluated, e.g. `record.title` on an array, or a function gets an argument of the wrong type. |
 | `InvalidConfigurationException` | 1795400002 | A range (`1..n`) has more than 10000 elements. |
 

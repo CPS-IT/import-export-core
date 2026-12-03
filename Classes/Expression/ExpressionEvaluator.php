@@ -37,6 +37,10 @@ use Symfony\Component\ExpressionLanguage\SyntaxError;
  *   an `InvalidConfigurationException` (`ERROR_EVALUATION_FAILED`).
  * - Ranges (`1..10`) may have at most `$maximumRangeSize` elements
  *   (`ERROR_RANGE_TOO_LARGE`).
+ * - A syntax error, an unknown variable or an unknown function throws an
+ *   `InvalidConfigurationException` (`ERROR_INVALID_EXPRESSION`), both in
+ *   `evaluate()` and in `parse()`. `parse()` checks an expression without
+ *   evaluating it, e.g. when a component is configured.
  */
 final class ExpressionEvaluator implements ExpressionEvaluatorInterface
 {
@@ -83,6 +87,26 @@ final class ExpressionEvaluator implements ExpressionEvaluatorInterface
         return self::PHP_FUNCTIONS;
     }
 
+    /**
+     * Checks the syntax of an expression without evaluating it.
+     *
+     * Uses the same parser as `evaluate()`: the variables must be the ones
+     * `evaluate()` gets later, the functions are the ones available there.
+     *
+     * @param list<string> $variableNames names of the variables
+     * @throws InvalidConfigurationException if the expression has a syntax
+     *                                       error or uses an unknown variable or function
+     *                                       (`ERROR_INVALID_EXPRESSION`)
+     */
+    public function parse(string $expression, array $variableNames = []): void
+    {
+        try {
+            $this->expressionLanguage->parse($expression, $variableNames);
+        } catch (SyntaxError $error) {
+            throw self::createInvalidExpressionException($expression, $error);
+        }
+    }
+
     public function evaluate(string $expression, array $variables = []): mixed
     {
         $previousHandler = set_error_handler(
@@ -108,11 +132,7 @@ final class ExpressionEvaluator implements ExpressionEvaluatorInterface
         } catch (InvalidConfigurationException $exception) {
             throw $exception;
         } catch (SyntaxError $error) {
-            throw new InvalidConfigurationException(
-                \sprintf('Invalid expression "%s": %s', $expression, $error->getMessage()),
-                self::ERROR_INVALID_EXPRESSION,
-                $error
-            );
+            throw self::createInvalidExpressionException($expression, $error);
         } catch (\Throwable $error) {
             throw new InvalidConfigurationException(
                 \sprintf('The expression "%s" could not be evaluated: %s', $expression, $error->getMessage()),
@@ -127,6 +147,17 @@ final class ExpressionEvaluator implements ExpressionEvaluatorInterface
     public function isTrue(string $expression, array $variables = []): bool
     {
         return (bool)$this->evaluate($expression, $variables);
+    }
+
+    private static function createInvalidExpressionException(
+        string $expression,
+        SyntaxError $error,
+    ): InvalidConfigurationException {
+        return new InvalidConfigurationException(
+            \sprintf('Invalid expression "%s": %s', $expression, $error->getMessage()),
+            self::ERROR_INVALID_EXPRESSION,
+            $error
+        );
     }
 
     private static function createFunction(string $name, string $phpFunction): ExpressionFunction

@@ -17,6 +17,7 @@ namespace CPSIT\ImportExportCore\Processor;
 
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
+use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\Expression\ExpressionEvaluator;
 use CPSIT\ImportExportCore\Expression\ExpressionEvaluatorInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -27,6 +28,14 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * The fields are evaluated in the configured order. Each expression gets the
  * variable `record`, which contains the values of fields set before.
  *
+ * With the default `ExpressionEvaluator`, the expressions are parsed when the
+ * configuration is set: a syntax error, an unknown variable or an unknown
+ * function makes the configuration invalid (exception 1451659793, with the
+ * error of the expression, code 1794172347, as previous exception). Errors
+ * during the evaluation are reported when a record is processed. With a
+ * custom `ExpressionEvaluatorInterface`, the expressions are not parsed in
+ * advance; all errors are reported when a record is processed.
+ *
  * Configuration:
  *
  * - `fields` (map of field => expression, required, not empty): the expressions
@@ -34,6 +43,13 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 final class EvaluateExpressionsPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;
+
+    private const int ERROR_INVALID_CONFIGURATION = 1451659793;
+
+    /**
+     * Name of the variable with the record, in all expressions
+     */
+    private const string VARIABLE_RECORD = 'record';
 
     private readonly ExpressionEvaluatorInterface $expressionEvaluator;
 
@@ -44,17 +60,22 @@ final class EvaluateExpressionsPreProcessor implements PreProcessorInterface, Co
 
     public function isConfigurationValid(array $configuration): bool
     {
-        $fields = $configuration['fields'] ?? null;
-        if (!\is_array($fields) || $fields === []) {
+        try {
+            $this->checkConfiguration($configuration);
+        } catch (InvalidConfigurationException) {
             return false;
-        }
-        foreach ($fields as $field => $expression) {
-            if (!\is_string($field) || !\is_string($expression) || trim($expression) === '') {
-                return false;
-            }
         }
 
         return true;
+    }
+
+    /**
+     * @throws InvalidConfigurationException if the configuration is not valid
+     */
+    public function setConfiguration(array $configuration): void
+    {
+        $this->checkConfiguration($configuration);
+        $this->configuration = $configuration;
     }
 
     public function process(array $record): array
@@ -62,9 +83,47 @@ final class EvaluateExpressionsPreProcessor implements PreProcessorInterface, Co
         /** @var array<string, string> $fields */
         $fields = $this->configuration['fields'];
         foreach ($fields as $field => $expression) {
-            $record[$field] = $this->expressionEvaluator->evaluate($expression, ['record' => $record]);
+            $record[$field] = $this->expressionEvaluator->evaluate($expression, [self::VARIABLE_RECORD => $record]);
         }
 
         return $record;
+    }
+
+    /**
+     * @param array<string, mixed> $configuration
+     * @throws InvalidConfigurationException if the configuration is not valid
+     */
+    private function checkConfiguration(array $configuration): void
+    {
+        $fields = $configuration['fields'] ?? null;
+        if (!\is_array($fields) || $fields === []) {
+            throw self::createInvalidConfigurationException();
+        }
+        foreach ($fields as $field => $expression) {
+            if (!\is_string($field) || !\is_string($expression) || trim($expression) === '') {
+                throw self::createInvalidConfigurationException();
+            }
+        }
+        if (!$this->expressionEvaluator instanceof ExpressionEvaluator) {
+            return;
+        }
+        foreach ($fields as $expression) {
+            try {
+                $this->expressionEvaluator->parse($expression, [self::VARIABLE_RECORD]);
+            } catch (InvalidConfigurationException $exception) {
+                throw self::createInvalidConfigurationException($exception);
+            }
+        }
+    }
+
+    private static function createInvalidConfigurationException(
+        ?InvalidConfigurationException $previous = null,
+    ): InvalidConfigurationException {
+        $message = 'Configuration for ' . self::class . ' is not valid.';
+        if ($previous !== null) {
+            $message .= ' ' . $previous->getMessage();
+        }
+
+        return new InvalidConfigurationException($message, self::ERROR_INVALID_CONFIGURATION, $previous);
     }
 }

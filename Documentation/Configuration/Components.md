@@ -256,6 +256,14 @@ Sets fields of the record from expressions (Symfony ExpressionLanguage).
 The fields are evaluated in the configured order. Each expression gets the
 variable `record`, which contains the values of fields set before.
 
+With the default `ExpressionEvaluator`, the expressions are parsed when the
+configuration is set: a syntax error, an unknown variable or an unknown
+function makes the configuration invalid (exception 1451659793, with the
+error of the expression, code 1794172347, as previous exception). Errors
+during the evaluation are reported when a record is processed. With a
+custom `ExpressionEvaluatorInterface`, the expressions are not parsed in
+advance; all errors are reported when a record is processed.
+
 Configuration:
 
 - `fields` (map of field => expression, required, not empty): the expressions
