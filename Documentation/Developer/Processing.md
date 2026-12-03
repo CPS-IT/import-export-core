@@ -53,7 +53,7 @@ $result = (new DemandProcessor($processor))->process($demand);
 | Argument | Default | Description |
 |---|---|---|
 | `batchSize` | 100 | records per batch |
-| `collectRecords` | `true` | keep the converted records in the result (`ResultInterface::toArray()`). Set to `false` for large transfers. |
+| `collectRecords` | `true` | keep the converted records that the target wrote in the result (`ResultInterface::toArray()`). Set to `false` for large transfers. |
 | `eventDispatcher` | `NullEventDispatcher` | PSR-14 dispatcher for the events below |
 | `idMap` | `NullIdMap` | ID map, see [State](State.md) |
 | `checkpointStore` | `NullCheckpointStore` | checkpoints for resuming, see [State](State.md) |
@@ -92,8 +92,8 @@ passed on and `TaskFinished` is not dispatched, see
 A record that a filter does not accept, that a disabled target skips, or
 that the target does not write (`persist()` returns `false`), is counted as
 skipped. Only records that the target wrote are counted as persisted and
-collected in the result. Records need to be arrays as soon as the task has filters,
-pre-processors, converters, post-processors or ID map settings.
+collected in the result. Records need to be arrays as soon as the task has
+filters, pre-processors, converters, post-processors or ID map settings.
 
 Records of several tasks can be read in advance with
 `DataTransferProcessor::buildQueue($demand)`, e.g. to read all sources of a

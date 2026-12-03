@@ -214,7 +214,11 @@ counts the record as persisted, as before. In detail:
 **Migration**:
 
 * In targets, return `false` from `persist()` only if the record was not
-  written; return `true` (or nothing) otherwise.
+  written; return `true` (or nothing) otherwise. A target that buffers
+  records has to decide in `persist()` whether a record will be written:
+  the processor reads the return value there, not at `flushBatch()` or
+  `persistAll()`, and asks for the target IDs of all other records of the
+  batch after `flushBatch()`.
 * Code that used the return value of `DataTargetDBAL::persist()` to tell
   inserts from updates cannot do so anymore; compare the target ID with the
   ID mapping of an earlier run instead, or look up the row before.

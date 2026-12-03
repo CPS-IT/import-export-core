@@ -64,8 +64,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * `EmptyRunAwareInterface` get `persistEmptyRun()` instead, unless the run
  * resumed from a checkpoint.
  *
- * Converted records are collected in the result unless `$collectRecords` is
- * false; the counters of the result are kept in any case. Memory usage is
+ * Converted records that the target wrote are collected in the result unless
+ * `$collectRecords` is false; the counters of the result are kept in any case. Memory usage is
  * bounded by the batch size only if records are not collected and the source
  * yields records lazily.
  *
