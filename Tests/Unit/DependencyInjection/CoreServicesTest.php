@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the package cpsit/import-export-core.
+ *
+ * It is free software; you can redistribute it and/or modify it under the terms
+ * of the GNU General Public License, either version 2 of the License, or (at
+ * your option) any later version.
+ *
+ * For the full license information, please read the LICENSE file that was
+ * distributed with this source code.
+ */
+
+namespace CPSIT\ImportExportCore\Tests\Unit\DependencyInjection;
+
+use CPSIT\ImportExportCore\Attribute\AsComponent;
+use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
+use CPSIT\ImportExportCore\DependencyInjection\CoreServices;
+use CPSIT\ImportExportCore\Factory\ComponentIdentifier;
+use CPSIT\ImportExportCore\Factory\ComponentRegistry;
+use CPSIT\ImportExportCore\Factory\ComponentRole;
+use CPSIT\ImportExportCore\State\IdMapInterface;
+use CPSIT\ImportExportCore\State\InMemoryIdMap;
+use CPSIT\ImportExportCore\State\NullIdMap;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+
+class CoreServicesTest extends TestCase
+{
+    /**
+     * The identifiers of the core components (issue #133).
+     */
+    private const array IDENTIFIERS = [
+        'source.database@1',
+        'source.csv@1',
+        'source.xml@1',
+        'source.queue@1',
+        'source.null@1',
+        'filter.unchanged@1',
+        'processor.target-id@1',
+        'processor.resolve-reference@1',
+        'processor.relation-list@1',
+        'processor.set-values@1',
+        'processor.value-rules@1',
+        'processor.clean@1',
+        'processor.unset-empty@1',
+        'processor.string-to-time@1',
+        'processor.implode-array@1',
+        'processor.add-arrays@1',
+        'processor.evaluate-expressions@1',
+        'processor.validate-xml@1',
+        'processor.xml-mapper@1',
+        'target.database@1',
+        'target.csv@1',
+        'target.queue@1',
+        'target.null@1',
+        'finisher.validate-xml@1',
+    ];
+
+    public function testAttributesDeclareTheIdentifiersOfTheCore(): void
+    {
+        $identifiers = array_merge(...array_values(self::findAttributedClasses()));
+        sort($identifiers);
+        $expected = self::IDENTIFIERS;
+        sort($expected);
+
+        self::assertSame($expected, $identifiers);
+    }
+
+    public function testComponentsListsTheClassesWithAttribute(): void
+    {
+        $expected = array_keys(self::findAttributedClasses());
+        $actual = CoreServices::COMPONENTS;
+        sort($expected);
+        sort($actual);
+
+        self::assertSame($expected, $actual);
+    }
+
+    public function testRegistersEveryAttributedClassUnderItsRole(): void
+    {
+        $registry = ContainerFactory::create()->get(ComponentRegistry::class);
+        self::assertInstanceOf(ComponentRegistry::class, $registry);
+
+        foreach (self::findAttributedClasses() as $className => $identifiers) {
+            foreach ($identifiers as $identifier) {
+                $role = ComponentIdentifier::fromString($identifier)->role;
+                self::assertTrue(is_a($className, $role->interface(), true), $className . ' implements ' . $role->interface());
+                self::assertSame($className, $registry->resolve($role->interface(), $identifier), $identifier);
+            }
+        }
+    }
+
+    public function testRegistersNoOtherIdentifiers(): void
+    {
+        $registry = ContainerFactory::create()->get(ComponentRegistry::class);
+        self::assertInstanceOf(ComponentRegistry::class, $registry);
+
+        $identifiers = [];
+        foreach (ComponentRole::cases() as $role) {
+            $identifiers = [...$identifiers, ...array_keys($registry->getRegistered($role->interface()))];
+        }
+        sort($identifiers);
+        $expected = self::IDENTIFIERS;
+        sort($expected);
+
+        self::assertSame($expected, $identifiers);
+    }
+
+    /**
+     * @return iterable<string, array{class-string}>
+     */
+    public static function componentProvider(): iterable
+    {
+        foreach (CoreServices::COMPONENTS as $className) {
+            yield $className => [$className];
+        }
+    }
+
+    /**
+     * @param class-string $className
+     */
+    #[DataProvider('componentProvider')]
+    public function testContainerCreatesComponentWithItsDependencies(string $className): void
+    {
+        self::assertInstanceOf($className, ContainerFactory::create()->get($className));
+    }
+
+    public function testKeepsExistingDefinitions(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register(InMemoryIdMap::class)->setPublic(true);
+        $container->setAlias(IdMapInterface::class, InMemoryIdMap::class)->setPublic(true);
+
+        CoreServices::configure($container);
+        $container->compile();
+
+        self::assertInstanceOf(InMemoryIdMap::class, $container->get(IdMapInterface::class));
+    }
+
+    public function testDefaultsForDependencies(): void
+    {
+        self::assertInstanceOf(NullIdMap::class, ContainerFactory::create()->get(IdMapInterface::class));
+    }
+
+    public function testAllowClassNamesParameterIsPassedToRegistry(): void
+    {
+        $container = ContainerFactory::create(static function (ContainerBuilder $container): void {
+            $container->setParameter(CoreServices::ALLOW_CLASS_NAMES_PARAMETER, false);
+        });
+        $registry = $container->get(ComponentRegistry::class);
+        self::assertInstanceOf(ComponentRegistry::class, $registry);
+
+        $this->expectExceptionCode(ComponentRegistry::CLASS_NAMES_NOT_ALLOWED_EXCEPTION_CODE);
+
+        $registry->resolve(ComponentRole::PreProcessor->interface(), NullIdMap::class);
+    }
+
+    /**
+     * Classes below Classes/ with `#[AsComponent]`.
+     *
+     * @return array<class-string, list<string>> class name => identifiers
+     */
+    private static function findAttributedClasses(): array
+    {
+        $directory = \dirname(__DIR__, 3) . '/Classes';
+        $classes = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
+            $className = 'CPSIT\\ImportExportCore\\' . str_replace('/', '\\', substr($file->getPathname(), \strlen($directory) + 1, -4));
+            if (!class_exists($className)) {
+                continue;
+            }
+            foreach ((new \ReflectionClass($className))->getAttributes(AsComponent::class) as $attribute) {
+                $classes[$className][] = $attribute->newInstance()->identifier;
+            }
+        }
+
+        return $classes;
+    }
+}
