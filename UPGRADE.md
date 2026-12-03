@@ -155,6 +155,26 @@ and 6.1, expressions with `??` fail with a syntax error.
 `composer update symfony/expression-language`. If another package holds it
 at 6.0 or 6.1, update that package first.
 
+### `symfony/dependency-injection` is required
+
+Issue: [#133](https://github.com/CPS-IT/import-export-core/issues/133)
+
+**Affects**: consuming applications whose dependencies conflict with
+`symfony/dependency-injection` 7 (from 7.2) or 8.
+
+**Change**: the library requires `symfony/dependency-injection`
+`^7.2 || ^8.0`. The components of the core
+declare their identifiers with `#[AsComponent]`; `ComponentPass` registers
+them in the `ComponentRegistry` when a Symfony container is built.
+`ComponentRegistry` keeps working without a container.
+
+**Migration**: nothing to change for code that creates the registry with
+`new ComponentRegistry()`. To use the identifiers of the core, build the
+registry with a container: `ContainerFactory::create()`, or
+`CoreServices::configure()` or `ComponentPass` in an own Symfony
+container (see
+[Writing components](Documentation/Developer/Components.md#registering-with-an-attribute)).
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port

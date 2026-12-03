@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Dbal\DataSourceDBAL`
 
+Identifier: `source.database@1`
+
 Role: data source (key `source` in the task)
 
 Reads records from a database table via Doctrine DBAL. Each record is an
@@ -107,7 +109,7 @@ Reads all visible pages from the connection `default`:
 
 ```yaml
 source:
-  class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+  component: source.database@1
   config:
     table: pages
     where:
@@ -134,7 +136,7 @@ import:
         namespace: news
         sourceIdField: uid
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: legacy.tx_news
@@ -166,14 +168,14 @@ import:
           pageSize: 500
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: rename
                 field: import_id
                 from: uid
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: tx_news
           key: [import_id]

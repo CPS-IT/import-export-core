@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\File\DataSourceCSV`
 
+Identifier: `source.csv@1`
+
 Role: data source (key `source` in the task)
 
 Reads records from a CSV file, one record per row. Each record is an array
@@ -86,7 +88,7 @@ Reads a file with field names in the first row:
 
 ```yaml
 source:
-  class: CPSIT\ImportExportCore\File\DataSourceCSV
+  component: source.csv@1
   config:
     file: var/import/products.csv
 ```
@@ -108,7 +110,7 @@ import:
         namespace: products
         sourceIdField: sku
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/products.csv
           fields: sku, title, price, available_from
@@ -121,11 +123,11 @@ import:
           recordNumberField: line
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\StringToTimePreProcessor
+          component: processor.string-to-time@1
           config:
             fields: available_from
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: products
           key: [sku]

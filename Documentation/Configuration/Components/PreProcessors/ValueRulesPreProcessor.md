@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor`
 
+Identifier: `processor.value-rules@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Applies declarative rules to the fields of a record: fallback, default
@@ -162,7 +164,7 @@ has the key `field` and exactly one test:
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+    component: processor.value-rules@1
     config:
       rules:
         - rule: fallback
@@ -189,13 +191,13 @@ import:
   tasks:
     contacts:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/contacts.csv
           delimiter: ';'
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: trim
@@ -232,7 +234,7 @@ import:
               - rule: remove
                 fields: [first_name, last_name, website, website_has_scheme, internal.notes]
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: contacts
           key: [email]

@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor`
 
+Identifier: `processor.resolve-reference@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Replaces source IDs in a field with the target IDs from the ID map, e.g. the
@@ -73,7 +75,7 @@ earlier task are in the namespace `pages`:
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor
+    component: processor.resolve-reference@1
     config:
       field: pid
       namespace: pages
@@ -104,18 +106,18 @@ import:
         namespace: categories
         sourceIdField: uid
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: sys_category
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+          component: processor.target-id@1
           config:
             namespace: categories
             sourceIdField: uid
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: sys_category
           key: [uid]
@@ -125,13 +127,13 @@ import:
         namespace: events
         sourceIdField: uid
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: tx_events
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Dbal\RelationListPreProcessor
+          component: processor.relation-list@1
           config:
             connection: legacy
             table: sys_category_record_mm
@@ -145,24 +147,24 @@ import:
               fieldname: categories
             separator: ','
         20:
-          class: CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor
+          component: processor.resolve-reference@1
           config:
             field: categories
             namespace: categories
             separator: ','
             onMissing: empty
         30:
-          class: CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor
+          component: processor.resolve-reference@1
           config:
             field: pid
             namespace: pages
         40:
-          class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+          component: processor.target-id@1
           config:
             namespace: events
             sourceIdField: uid
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: tx_events
           key: [uid]

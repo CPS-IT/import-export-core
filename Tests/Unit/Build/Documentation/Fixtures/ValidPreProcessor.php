@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Tests\Unit\Build\Documentation\Fixtures;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
@@ -25,6 +26,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * - `field` (string, required): the field
  *   to set
  */
+#[AsComponent('processor.acme.valid@1')]
 final class ValidPreProcessor implements PreProcessorInterface
 {
     public function process(array $record): array

@@ -77,7 +77,7 @@ must use keys that do not start at `0` (see above).
 
 | Key | Type | Description |
 |---|---|---|
-| `class` | string | component identifier registered for the role (e.g. `processor.acme.prefix@1`), a short name registered for the role or a fully qualified class name. Without `class`, the default class of the role is used, if the application registered one. The components of the core get identifiers with [#133](https://github.com/CPS-IT/import-export-core/issues/133); until then, only identifiers registered by the application work. |
+| `class` | string | component identifier registered for the role (e.g. `processor.acme.prefix@1`), a short name registered for the role or a fully qualified class name. Without `class`, the default class of the role is used, if the application registered one. The identifiers of the components of the core are listed in [Components.md](Components.md), e.g. `processor.set-values@1`; they work if the application fills the registry from its container (see [Writing components](../Developer/Components.md#registering-with-an-attribute)). |
 | `component` | string | synonym of `class`. Setting both is an error; `null`, `''` and `false` count as not set. |
 | `config` | map | the options of the component, see [Components.md](Components.md). A missing `config` is passed as an empty map. |
 | `identifier` | string | for components implementing `IdentifiableInterface` |
@@ -96,27 +96,27 @@ import:
         namespace: pages
         sourceIdField: uid
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: pages
           cursorField: uid
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+          component: processor.target-id@1
           config:
             namespace: pages
             sourceIdField: uid
             targetIdField: uid
         20:
-          class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+          component: processor.set-values@1
           config:
             values:
               doktype: 1
             disable:
               expression: "record['hidden'] == 1"
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: pages
           key: [uid]

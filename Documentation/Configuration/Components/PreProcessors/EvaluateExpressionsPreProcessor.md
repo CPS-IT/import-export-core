@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\EvaluateExpressionsPreProcessor`
 
+Identifier: `processor.evaluate-expressions@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Sets fields of the record from expressions. The expressions use the
@@ -80,7 +82,7 @@ A missing key (`record['missing']`) is `null`, without a warning. Use
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\EvaluateExpressionsPreProcessor
+    component: processor.evaluate-expressions@1
     config:
       fields:
         title: "upper(trim(record['title']))"
@@ -99,13 +101,13 @@ import:
   tasks:
     events:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/events.csv
           delimiter: ';'
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\EvaluateExpressionsPreProcessor
+          component: processor.evaluate-expressions@1
           config:
             fields:
               title: "trim(record['name']) ~ ' (' ~ record['city'] ~ ')'"
@@ -115,7 +117,7 @@ import:
               hidden: "(record['status'] ?? '') == 'archived' ? 1 : 0"
               year: "date('Y', record['starttime'] ?: null)"
       target:
-        class: CPSIT\ImportExportCore\File\DataTargetCSV
+        component: target.csv@1
         config:
           file: var/export/events.csv
           fields: [title, bodytext, starttime, endtime, hidden, year]

@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\File\ValidateXMLFinisher`
 
+Identifier: `finisher.validate-xml@1`
+
 Role: finisher (key `finishers` in the task)
 
 Checks after the task that an XML file is well-formed and, with `schema`,
@@ -80,7 +82,7 @@ Checks that the exported file is well-formed:
 ```yaml
 finishers:
   10:
-    class: CPSIT\ImportExportCore\File\ValidateXMLFinisher
+    component: finisher.validate-xml@1
     config:
       file: var/export/news.xml
 ```
@@ -100,20 +102,20 @@ import:
     products:
       label: Products
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/catalog.xml
           element: product
           recordNumberField: position
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: products
           key: [position]
           idField: ''
       finishers:
         10:
-          class: CPSIT\ImportExportCore\File\ValidateXMLFinisher
+          component: finisher.validate-xml@1
           config:
             file: var/import/catalog.xml
             schema:

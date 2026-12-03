@@ -85,6 +85,8 @@ class ConfigurationReferenceGeneratorTest extends TestCase
 
                 `CPSIT\ImportExportCore\Tests\Unit\Build\Documentation\Fixtures\ValidPreProcessor`
 
+                Identifier: `processor.acme.valid@1`
+
                 Sets a value.
 
                 Configuration:

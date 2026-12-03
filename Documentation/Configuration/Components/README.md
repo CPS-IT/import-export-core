@@ -15,10 +15,14 @@ How tasks, sets and components are configured in general (`class`, `config`,
 
 ## Common rules
 
-* `class` is the fully qualified class name, e.g.
-  `CPSIT\ImportExportCore\Processor\SetValuesPreProcessor`, or an identifier
-  or short name that the application registered for the role. `component` is
-  a synonym of `class`; only one of them may be set.
+* `component` is the identifier of the component, e.g.
+  `processor.set-values@1` (each page names it under "Identifier"), a short
+  name that the application registered for the role, or the fully qualified
+  class name, e.g. `CPSIT\ImportExportCore\Processor\SetValuesPreProcessor`.
+  `class` is a synonym of `component`; only one of them may be set. The
+  identifiers of the core work if the application builds its registry with
+  a container (`ContainerFactory`, or `ComponentPass` in its own container),
+  see [Writing components](../../Developer/Components.md#registering-with-an-attribute).
 * `config` holds the options. An invalid configuration throws an
   `InvalidConfigurationException` (code 1451659793) when the task is
   created, not while records are processed.
@@ -29,8 +33,9 @@ How tasks, sets and components are configured in general (`class`, `config`,
   [Disabling components](../README.md#disabling-components).
 * Some components need services in their constructor, e.g. a database
   connection provider or the ID map. The default instantiator cannot create
-  them; the application has to use a `ContainerInstantiator`. The pages name
-  these services under "Requirements".
+  them; the application has to use a `ContainerInstantiator`, as the
+  container of `ContainerFactory` does. The pages name these services under
+  "Requirements".
 
 ## Data sources
 

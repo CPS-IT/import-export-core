@@ -66,19 +66,19 @@ idMap:
   sourceIdField: uid
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+    component: processor.target-id@1
     config:
       namespace: news
       sourceIdField: uid
       targetIdField: uid
 filters:
   10:
-    class: CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter
+    component: filter.unchanged@1
     config:
       namespace: news
       sourceIdField: uid
 target:
-  class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+  component: target.database@1
   config:
     table: tx_news
     key: [uid]

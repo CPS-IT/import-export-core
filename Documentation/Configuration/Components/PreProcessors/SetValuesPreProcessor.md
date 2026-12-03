@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\SetValuesPreProcessor`
 
+Identifier: `processor.set-values@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Sets fields to constant values, e.g. a record type or a storage page.
@@ -35,7 +37,7 @@ when the task is created.
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+    component: processor.set-values@1
     config:
       values:
         pid: 12
@@ -52,13 +54,13 @@ import:
   tasks:
     pages:
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: pages
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+          component: processor.set-values@1
           config:
             values:
               pid: 1
@@ -66,7 +68,7 @@ import:
               import_source: legacy
               tx_legacy_note: null
         20:
-          class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+          component: processor.set-values@1
           config:
             values:
               doktype: 254
@@ -74,7 +76,7 @@ import:
             disable:
               expression: "record['hidden'] != 1"
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: pages
           key: [import_source, uid]

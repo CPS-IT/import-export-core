@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\CleanPreProcessor`
 
+Identifier: `processor.clean@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Cleans string fields with PHP string functions. Each field gets its own set
@@ -59,7 +61,7 @@ An invalid configuration throws an `InvalidConfigurationException` (code
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\CleanPreProcessor
+    component: processor.clean@1
     config:
       fields:
         email:
@@ -81,14 +83,14 @@ import:
   tasks:
     news:
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: news
           fields: [uid, title, teaser, bodytext, path]
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\CleanPreProcessor
+          component: processor.clean@1
           config:
             fields:
               title:
@@ -111,7 +113,7 @@ import:
                 strip_spaces: true
                 strtolower: true
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: tx_news
           key: [uid]

@@ -113,7 +113,9 @@ section does not follow the convention, or if the reference is not current.
 Components with dependencies, e.g. `DataSourceDBAL` (a
 `ConnectionProviderInterface`) or `ResolveReferencePreProcessor` (an
 `IdMapInterface`), declare them in the constructor and are registered in the
-container of the application.
+container of the application. `CoreServices` registers the components of the
+core with autowiring and defaults for these services (see
+[Services of the core](#services-of-the-core)).
 
 Because every task gets its own clone, a component may keep state for one
 task, e.g. a cache of looked-up values. It must not rely on state of other
@@ -140,11 +142,13 @@ A configuration names the component in `class` or, with the same meaning, in
 `null`, `''` and `false` count as not set. Without a value, the default class
 of the role is used.
 
-The components of the core do not have identifiers yet. They get them with
-[#133](https://github.com/CPS-IT/import-export-core/issues/133); until then,
-only identifiers that the application registered work. Examples in this
-section with identifiers of the core, such as `target.database@1`, assume
-that change.
+The components of the core declare their identifiers with `#[AsComponent]`,
+e.g. `processor.set-values@1`; the reference
+[Configuration/Components.md](../Configuration/Components.md) lists them.
+They are registered when the registry is built by a Symfony container (see
+[Registering with an attribute](#registering-with-an-attribute)). A registry
+created with `new ComponentRegistry()` is empty; class names and names
+registered with `register()` work there.
 
 ### Identifier format
 
@@ -169,7 +173,125 @@ component. Adding an optional option that keeps the old behaviour keeps the
 identifier. Removing or renaming options, or changing defaults or meaning,
 needs a new identifier `@<major + 1>`, registered next to the old one.
 
-### Registering
+### Registering with an attribute
+
+A component declares its identifier with `Attribute\AsComponent`:
+
+```php
+use CPSIT\ImportExportCore\Attribute\AsComponent;
+
+#[AsComponent('processor.acme.prefix@1')]
+final class PrefixPreProcessor implements PreProcessorInterface, ConfigurableInterface
+{
+    // ...
+}
+```
+
+The role is taken from the prefix of the identifier; the class must
+implement the interface of that role. The attribute can be repeated, e.g.
+for `@1` and `@2` of a component. Its optional arguments:
+
+* `replace: true` replaces a class that another package registered under the
+  identifier, see [Replacing a component](#replacing-a-component).
+* `deprecated: true` marks the identifier as deprecated;
+  `deprecated: 'processor.acme.prefix@2'` also names the identifier to use
+  instead, see [Deprecating an identifier](#deprecating-an-identifier).
+
+The attribute is read when a Symfony container
+(`symfony/dependency-injection`) is built:
+
+* `DependencyInjection\ComponentPass::registerAttributeForAutoconfiguration()`
+  maps the attribute to the tag `import_export.component`
+  (`ComponentPass::TAG`) for services with autoconfiguration.
+* `DependencyInjection\ComponentPass`, a compiler pass, collects the tagged
+  services and adds `register()`, `replace()` and `deprecate()` calls to the
+  definition of the registry (service ID `ComponentRegistry::class` by
+  default; the service ID and the tag can be passed to the constructor).
+
+For a class one does not own, add the tag to its service instead of the
+attribute. The tag has the same attributes: `identifier` (required),
+`replace` and `deprecated`.
+
+```yaml
+# Services.yaml of a consuming application
+services:
+  Vendor\Package\Processor\LegacyPrefix:
+    tags:
+      - name: import_export.component
+        identifier: processor.acme.legacy-prefix@1
+```
+
+The container build fails with an `InvalidArgumentException` if
+
+* a tag has no `identifier` (code 1794230050) or an invalid one
+  (1794230051);
+* the class of a tagged service does not exist (1794230052) or does not
+  implement the interface of the role of the prefix (1794230053);
+* several classes are registered under the same identifier without
+  `replace` (1794230054); the message names the classes and their services;
+* several classes replace the same identifier (1794230055).
+
+Registering the same class twice under an identifier is allowed. The pass
+does nothing if the container has no registry service.
+
+#### Services of the core
+
+`DependencyInjection\CoreServices::configure($containerBuilder)` adds the
+services of the core to a `ContainerBuilder`:
+
+* `ComponentRegistry` (also as `ComponentRegistryInterface` and
+  `ComponentIdentifierRegistryInterface`), `ComponentFactory` with a
+  `ContainerInstantiator`, `TransferTaskFactory` and `TransferSetFactory`;
+* the components of the core (`CoreServices::COMPONENTS`), public, autowired
+  and autoconfigured;
+* defaults for the services that components need, if the container has none:
+  `ConnectionProviderInterface` (an empty `ConnectionRegistry`),
+  `IdMapInterface` (`NullIdMap`) and `QueueRepositoryInterface`
+  (`InMemoryQueueRepository`);
+* the autoconfiguration of the attribute and the `ComponentPass`.
+
+Definitions that exist already are kept. The parameter
+`import_export.allow_class_names` (default `true`) is passed to the
+registry.
+
+Applications without an own container use
+`DependencyInjection\ContainerFactory`. It builds and compiles a container
+with these services; a callback can add or change services before the
+container is compiled:
+
+```php
+use CPSIT\ImportExportCore\Dbal\ConnectionProviderInterface;
+use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
+use CPSIT\ImportExportCore\Factory\TransferSetFactory;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+
+$container = ContainerFactory::create(static function (ContainerBuilder $container): void {
+    $container->register(PrefixPreProcessor::class)
+        ->setAutowired(true)
+        ->setAutoconfigured(true)
+        ->setPublic(true);
+    $container->register(MyConnectionProvider::class);
+    $container->setAlias(ConnectionProviderInterface::class, MyConnectionProvider::class);
+});
+$setFactory = $container->get(TransferSetFactory::class);
+```
+
+Applications with an own Symfony container call
+`CoreServices::configure()`, or, if they define the services themselves,
+only register the attribute and the pass:
+
+```php
+ComponentPass::registerAttributeForAutoconfiguration($containerBuilder);
+$containerBuilder->addCompilerPass(new ComponentPass());
+```
+
+The services of the components are shared. `ContainerInstantiator` clones
+them, so every component in a task is a new object (see
+[Dependencies](#dependencies)).
+
+### Registering in code
+
+`ComponentRegistry` also works without a container:
 
 ```php
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
@@ -229,6 +351,25 @@ The order of `register()` and `replace()` does not matter. A `register()` of
 a name that was replaced before still checks the name and the class, but
 keeps the replacement. If `replace()` is called several times for a name,
 the last call wins.
+
+With a container, the replacing class gets the attribute with
+`replace: true` (or the tag attribute `replace: true`):
+
+```php
+use CPSIT\ImportExportCore\Attribute\AsComponent;
+use CPSIT\ImportExportCore\Dbal\DataTargetDBAL;
+
+#[AsComponent('target.database@1', replace: true)]
+final class MyDatabaseTarget extends DataTargetDBAL
+{
+    // ...
+}
+```
+
+The service of the subclass must be autoconfigured. The order in which the
+container sees the services does not matter. Two classes replacing the same
+identifier make the container build fail (code 1794230055), because it
+would depend on the order of the services which one wins.
 
 ### Deprecating an identifier
 

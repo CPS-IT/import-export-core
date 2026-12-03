@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Dbal\DataTargetDBAL`
 
+Identifier: `target.database@1`
+
 Role: data target (key `target` in the task)
 
 Writes records into a database table via Doctrine DBAL.
@@ -129,7 +131,7 @@ Inserts all records into the table `contacts` of the connection `default`:
 
 ```yaml
 target:
-  class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+  component: target.database@1
   config:
     table: contacts
 ```
@@ -153,7 +155,7 @@ import:
         namespace: pages
         sourceIdField: uid
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: pages
@@ -161,19 +163,19 @@ import:
           cursorField: uid
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+          component: processor.set-values@1
           config:
             values:
               import_source: legacy
         20:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: rename
                 field: import_id
                 from: uid
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           connection: default
           table: app.pages
@@ -203,31 +205,31 @@ import:
         namespace: page-parents
         sourceIdField: uid
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: pages
           fields: [uid, pid]
       filters:
         10:
-          class: CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter
+          component: filter.unchanged@1
           config:
             namespace: page-parents
             sourceIdField: uid
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+          component: processor.target-id@1
           config:
             namespace: pages
             sourceIdField: uid
             targetIdField: target_uid
         20:
-          class: CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor
+          component: processor.resolve-reference@1
           config:
             field: pid
             namespace: pages
         30:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: rename
@@ -236,7 +238,7 @@ import:
               - rule: remove
                 fields: [uid]
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           connection: default
           table: app.pages
