@@ -126,10 +126,42 @@ such an object has to copy the object in `__clone()`, as
 schema. Shared objects without such state, e.g. resource loaders or
 connection providers, can stay shared.
 
-## Registering short names
+## Identifiers and short names
 
-A configuration names the class of a component in `class`. Besides the fully
-qualified class name, it may use a short name registered for the role:
+A configuration names the component in `class` or, with the same meaning, in
+`component`. Setting both is an error (`InvalidConfigurationException`, code
+1794230049). The value is one of:
+
+* a component identifier registered for the role, e.g.
+  `processor.set-values@1`;
+* a free-form short name registered for the role, e.g. `prefix`;
+* a fully qualified class name.
+
+Without a value, the default class of the role is used.
+
+### Identifier format
+
+`<role>.<name>@<major>`, or `<role>.<vendor>.<name>@<major>` for components
+of third parties (`ComponentIdentifier`):
+
+* `<role>` is the prefix of a `ComponentRole`: `initializer`, `source`,
+  `filter`, `processor` (pre-processor), `converter`, `post-processor`,
+  `target` or `finisher`. `ComponentRole` also knows the interface of the
+  role and its key in the task configuration.
+* `<vendor>` and `<name>` consist of lowercase ASCII letters and digits.
+  Single hyphens may separate groups of them (`set-values`, `l10n-parent`);
+  a segment does not start or end with a hyphen.
+* `<major>` is required: an integer from 1 to 999999999 without leading
+  zeros.
+* Identifiers contain no backslash. The two-segment form is reserved for the
+  core library and the packages maintained with it.
+
+`@<major>` is the major version of the configuration contract of the
+component. Adding an optional option that keeps the old behaviour keeps the
+identifier. Removing or renaming options, or changing defaults or meaning,
+needs a new identifier `@<major + 1>`, registered next to the old one.
+
+### Registering
 
 ```php
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
@@ -137,6 +169,7 @@ use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 $registry = new ComponentRegistry();
+$registry->register(PreProcessorInterface::class, 'processor.acme.prefix@1', PrefixPreProcessor::class);
 $registry->register(PreProcessorInterface::class, 'prefix', PrefixPreProcessor::class);
 $registry->setDefault(DataTargetInterface::class, MyDefaultTarget::class);
 ```
@@ -144,17 +177,78 @@ $registry->setDefault(DataTargetInterface::class, MyDefaultTarget::class);
 ```yaml
 preProcessors:
   10:
-    class: prefix
+    component: processor.acme.prefix@1
     config:
       field: title
       prefix: 'News: '
 ```
 
-Names are registered per role, so the same name can be used for a
-pre-processor and a post-processor. A configuration without `class` uses the
-default class of the role. `register()` and `setDefault()` throw an
-`InvalidClassException` if the class does not implement the role's interface
-(or its deprecated counterpart).
+Rules:
+
+* Names are registered per role, so the same short name can be used for a
+  pre-processor and a post-processor. An identifier must be registered for
+  the interface of its role (`processor.` for `Pipeline\PreProcessorInterface`),
+  otherwise `register()` throws an `InvalidArgumentException`. Identifiers
+  cannot be registered for the deprecated interfaces in `Component\`.
+* A name that contains `@` or starts with a role prefix and a dot is read as
+  an identifier and must be valid. Other names without a backslash are
+  free-form short names.
+* `register()` throws an `InvalidArgumentException` if the name is already
+  registered for the role with another class. Registering the same class
+  again does nothing.
+* `register()` and `setDefault()` throw an `InvalidClassException` if the
+  class does not implement the role's interface (or its deprecated
+  counterpart).
+
+### Replacing a component
+
+`replace()` registers a class under a name and overrides a class registered
+before. It is the supported way for an application to use its own class for
+an identifier, typically a subclass of the component of the core that adds
+behaviour:
+
+```php
+$registry->replace(DataTargetInterface::class, 'target.database@1', MyDatabaseTarget::class);
+```
+
+`replace()` only checks that the class implements the role's interface; it
+does not have to extend the replaced class. The replacement should accept
+all options of the replaced component, because configurations using the
+identifier expect them. A deprecation of the name is kept.
+
+### Deprecating an identifier
+
+```php
+$registry->deprecate(PreProcessorInterface::class, 'processor.acme.prefix@1', 'processor.acme.prefix@2');
+```
+
+Resolving a deprecated name triggers an `E_USER_DEPRECATED` error that names
+the replacement. Class names are never deprecated this way.
+
+### Resolution and errors
+
+`resolve()` (used by `ComponentFactory`) returns the class for a value:
+
+* a registered name: its class;
+* a value that looks like an identifier but is not registered for the role:
+  an `InvalidConfigurationException` that lists the identifiers registered
+  for the role, or names the role the identifier is registered for;
+* a class name: the class, if it exists and implements the role's interface.
+
+The role's interface is always checked before a component is created.
+
+Configurations come from integrators and administrators, so class names are
+allowed by default. Applications that accept only registered names create
+the registry with `new ComponentRegistry(allowClassNames: false)`; registered
+names and the default class of a role keep working.
+
+`identifierOf($interface, $className)` returns the identifier registered for
+a class, e.g. to suggest it instead of a class name. Not deprecated
+identifiers and higher major versions are preferred.
+
+`replace()`, `deprecate()` and `identifierOf()` are declared in
+`ComponentIdentifierRegistryInterface`, which extends
+`ComponentRegistryInterface`.
 
 ## Messages
 

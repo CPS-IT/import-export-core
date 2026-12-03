@@ -70,7 +70,8 @@ must use keys that do not start at `0` (see above).
 
 | Key | Type | Description |
 |---|---|---|
-| `class` | string | fully qualified class name or a short name registered for the role. Without `class`, the default class of the role is used, if the application registered one. |
+| `class` | string | component identifier registered for the role (e.g. `processor.set-values@1`), a short name registered for the role or a fully qualified class name. Without `class`, the default class of the role is used, if the application registered one. |
+| `component` | string | synonym of `class`. Setting both is an error. |
 | `config` | map | the options of the component, see [Components.md](Components.md). A missing `config` is passed as an empty map. |
 | `identifier` | string | for components implementing `IdentifiableInterface` |
 

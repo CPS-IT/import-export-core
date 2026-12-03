@@ -21,7 +21,8 @@ People who write components or use the library in an application.
 * [Processing tasks](Developer/Processing.md): factories, processor, order
   of processing, result, events
 * [Writing components](Developer/Components.md): interfaces, configuration,
-  documenting options, dependencies, short names, messages, tests
+  documenting options, dependencies, identifiers and short names, messages,
+  tests
 * [Conditions and expressions](Developer/Conditions.md)
 * [Sources, targets and queue](Developer/Persistence.md), including files
   and DBAL

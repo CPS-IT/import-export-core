@@ -16,8 +16,9 @@ How tasks, sets and components are configured in general (`class`, `config`,
 ## Common rules
 
 * `class` is the fully qualified class name, e.g.
-  `CPSIT\ImportExportCore\Processor\SetValuesPreProcessor`, or a short name
-  that the application registered for the role.
+  `CPSIT\ImportExportCore\Processor\SetValuesPreProcessor`, or an identifier
+  or short name that the application registered for the role. `component` is
+  a synonym of `class`; only one of them may be set.
 * `config` holds the options. An invalid configuration throws an
   `InvalidConfigurationException` (code 1451659793) when the task is
   created, not while records are processed.

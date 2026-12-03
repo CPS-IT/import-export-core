@@ -98,9 +98,10 @@ of deprecated components, decide themselves
 `Factory\TransferSetFactory` and `Factory\TransferTaskFactory` build sets and
 tasks from configuration. Components are built by one
 `Factory\ComponentFactory` for all roles. It resolves the class with a
-`ComponentRegistry` (short name or fully qualified class name, optional default
-class per role) and creates the object with an `InstantiatorInterface`:
-`Instantiator` uses `new`, `ContainerInstantiator` gets a clone from a PSR-11
+`ComponentRegistry` (component identifier such as `processor.set-values@1`,
+short name or fully qualified class name, optional default class per role)
+and creates the object with an `InstantiatorInterface`: `Instantiator` uses
+`new`, `ContainerInstantiator` gets a clone from a PSR-11
 container. The extension registers its components and defaults in the
 registry ([#23](https://github.com/CPS-IT/import-export-core/issues/23)).
 

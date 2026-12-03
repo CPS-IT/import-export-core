@@ -13,6 +13,73 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
+## Unreleased
+
+### `ComponentRegistry::register()` no longer overwrites a name
+
+Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)
+
+**Affects**: applications that call `ComponentRegistry::register()` more
+than once with the same role and name, e.g. to override a component.
+
+**Change**: `register()` throws an `InvalidArgumentException`
+(`ComponentRegistry::DUPLICATE_NAME_EXCEPTION_CODE`, 1794230042) if the name
+is already registered for the role with another class. Before, the second
+call replaced the class silently. Registering the same class again still
+does nothing.
+
+**Migration**: use `replace()` to override a registered name on purpose. The
+class only has to implement the role's interface:
+
+```php
+// before
+$registry->register(DataTargetInterface::class, 'database', MyDatabaseTarget::class);
+
+// now
+$registry->replace(DataTargetInterface::class, 'database', MyDatabaseTarget::class);
+```
+
+### Names that look like component identifiers must be valid
+
+Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)
+
+**Affects**: applications that register short names, or configurations that
+use values, which contain `@` or start with a role prefix and a dot
+(`initializer.`, `source.`, `filter.`, `processor.`, `converter.`,
+`post-processor.`, `target.`, `finisher.`), e.g. `processor.mapping`.
+
+**Change**: such names are read as component identifiers
+(`<role>.<name>@<major>` or `<role>.<vendor>.<name>@<major>`).
+`register()` throws an `InvalidArgumentException` if the name is not a valid
+identifier (1794230041) or if its role prefix does not match the interface
+(1794230043). Identifiers can only be registered for the interfaces of
+`ComponentRole`, not for the deprecated interfaces in `Component\`.
+Resolving such a value that is not registered for the role throws an
+`InvalidConfigurationException` with the codes 1794230045 (not registered,
+lists the identifiers of the role), 1794230046 (registered for another role)
+or 1794230047 (invalid identifier) instead of 1794230004 (class does not
+exist).
+
+**Migration**: rename short names in this form, e.g. `processor.mapping` to
+`mapping` or to a valid identifier such as `processor.acme.mapping@1`.
+Update code that checks for the exception code 1794230004 in these cases.
+
+### `component` is a synonym of `class` in component configurations
+
+Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)
+
+**Affects**: component configurations that contain a key `component` next to
+`class`, `config` and `identifier`. Before, the key was ignored.
+
+**Change**: `ComponentFactory` reads `component` like `class`. Setting both
+throws an `InvalidConfigurationException`
+(`ComponentFactory::CLASS_AND_COMPONENT_EXCEPTION_CODE`, 1794230049). The
+key `class` on the level of a task (class of the converted records) is not
+affected.
+
+**Migration**: remove keys `component` that are not meant as the component
+of the configuration.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port
