@@ -133,11 +133,18 @@ A configuration names the component in `class` or, with the same meaning, in
 1794230049). The value is one of:
 
 * a component identifier registered for the role, e.g.
-  `processor.set-values@1`;
+  `processor.acme.prefix@1`;
 * a free-form short name registered for the role, e.g. `prefix`;
 * a fully qualified class name.
 
-Without a value, the default class of the role is used.
+`null`, `''` and `false` count as not set. Without a value, the default class
+of the role is used.
+
+The components of the core do not have identifiers yet. They get them with
+[#133](https://github.com/CPS-IT/import-export-core/issues/133); until then,
+only identifiers that the application registered work. Examples in this
+section with identifiers of the core, such as `target.database@1`, assume
+that change.
 
 ### Identifier format
 
@@ -150,7 +157,8 @@ of third parties (`ComponentIdentifier`):
   role and its key in the task configuration.
 * `<vendor>` and `<name>` consist of lowercase ASCII letters and digits.
   Single hyphens may separate groups of them (`set-values`, `l10n-parent`);
-  a segment does not start or end with a hyphen.
+  a segment does not start or end with a hyphen and has no two hyphens in a
+  row.
 * `<major>` is required: an integer from 1 to 999999999 without leading
   zeros.
 * Identifiers contain no backslash. The two-segment form is reserved for the
@@ -193,9 +201,10 @@ Rules:
 * A name that contains `@` or starts with a role prefix and a dot is read as
   an identifier and must be valid. Other names without a backslash are
   free-form short names.
-* `register()` throws an `InvalidArgumentException` if the name is already
-  registered for the role with another class. Registering the same class
-  again does nothing.
+* `register()` throws an `InvalidArgumentException` (code 1794230042) if
+  the name is already registered for the role with another class.
+  Registering the same class again does nothing. Class names are compared
+  without a leading backslash.
 * `register()` and `setDefault()` throw an `InvalidClassException` if the
   class does not implement the role's interface (or its deprecated
   counterpart).
@@ -216,6 +225,11 @@ does not have to extend the replaced class. The replacement should accept
 all options of the replaced component, because configurations using the
 identifier expect them. A deprecation of the name is kept.
 
+The order of `register()` and `replace()` does not matter. A `register()` of
+a name that was replaced before still checks the name and the class, but
+keeps the replacement. If `replace()` is called several times for a name,
+the last call wins.
+
 ### Deprecating an identifier
 
 ```php
@@ -231,20 +245,26 @@ the replacement. Class names are never deprecated this way.
 
 * a registered name: its class;
 * a value that looks like an identifier but is not registered for the role:
-  an `InvalidConfigurationException` that lists the identifiers registered
-  for the role, or names the role the identifier is registered for;
-* a class name: the class, if it exists and implements the role's interface.
+  an `InvalidConfigurationException` with code 1794230045 that lists the
+  identifiers registered for the role (and names the role of the prefix if it
+  belongs to another role), 1794230046 if the identifier is registered for
+  another role, or 1794230047 if it is not a valid identifier;
+* a class name: the class, if it exists (1794230004) and implements the
+  role's interface (1794230005).
 
 The role's interface is always checked before a component is created.
 
 Configurations come from integrators and administrators, so class names are
 allowed by default. Applications that accept only registered names create
 the registry with `new ComponentRegistry(allowClassNames: false)`; registered
-names and the default class of a role keep working.
+names and the default class of a role keep working. Other values fail with
+code 1794230048; the message lists the registered identifiers and short
+names of the role.
 
 `identifierOf($interface, $className)` returns the identifier registered for
 a class, e.g. to suggest it instead of a class name. Not deprecated
-identifiers and higher major versions are preferred.
+identifiers and higher major versions are preferred; at the same major
+version, the first in alphabetical order.
 
 `replace()`, `deprecate()` and `identifierOf()` are declared in
 `ComponentIdentifierRegistryInterface`, which extends

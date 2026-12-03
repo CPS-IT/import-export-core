@@ -75,7 +75,9 @@ Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)
 throws an `InvalidConfigurationException`
 (`ComponentFactory::CLASS_AND_COMPONENT_EXCEPTION_CODE`, 1794230049). The
 key `class` on the level of a task (class of the converted records) is not
-affected.
+affected. `null`, `''` and `false` count as not set. When configuration files
+are merged, a later `class` or `component` (not `null`) removes the other
+key from the earlier value.
 
 **Migration**: remove keys `component` that are not meant as the component
 of the configuration.
