@@ -55,6 +55,39 @@ class ComponentFactoryTest extends TestCase
         self::assertSame(['field' => 'a'], $component->getConfiguration());
     }
 
+    public function testCreatesComponentByIdentifierInComponent(): void
+    {
+        $this->registry->register(DataSourceInterface::class, 'source.array@1', IdentifiableSource::class);
+
+        $component = $this->subject->create(DataSourceInterface::class, ['component' => 'source.array@1', 'config' => ['a' => 1]]);
+
+        self::assertInstanceOf(IdentifiableSource::class, $component);
+        self::assertSame(['a' => 1], $component->getConfiguration());
+    }
+
+    public function testAcceptsClassNameInComponent(): void
+    {
+        $component = $this->subject->create(PreProcessorInterface::class, ['component' => SetFieldPreProcessor::class]);
+
+        self::assertInstanceOf(SetFieldPreProcessor::class, $component);
+    }
+
+    public function testUsesDefaultClassIfComponentIsNull(): void
+    {
+        $this->registry->setDefault(DataSourceInterface::class, IdentifiableSource::class);
+
+        self::assertInstanceOf(IdentifiableSource::class, $this->subject->create(DataSourceInterface::class, ['component' => null]));
+    }
+
+    public function testNamesTaskIfClassAndComponentAreSet(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::CLASS_AND_COMPONENT_EXCEPTION_CODE);
+        $this->expectExceptionMessage('in task "pages"');
+
+        $this->subject->create(DataSourceInterface::class, ['class' => 'a', 'component' => 'b'], 'pages');
+    }
+
     public function testCreatesComponentByClassName(): void
     {
         $component = $this->subject->create(PreProcessorInterface::class, ['class' => SetFieldPreProcessor::class]);
@@ -137,6 +170,8 @@ class ComponentFactoryTest extends TestCase
     {
         return [
             'class not a string' => [['class' => 1], 1794230011],
+            'component not a string' => [['component' => 1], 1794230011],
+            'class and component' => [['class' => IdentifiableSource::class, 'component' => IdentifiableSource::class], ComponentFactory::CLASS_AND_COMPONENT_EXCEPTION_CODE],
             'config not an array' => [['class' => IdentifiableSource::class, 'config' => 'foo'], 1794230012],
             'identifier not a string' => [['class' => IdentifiableSource::class, 'identifier' => 1], 1794230013],
         ];
