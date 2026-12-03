@@ -140,6 +140,21 @@ logged. For subclasses:
   `mode: update-only` and `targetIdField` can remove its implementation and
   use the options of `DataTargetDBAL`.
 
+### `symfony/expression-language` 6.2 or newer
+
+Issue: [#153](https://github.com/CPS-IT/import-export-core/issues/153)
+
+**Affects**: installations with `symfony/expression-language` 6.0 or 6.1.
+
+**Change**: the core requires `symfony/expression-language`
+`^6.2 || ^7.2 || ^8.0` instead of `^6.0 || ^7.2 || ^8.0`. The operator `??`,
+which the documentation uses for default values, was added in 6.2. With 6.0
+and 6.1, expressions with `??` fail with a syntax error.
+
+**Migration**: update the package, e.g.
+`composer update symfony/expression-language`. If another package holds it
+at 6.0 or 6.1, update that package first.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port
