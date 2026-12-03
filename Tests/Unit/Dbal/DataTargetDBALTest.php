@@ -18,6 +18,7 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Dbal;
 use CPSIT\ImportExportCore\Dbal\ConnectionRegistry;
 use CPSIT\ImportExportCore\Dbal\DataTargetDBAL;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
+use CPSIT\ImportExportCore\Messaging\Message;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -55,6 +56,16 @@ class DataTargetDBALTest extends TestCase
             'invalid id field' => [['table' => 'pages', 'idField' => 'u-id'], false],
             'key not a list' => [['table' => 'pages', 'key' => 'import_id'], false],
             'invalid key field' => [['table' => 'pages', 'key' => ['import id']], false],
+            'mode upsert' => [['table' => 'pages', 'mode' => 'upsert'], true],
+            'mode update-only' => [['table' => 'pages', 'mode' => 'update-only', 'idField' => 'uid'], true],
+            'mode update-only with default id field' => [['table' => 'pages', 'mode' => 'update-only'], true],
+            'target id field' => [['table' => 'pages', 'mode' => 'update-only', 'idField' => 'uid', 'targetIdField' => 'target_uid'], true],
+            'unknown mode' => [['table' => 'pages', 'mode' => 'insert'], false],
+            'mode not a string' => [['table' => 'pages', 'mode' => 1], false],
+            'target id field in mode upsert' => [['table' => 'pages', 'targetIdField' => 'target_uid'], false],
+            'mode update-only without id field' => [['table' => 'pages', 'mode' => 'update-only', 'idField' => ''], false],
+            'empty target id field' => [['table' => 'pages', 'mode' => 'update-only', 'targetIdField' => ''], false],
+            'target id field not a string' => [['table' => 'pages', 'mode' => 'update-only', 'targetIdField' => 1], false],
         ];
     }
 
@@ -296,6 +307,199 @@ class DataTargetDBALTest extends TestCase
         self::assertSame([['id' => 1, 'title' => 'News']], $other->fetchAllAssociative('SELECT * FROM news'));
     }
 
+    public function testUpdateOnlyUpdatesOnlyTheFieldsOfTheRecord(): void
+    {
+        $this->connection->insert('pages', ['title' => 'Home', 'hidden' => 1]);
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only']);
+        $record = ['uid' => '1', 'title' => 'Start'];
+
+        self::assertFalse($this->subject->isDisabled($this->subject->getConfiguration(), $record));
+        self::assertFalse($this->subject->persist($record));
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('1', $this->subject->getTargetId($record));
+        self::assertSame(
+            [['uid' => 1, 'title' => 'Start', 'hidden' => 1]],
+            $this->connection->fetchAllAssociative('SELECT uid, title, hidden FROM pages')
+        );
+        self::assertSame([], $this->subject->getAndPurgeMessages());
+    }
+
+    public function testUpdateOnlyFindsTheRowByKey(): void
+    {
+        $this->connection->insert('pages', ['import_source' => 'legacy', 'import_id' => '7', 'title' => 'Old']);
+        $this->connection->insert('pages', ['import_source' => 'other', 'import_id' => '7', 'title' => 'Other']);
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only', 'key' => ['import_source', 'import_id']]);
+        $record = ['uid' => 1, 'import_source' => 'legacy', 'import_id' => '7', 'title' => 'New'];
+
+        self::assertFalse($this->subject->persist($record));
+        $this->subject->persistAll();
+
+        self::assertSame('1', $this->subject->getTargetId($record));
+        self::assertSame(['New', 'Other'], $this->connection->fetchFirstColumn('SELECT title FROM pages ORDER BY uid'));
+    }
+
+    public function testUpdateOnlyTakesTheTargetIdFromTargetIdFieldAndDoesNotWriteIt(): void
+    {
+        $this->connection->insert('pages', ['title' => 'Home']);
+        $this->connection->insert('pages', ['title' => 'News']);
+        $this->subject->setConfiguration([
+            'table' => 'pages',
+            'idField' => 'uid',
+            'key' => ['import_id'],
+            'mode' => 'update-only',
+            'targetIdField' => 'target_uid',
+        ]);
+        $record = ['target_uid' => '2', 'title' => 'Latest news'];
+
+        self::assertFalse($this->subject->isDisabled($this->subject->getConfiguration(), $record));
+        self::assertFalse($this->subject->persist($record));
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('2', $this->subject->getTargetId($record));
+        self::assertSame(['Home', 'Latest news'], $this->connection->fetchFirstColumn('SELECT title FROM pages ORDER BY uid'));
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function invalidTargetIdProvider(): array
+    {
+        return [
+            'null' => [null],
+            'empty string' => [''],
+            'blank string' => ['  '],
+            'zero' => [0],
+            'zero as string' => ['0'],
+            'negative' => [-1],
+            'below 1' => [0.5],
+            'below 1 as string' => ['0.5'],
+            'boolean' => [true],
+            'list' => [[1]],
+        ];
+    }
+
+    #[DataProvider('invalidTargetIdProvider')]
+    public function testUpdateOnlySkipsRecordsWithoutTargetId(mixed $targetId): void
+    {
+        $this->connection->insert('pages', ['title' => 'Home']);
+        $configuration = ['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only', 'targetIdField' => 'target_uid'];
+        $this->subject->setConfiguration($configuration);
+        $record = ['target_uid' => $targetId, 'title' => 'Start'];
+
+        self::assertTrue($this->subject->isDisabled($configuration, $record));
+        self::assertTrue($this->subject->isDisabled($configuration, ['title' => 'Start']));
+        self::assertFalse($this->subject->persist($record));
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertFalse($this->connection->isTransactionActive());
+        self::assertSame(['Home'], $this->connection->fetchFirstColumn('SELECT title FROM pages'));
+        self::assertSame([], $this->subject->getAndPurgeMessages());
+    }
+
+    public function testUpdateOnlyAcceptsNonNumericTargetIds(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE tags (id TEXT PRIMARY KEY, title TEXT)');
+        $this->connection->insert('tags', ['id' => 'a-1', 'title' => 'Old']);
+        $configuration = ['table' => 'tags', 'mode' => 'update-only'];
+        $this->subject->setConfiguration($configuration);
+        $record = ['id' => 'a-1', 'title' => 'New'];
+
+        self::assertFalse($this->subject->isDisabled($configuration, $record));
+        $this->subject->persist($record);
+        $this->subject->persistAll();
+
+        self::assertSame('a-1', $this->subject->getTargetId($record));
+        self::assertSame(['New'], $this->connection->fetchFirstColumn('SELECT title FROM tags'));
+    }
+
+    public function testUpsertDisablesNoRecords(): void
+    {
+        $configuration = ['table' => 'pages', 'idField' => 'uid'];
+
+        self::assertFalse($this->subject->isDisabled($configuration, ['title' => 'Home']));
+        self::assertFalse($this->subject->isDisabled($configuration + ['mode' => 'upsert'], ['uid' => 0]));
+    }
+
+    public function testUpdateOnlySkipsRecordsWhoseRowDoesNotExistWithOneWarningPerBatch(): void
+    {
+        $this->connection->insert('pages', ['title' => 'Home']);
+        $configuration = ['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only'];
+        $this->subject->setConfiguration($configuration);
+        $existing = ['uid' => 1, 'title' => 'Start'];
+        $missing = ['uid' => 98, 'title' => 'Gone'];
+
+        self::assertTrue($this->subject->isDisabled($configuration, $missing));
+        self::assertFalse($this->subject->persist($existing));
+        self::assertFalse($this->subject->persist(['uid' => 99, 'title' => 'Gone too']));
+        self::assertFalse($this->subject->persist($missing));
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame([['uid' => 1, 'title' => 'Start']], $this->connection->fetchAllAssociative('SELECT uid, title FROM pages'));
+        $messages = $this->subject->getAndPurgeMessages();
+        self::assertCount(1, $messages);
+        self::assertSame(DataTargetDBAL::WARNING_ROWS_NOT_FOUND, $messages[0]->getId());
+        self::assertSame(Message::SEVERITY_WARNING, $messages[0]->getSeverity());
+        self::assertSame(
+            '3 record(s) were not written: table "pages" has no row to update for the target ID(s) 98, 99, 98.',
+            $messages[0]->getMessage()
+        );
+        self::assertSame('1', $this->subject->getTargetId($existing));
+
+        $this->subject->persist(['uid' => 97, 'title' => 'Next batch']);
+        $this->subject->flushBatch(new TaskResult());
+        $messages = $this->subject->getAndPurgeMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('1 record(s)', $messages[0]->getMessage());
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionCode(1794700024);
+        $this->subject->getTargetId($missing);
+    }
+
+    public function testUpdateOnlyLimitsTheTargetIdsInTheWarning(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only']);
+        foreach (range(1, DataTargetDBAL::MAX_IDS_IN_WARNING + 2) as $uid) {
+            $this->subject->persist(['uid' => $uid, 'title' => 'Gone']);
+        }
+        $this->subject->persistAll();
+
+        $messages = $this->subject->getAndPurgeMessages();
+        self::assertCount(1, $messages);
+        self::assertStringEndsWith(', 19, 20 and 2 more.', $messages[0]->getMessage());
+    }
+
+    public function testUpdateOnlyIsRolledBackWhenTheTaskFails(): void
+    {
+        $this->connection->insert('pages', ['title' => 'Home']);
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only']);
+        $this->subject->persist(['uid' => 1, 'title' => 'Start']);
+        $this->subject->persist(['uid' => 99, 'title' => 'Gone']);
+        self::assertTrue($this->connection->isTransactionActive());
+
+        $this->subject->fail(new \RuntimeException('Task failed'));
+        $this->subject->persistAll();
+
+        self::assertFalse($this->connection->isTransactionActive());
+        self::assertSame(['Home'], $this->connection->fetchFirstColumn('SELECT title FROM pages'));
+        self::assertSame([], $this->subject->getAndPurgeMessages());
+    }
+
+    public function testUpdateOnlyLooksUpTheRowAgainIfTheRecordChangedAfterIsDisabled(): void
+    {
+        $this->connection->insert('pages', ['title' => 'Home']);
+        $configuration = ['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only'];
+        $this->subject->setConfiguration($configuration);
+
+        self::assertFalse($this->subject->isDisabled($configuration, ['uid' => 1, 'title' => 'Start']));
+        $this->subject->persist(['uid' => 2, 'title' => 'Converted']);
+        $this->subject->persistAll();
+
+        self::assertSame(['Home'], $this->connection->fetchFirstColumn('SELECT title FROM pages'));
+        self::assertCount(1, $this->subject->getAndPurgeMessages());
+    }
+
     /**
      * @return array<string, array{mixed, array<string, mixed>, int}>
      */
@@ -309,6 +513,9 @@ class DataTargetDBALTest extends TestCase
             'some key fields missing' => [['import_id' => '7', 'title' => 'Home'], ['table' => 'pages', 'key' => ['import_source', 'import_id']], 1794700025],
             'empty record' => [[], ['table' => 'pages'], 1794700026],
             'array value' => [['title' => ['Home']], ['table' => 'pages'], 1794700027],
+            'invalid configuration in mode update-only' => [['uid' => 1], ['table' => 'pages', 'mode' => 'update-only', 'idField' => ''], 1794700022],
+            'invalid column in mode update-only' => [['uid' => 1, 'title = 1; --' => 'Home'], ['table' => 'pages', 'mode' => 'update-only', 'idField' => 'uid'], 1794700023],
+            'some key fields missing in mode update-only' => [['uid' => 1, 'import_id' => '7'], ['table' => 'pages', 'mode' => 'update-only', 'idField' => 'uid', 'key' => ['import_source', 'import_id']], 1794700025],
         ];
     }
 

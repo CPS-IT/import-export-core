@@ -527,6 +527,23 @@ Each batch is written in one transaction, committed in `flushBatch()`. If a
 task fails, the transaction of the current batch is rolled back in
 `fail()`, and a resumed run continues after the last committed batch.
 
+Mode `update-only`, e.g. for a second task that sets fields referring to
+records written later: `idField` must not be empty. The target ID of a
+record is taken from `targetIdField` if set, otherwise from `idField`.
+Records without a target ID (empty, `0`, a number below 1, or not a
+scalar) are not written. With `targetIdField`, the row with the target ID
+in `idField` is updated; without it, the row is found by `key` (default:
+`idField`). Only the fields of the record are written. A record whose row
+does not exist is not inserted: it is not written, and the target reports
+warning 1794700032 once per batch with the target IDs. Updates use the
+transaction of the batch.
+
+In the processor, records that are not written in mode `update-only` are
+skipped before `persist()` (`isDisabled()`), on the record after the
+pre-processors: they are counted as skipped and get no ID mapping, so they
+are processed again in the next run. Converters and post-processors should
+not change the target ID or the key fields then.
+
 Configuration:
 
 - `table` (string, required): table name, optionally `schema.table`
@@ -538,6 +555,11 @@ Configuration:
   reported as target ID for the ID map: taken from the record, from the
   existing row on update, or from the generated ID after an insert. Set it
   to '' for tables without such a column; the target reports no IDs then.
+- `mode` (string, default `upsert`): `upsert` updates existing rows and
+  inserts the other records, as described above. `update-only` only
+  updates existing rows, as described above.
+- `targetIdField` (string): only in mode `update-only`. Field of the record
+  holding the target ID, if it is not `idField`. It is not written.
 
 ### DataTargetCSV
 
