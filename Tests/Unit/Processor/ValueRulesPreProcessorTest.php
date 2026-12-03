@@ -79,9 +79,9 @@ final class ValueRulesPreProcessorTest extends TestCase
 
     public function testMapsValues(): void
     {
-        $map = ['rule' => 'map', 'field' => 'type', 'values' => ['Tx_IhkofEvents_Course' => 'Tx_IhkEvents_Course', '1' => 'one']];
+        $map = ['rule' => 'map', 'field' => 'type', 'values' => ['Tx_LegacyEvents_Course' => 'Tx_Events_Course', '1' => 'one']];
 
-        self::assertSame(['type' => 'Tx_IhkEvents_Course'], self::process([$map], ['type' => 'Tx_IhkofEvents_Course']));
+        self::assertSame(['type' => 'Tx_Events_Course'], self::process([$map], ['type' => 'Tx_LegacyEvents_Course']));
         self::assertSame(['type' => 'one'], self::process([$map], ['type' => 1]));
         // unmapped values are kept, or replaced by `otherwise`
         self::assertSame(['type' => 'Other'], self::process([$map], ['type' => 'Other']));
