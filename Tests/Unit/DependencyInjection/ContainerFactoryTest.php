@@ -25,7 +25,12 @@ use CPSIT\ImportExportCore\Persistence\NullDataSource;
 use CPSIT\ImportExportCore\Persistence\NullDataTarget;
 use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
 use CPSIT\ImportExportCore\Processor\UnsetEmptyFieldsPreProcessor;
+use CPSIT\ImportExportCore\Service\DataTransferProcessor;
+use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
+use CPSIT\ImportExportCore\State\IdMapInterface;
+use CPSIT\ImportExportCore\State\IdMapping;
+use CPSIT\ImportExportCore\State\InMemoryIdMap;
 use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\PrefixPreProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\DependencyInjection\Fixtures\ReplacingSetValuesPreProcessor;
 use PHPUnit\Framework\TestCase;
@@ -100,6 +105,65 @@ class ContainerFactoryTest extends TestCase
         self::assertNotSame($container->get(SetValuesPreProcessor::class), $first->getPreProcessors()[10]);
     }
 
+    public function testComponentServicesAreNotShared(): void
+    {
+        $container = ContainerFactory::create();
+
+        self::assertNotSame($container->get(SetValuesPreProcessor::class), $container->get(SetValuesPreProcessor::class));
+    }
+
+    public function testMessagesOfFetchedComponentDoNotLeakIntoTasks(): void
+    {
+        $container = ContainerFactory::create();
+        $fetched = $container->get(ResolveReferencePreProcessor::class);
+        self::assertInstanceOf(ResolveReferencePreProcessor::class, $fetched);
+        $fetched->logMessage('Leak', 'Message of the fetched component');
+
+        $component = $this->createTask($container, [
+            'component' => 'processor.resolve-reference@1',
+            'config' => ['field' => 'pid', 'namespace' => 'pages'],
+        ])->getPreProcessors()[10];
+
+        self::assertInstanceOf(ResolveReferencePreProcessor::class, $component);
+        self::assertSame([], $component->getMessages());
+    }
+
+    public function testTasksWithSameIdentifierKeepTheirOwnConfiguration(): void
+    {
+        $container = ContainerFactory::create();
+
+        $first = $this->createTask($container, ['component' => 'processor.set-values@1', 'config' => ['values' => ['type' => 'first']]]);
+        $second = $this->createTask($container, ['component' => 'processor.set-values@1', 'config' => ['values' => ['type' => 'second']]]);
+
+        self::assertSame(['type' => 'first'], $first->getPreProcessors()[10]->process([]));
+        self::assertSame(['type' => 'second'], $second->getPreProcessors()[10]->process([]));
+    }
+
+    public function testComponentsAndProcessorShareTheIdMap(): void
+    {
+        $container = ContainerFactory::create(static function (ContainerBuilder $container): void {
+            $container->register(InMemoryIdMap::class)->setPublic(true);
+            $container->setAlias(IdMapInterface::class, InMemoryIdMap::class)->setPublic(true);
+        });
+        $idMap = $container->get(IdMapInterface::class);
+        self::assertInstanceOf(InMemoryIdMap::class, $idMap);
+        $idMap->set(new IdMapping('pages', '7', '42'));
+        $settings = ['component' => 'processor.resolve-reference@1', 'config' => ['field' => 'pid', 'namespace' => 'pages']];
+
+        $first = $this->createTask($container, $settings)->getPreProcessors()[10];
+        $second = $this->createTask($container, $settings)->getPreProcessors()[10];
+
+        self::assertNotSame($first, $second);
+        self::assertSame(['pid' => '42'], array_map('strval', $first->process(['pid' => 7])));
+        self::assertSame(['pid' => '42'], array_map('strval', $second->process(['pid' => 7])));
+        $property = new \ReflectionProperty(ResolveReferencePreProcessor::class, 'idMap');
+        self::assertSame($idMap, $property->getValue($first));
+        self::assertSame($idMap, $property->getValue($second));
+        $processor = $container->get(DataTransferProcessor::class);
+        self::assertInstanceOf(DataTransferProcessor::class, $processor);
+        self::assertSame($idMap, (new \ReflectionProperty(DataTransferProcessor::class, 'idMap'))->getValue($processor));
+    }
+
     public function testApplicationReplacesCoreIdentifier(): void
     {
         $container = ContainerFactory::create(static function (ContainerBuilder $container): void {
@@ -122,6 +186,21 @@ class ContainerFactoryTest extends TestCase
         $this->expectExceptionMessage('Available identifiers: source.csv@1, source.database@1, source.null@1, source.queue@1, source.xml@1.');
 
         $taskFactory->create('pages', ['source' => ['component' => 'source.missing@1'], 'target' => ['component' => 'target.null@1']]);
+    }
+
+    /**
+     * @param array<string, mixed> $preProcessor
+     */
+    private function createTask(\Psr\Container\ContainerInterface $container, array $preProcessor): \CPSIT\ImportExportCore\Domain\Model\TransferTask
+    {
+        $taskFactory = $container->get(TransferTaskFactory::class);
+        self::assertInstanceOf(TransferTaskFactory::class, $taskFactory);
+
+        return $taskFactory->create('task', [
+            'source' => ['component' => 'source.null@1'],
+            'target' => ['component' => 'target.null@1'],
+            'preProcessors' => [10 => $preProcessor],
+        ]);
     }
 
     private static function addPrefixPreProcessor(ContainerBuilder $container): void

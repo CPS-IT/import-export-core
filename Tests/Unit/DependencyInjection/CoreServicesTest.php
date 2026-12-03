@@ -16,16 +16,26 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Tests\Unit\DependencyInjection;
 
 use CPSIT\ImportExportCore\Attribute\AsComponent;
+use CPSIT\ImportExportCore\Condition\ConditionEvaluatorInterface;
 use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
 use CPSIT\ImportExportCore\DependencyInjection\CoreServices;
+use CPSIT\ImportExportCore\DependencyInjection\UnconfiguredIdMap;
+use CPSIT\ImportExportCore\DependencyInjection\UnconfiguredQueueRepository;
+use CPSIT\ImportExportCore\Event\NullEventDispatcher;
+use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\Factory\ComponentIdentifier;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
 use CPSIT\ImportExportCore\Factory\ComponentRole;
+use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
+use CPSIT\ImportExportCore\Queue\QueueItemStatus;
+use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
+use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\IdMapInterface;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
 use CPSIT\ImportExportCore\State\NullIdMap;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 class CoreServicesTest extends TestCase
@@ -141,9 +151,65 @@ class CoreServicesTest extends TestCase
         self::assertInstanceOf(InMemoryIdMap::class, $container->get(IdMapInterface::class));
     }
 
-    public function testDefaultsForDependencies(): void
+    public function testUnconfiguredIdMapThrowsWhenUsed(): void
     {
-        self::assertInstanceOf(NullIdMap::class, ContainerFactory::create()->get(IdMapInterface::class));
+        $idMap = ContainerFactory::create()->get(IdMapInterface::class);
+        self::assertInstanceOf(UnconfiguredIdMap::class, $idMap);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(UnconfiguredIdMap::EXCEPTION_CODE);
+        $this->expectExceptionMessage('No IdMapInterface configured; register an implementation in the container');
+
+        $idMap->has('pages', '1');
+    }
+
+    /**
+     * @return iterable<string, array{class-string}>
+     */
+    public static function queueInterfaceProvider(): iterable
+    {
+        yield 'QueueRepositoryInterface' => [QueueRepositoryInterface::class];
+        yield 'ClaimAwareQueueRepositoryInterface' => [ClaimAwareQueueRepositoryInterface::class];
+    }
+
+    /**
+     * @param class-string $interface
+     */
+    #[DataProvider('queueInterfaceProvider')]
+    public function testUnconfiguredQueueRepositoryThrowsWhenUsed(string $interface): void
+    {
+        $repository = ContainerFactory::create()->get($interface);
+        self::assertInstanceOf(UnconfiguredQueueRepository::class, $repository);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(UnconfiguredQueueRepository::EXCEPTION_CODE);
+        $this->expectExceptionMessage('No QueueRepositoryInterface configured; register an implementation in the container');
+
+        $repository->count('queue', QueueItemStatus::New);
+    }
+
+    public function testDefinesDataTransferProcessorWithServicesOfContainer(): void
+    {
+        $dispatcher = new NullEventDispatcher();
+        $container = ContainerFactory::create(static function (ContainerBuilder $container): void {
+            $container->register(EventDispatcherInterface::class)->setSynthetic(true);
+        });
+        // synthetic services are set after compilation
+        self::assertInstanceOf(ContainerBuilder::class, $container);
+        $container->set(EventDispatcherInterface::class, $dispatcher);
+
+        $processor = $container->get(DataTransferProcessor::class);
+
+        self::assertInstanceOf(DataTransferProcessor::class, $processor);
+        self::assertSame($dispatcher, (new \ReflectionProperty(DataTransferProcessor::class, 'eventDispatcher'))->getValue($processor));
+        self::assertSame(
+            $container->get(ConditionEvaluatorInterface::class),
+            (new \ReflectionProperty(DataTransferProcessor::class, 'conditionEvaluator'))->getValue($processor)
+        );
+        self::assertSame(
+            $container->get(IdMapInterface::class),
+            (new \ReflectionProperty(DataTransferProcessor::class, 'idMap'))->getValue($processor)
+        );
     }
 
     public function testAllowClassNamesParameterIsPassedToRegistry(): void

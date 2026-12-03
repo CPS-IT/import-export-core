@@ -15,11 +15,15 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\DependencyInjection;
 
+use CPSIT\ImportExportCore\Condition\ConditionEvaluator;
+use CPSIT\ImportExportCore\Condition\ConditionEvaluatorInterface;
 use CPSIT\ImportExportCore\Dbal\ConnectionProviderInterface;
 use CPSIT\ImportExportCore\Dbal\ConnectionRegistry;
 use CPSIT\ImportExportCore\Dbal\DataSourceDBAL;
 use CPSIT\ImportExportCore\Dbal\DataTargetDBAL;
 use CPSIT\ImportExportCore\Dbal\RelationListPreProcessor;
+use CPSIT\ImportExportCore\Expression\ExpressionEvaluator;
+use CPSIT\ImportExportCore\Expression\ExpressionEvaluatorInterface;
 use CPSIT\ImportExportCore\Factory\ComponentFactory;
 use CPSIT\ImportExportCore\Factory\ComponentFactoryInterface;
 use CPSIT\ImportExportCore\Factory\ComponentIdentifierRegistryInterface;
@@ -48,13 +52,12 @@ use CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor;
 use CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor;
 use CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
-use CPSIT\ImportExportCore\Queue\InMemoryQueueRepository;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
+use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
 use CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter;
 use CPSIT\ImportExportCore\State\IdMapInterface;
-use CPSIT\ImportExportCore\State\NullIdMap;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -67,13 +70,18 @@ use Symfony\Component\DependencyInjection\Reference;
  * * the component registry (`ComponentRegistry`, also as
  *   `ComponentRegistryInterface` and `ComponentIdentifierRegistryInterface`),
  *   the component factory with a `ContainerInstantiator`, and the task and set
- *   factories (all public);
- * * the components of the core (`COMPONENTS`), public, autowired and
- *   autoconfigured, so that `#[AsComponent]` registers their identifiers;
- * * defaults for services that components need, if the container does not
- *   define them yet: `ConnectionProviderInterface` (an empty
- *   `ConnectionRegistry`), `IdMapInterface` (`NullIdMap`) and
- *   `QueueRepositoryInterface` (`InMemoryQueueRepository`);
+ *   factories, the expression and condition evaluators, and the
+ *   `DataTransferProcessor` (autowired: ID map, condition evaluator, and
+ *   event dispatcher and checkpoint store if the container has them; all
+ *   public);
+ * * the components of the core (`COMPONENTS`), public, not shared, autowired
+ *   and autoconfigured, so that `#[AsComponent]` registers their
+ *   identifiers;
+ * * for services that components need, if the container does not define
+ *   them: an empty `ConnectionRegistry` as `ConnectionProviderInterface`, and
+ *   placeholders for `IdMapInterface` (`UnconfiguredIdMap`) and
+ *   `QueueRepositoryInterface`/`ClaimAwareQueueRepositoryInterface`
+ *   (`UnconfiguredQueueRepository`) that throw when they are used;
  * * the autoconfiguration of `#[AsComponent]` and the `ComponentPass`.
  *
  * Definitions that exist already are kept. The parameter
@@ -139,11 +147,17 @@ final class CoreServices
 
         self::define($container, ConnectionRegistry::class, []);
         self::alias($container, ConnectionProviderInterface::class, ConnectionRegistry::class);
-        self::define($container, NullIdMap::class, []);
-        self::alias($container, IdMapInterface::class, NullIdMap::class);
-        self::define($container, InMemoryQueueRepository::class, []);
-        self::alias($container, QueueRepositoryInterface::class, InMemoryQueueRepository::class);
-        self::alias($container, ClaimAwareQueueRepositoryInterface::class, InMemoryQueueRepository::class);
+        self::define($container, UnconfiguredIdMap::class, []);
+        self::alias($container, IdMapInterface::class, UnconfiguredIdMap::class);
+        self::define($container, UnconfiguredQueueRepository::class, []);
+        self::alias($container, QueueRepositoryInterface::class, UnconfiguredQueueRepository::class);
+        self::alias($container, ClaimAwareQueueRepositoryInterface::class, UnconfiguredQueueRepository::class);
+
+        self::define($container, ExpressionEvaluator::class, [], true);
+        self::alias($container, ExpressionEvaluatorInterface::class, ExpressionEvaluator::class);
+        self::define($container, ConditionEvaluator::class, [], true);
+        self::alias($container, ConditionEvaluatorInterface::class, ConditionEvaluator::class);
+        self::define($container, DataTransferProcessor::class, [], true);
 
         foreach (self::COMPONENTS as $className) {
             if ($container->has($className)) {
@@ -152,6 +166,7 @@ final class CoreServices
             $container->setDefinition($className, (new Definition($className))
                 ->setAutowired(true)
                 ->setAutoconfigured(true)
+                ->setShared(false)
                 ->setPublic(true));
         }
 
@@ -162,12 +177,12 @@ final class CoreServices
     /**
      * @param array<mixed> $arguments
      */
-    private static function define(ContainerBuilder $container, string $id, array $arguments): void
+    private static function define(ContainerBuilder $container, string $id, array $arguments, bool $autowire = false): void
     {
         if ($container->has($id)) {
             return;
         }
-        $container->setDefinition($id, (new Definition($id, $arguments))->setPublic(true));
+        $container->setDefinition($id, (new Definition($id, $arguments))->setAutowired($autowire)->setPublic(true));
     }
 
     private static function alias(ContainerBuilder $container, string $alias, string $id): void
