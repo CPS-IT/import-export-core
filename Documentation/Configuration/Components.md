@@ -528,21 +528,25 @@ task fails, the transaction of the current batch is rolled back in
 `fail()`, and a resumed run continues after the last committed batch.
 
 Mode `update-only`, e.g. for a second task that sets fields referring to
-records written later: `idField` must not be empty. The target ID of a
-record is taken from `targetIdField` if set, otherwise from `idField`.
-Records without a target ID (empty, `0`, a number below 1, or not a
-scalar) are not written. With `targetIdField`, the row with the target ID
-in `idField` is updated; without it, the row is found by `key` (default:
-`idField`). Only the fields of the record are written. A record whose row
-does not exist is not inserted: it is not written, and the target reports
-warning 1794700032 once per batch with the target IDs. Updates use the
-transaction of the batch.
+records written later, only updates rows that exist and never inserts:
 
-In the processor, records that are not written in mode `update-only` are
-skipped before `persist()` (`isDisabled()`), on the record after the
-pre-processors: they are counted as skipped and get no ID mapping, so they
-are processed again in the next run. Converters and post-processors should
-not change the target ID or the key fields then.
+* The target ID of a record is taken from `targetIdField` if set,
+  otherwise from `idField`. Records without a target ID (missing, empty,
+  `0`, a number below 1, or not a string or number) are not written; the
+  target reports notice 1794700033 once per batch with their number.
+* The row whose `idField` holds the target ID is updated, with the fields
+  of the record except `idField` and `targetIdField`. Exactly one row is
+  touched, and the target ID reported for the ID map is the ID of that row.
+* A record whose row does not exist is not written; the target reports
+  warning 1794700032 once per batch with the target IDs.
+* Lookups and updates use the transaction of the batch.
+
+In the processor, these records are skipped before `persist()`
+(`isDisabled()`), on the record after the pre-processors: they are counted
+as skipped and get no ID mapping, so they are processed again in the next
+run. If a converter or post-processor changes the target ID, `persist()`
+looks up the row again; a record whose row does not exist then is not
+written, and with an ID map the task fails (exception 1794700024).
 
 Configuration:
 
@@ -557,9 +561,10 @@ Configuration:
   to '' for tables without such a column; the target reports no IDs then.
 - `mode` (string, default `upsert`): `upsert` updates existing rows and
   inserts the other records, as described above. `update-only` only
-  updates existing rows, as described above.
-- `targetIdField` (string): only in mode `update-only`. Field of the record
-  holding the target ID, if it is not `idField`. It is not written.
+  updates existing rows, as described above; `idField` must not be empty,
+  and `key` must be empty or `[idField]`.
+- `targetIdField` (string): only in mode `update-only`, without `key`.
+  Field of the record holding the target ID; must differ from `idField`.
 
 ### DataTargetCSV
 
