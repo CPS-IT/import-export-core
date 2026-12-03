@@ -116,6 +116,12 @@ foreach ([...glob($dir . '/*.json'), ...glob($dir . '/components/*.json')] as $f
     $id = json_decode(file_get_contents($file))->{'$id'};
     $validator->resolver()->registerFile($id, $file);
 }
+// top-level options set to null count as not set
+foreach (get_object_vars($configuration) as $key => $value) {
+    if ($value === null) {
+        unset($configuration->$key);
+    }
+}
 $result = $validator->validate($configuration, 'urn:cpsit:import-export:component:processor.set-values@1');
 ```
 
