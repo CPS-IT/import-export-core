@@ -345,13 +345,9 @@ class DbalTransferTest extends TestCase
 
     /**
      * The target checks the record after the pre-processors. If a
-     * post-processor changes the target ID to one without row, the record is
-     * not written, and the ID map cannot get a target ID for it.
-     */
-    /**
-     * `persist()` looks up the row again and returns false: the records are
-     * counted as skipped and get no ID mapping, so the next run sends them
-     * again.
+     * post-processor changes the target ID to one without row, `persist()`
+     * looks up the row again and returns false: the records are counted as
+     * skipped and get no ID mapping, so the next run sends them again.
      */
     public function testUpdateOnlyTaskSkipsRecordsIfAPostProcessorChangesTheTargetIdToAMissingRow(): void
     {
@@ -375,6 +371,39 @@ class DbalTransferTest extends TestCase
         foreach (['11', '13', '14', '15'] as $sourceId) {
             self::assertFalse($this->idMap->has('news-titles', $sourceId));
         }
+        self::assertFalse($this->target->isTransactionActive());
+    }
+
+    /**
+     * Batches with records that are written and records for which `persist()`
+     * returns false: only the written records get an ID mapping.
+     */
+    public function testUpdateOnlyTaskMapsOnlyWrittenRecordsOfMixedBatches(): void
+    {
+        $this->createProcessor()->process($this->createTask(), new TaskResult());
+        $task = $this->createUpdateTask();
+        $task->setPostProcessors([new class implements PostProcessorInterface {
+            public function process(mixed $convertedRecord, array $record): mixed
+            {
+                if (\is_array($convertedRecord) && \in_array($record['title'] ?? null, ['THREE', 'FIVE'], true)) {
+                    return ['target_uid' => 99] + $convertedRecord;
+                }
+
+                return $convertedRecord;
+            }
+        }]);
+        $result = new TaskResult();
+
+        $this->createProcessor()->process($task, $result);
+
+        self::assertSame(['ONE', 'Three', 'FOUR', 'Five'], $this->target->fetchFirstColumn('SELECT title FROM tx_news ORDER BY uid'));
+        self::assertSame(2, $result->getStatistics()->getBatches());
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(2, $result->getStatistics()->getSkipped());
+        self::assertSame('1', $this->idMap->get('news-titles', '11')->targetId);
+        self::assertSame('3', $this->idMap->get('news-titles', '14')->targetId);
+        self::assertFalse($this->idMap->has('news-titles', '13'));
+        self::assertFalse($this->idMap->has('news-titles', '15'));
         self::assertFalse($this->target->isTransactionActive());
     }
 
