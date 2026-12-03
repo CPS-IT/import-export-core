@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
@@ -40,6 +41,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *
  * - `fields` (map of field => expression, required, not empty): the expressions
  */
+#[AsComponent('processor.evaluate-expressions@1')]
 final class EvaluateExpressionsPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

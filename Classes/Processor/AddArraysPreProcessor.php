@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -32,6 +33,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * - `targetField` (string, required): name of the target field
  * - `fields` (list or comma-separated string, required): source fields
  */
+#[AsComponent('processor.add-arrays@1')]
 final class AddArraysPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

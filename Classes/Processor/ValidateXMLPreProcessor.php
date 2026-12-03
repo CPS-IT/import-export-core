@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
@@ -65,6 +66,7 @@ use CPSIT\ImportExportCore\Resource\ResourceLoaderInterface;
  *   (1646301113), a schema that is not a valid XML schema a
  *   `ParseException` (1795200903)
  */
+#[AsComponent('processor.validate-xml@1')]
 final class ValidateXMLPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait;

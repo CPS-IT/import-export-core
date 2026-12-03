@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Dbal;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\Component\DisableableInterface;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
@@ -81,6 +82,7 @@ use Doctrine\DBAL\Connection;
  * - `targetIdField` (string): only in mode `update-only`, without `key`.
  *   Field of the record holding the target ID; must differ from `idField`.
  */
+#[AsComponent('target.database@1')]
 class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, BatchAwareInterface, IdentifyingTargetInterface, FailureAwareInterface, DisableableInterface, LoggingInterface
 {
     use ConfigurableTrait;

@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\LoggingInterface;
@@ -38,6 +39,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *   - `child` (string): key of the array inside the field
  *   - `wrap` (string, default ','): separator
  */
+#[AsComponent('processor.implode-array@1')]
 final class ImplodeArrayPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait;

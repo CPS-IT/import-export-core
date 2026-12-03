@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\File;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
@@ -65,6 +66,7 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  *   loaded throws a `MissingResourceException` (1795200901), a schema that
  *   is not a valid XML schema a `ParseException` (1795200904)
  */
+#[AsComponent('finisher.validate-xml@1')]
 final class ValidateXMLFinisher implements FinisherInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait;

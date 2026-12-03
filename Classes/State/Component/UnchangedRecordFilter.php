@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\State\Component;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\ProcessedRecordFilterInterface;
@@ -45,6 +46,7 @@ use CPSIT\ImportExportCore\State\IdMapping;
  *   from `sourceIdField`, otherwise records are written once more after their
  *   first run
  */
+#[AsComponent('filter.unchanged@1')]
 final class UnchangedRecordFilter implements ProcessedRecordFilterInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

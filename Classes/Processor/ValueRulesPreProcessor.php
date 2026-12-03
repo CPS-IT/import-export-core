@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -49,6 +50,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * @phpstan-type Condition array{field: string, equals?: scalar|null, in?: list<scalar|null>, empty?: bool}
  * @phpstan-type Rule array{rule: string, field?: string, from?: string|list<string>, value?: scalar|null, values?: array<scalar|null>, otherwise?: scalar|null, fields?: list<string>, separator?: string, prefix?: string, suffix?: string, when?: Condition}
  */
+#[AsComponent('processor.value-rules@1')]
 final class ValueRulesPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

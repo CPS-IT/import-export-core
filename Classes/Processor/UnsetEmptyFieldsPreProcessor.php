@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -30,6 +31,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *
  * - `fields` (list or comma-separated string, required): fields to check
  */
+#[AsComponent('processor.unset-empty@1')]
 final class UnsetEmptyFieldsPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

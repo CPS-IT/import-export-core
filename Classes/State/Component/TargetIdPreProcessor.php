@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\State\Component;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -40,6 +41,7 @@ use CPSIT\ImportExportCore\State\IdMapInterface;
  * - `sourceIdField` (string, required): field holding the source ID
  * - `targetIdField` (string, default: `sourceIdField`): field for the target ID
  */
+#[AsComponent('processor.target-id@1')]
 final class TargetIdPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;
