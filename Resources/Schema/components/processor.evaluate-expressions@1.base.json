@@ -1,0 +1,37 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.evaluate-expressions@1.base",
+    "title": "Evaluate expressions",
+    "description": "Sets fields of the record from expressions of the Symfony ExpressionLanguage (class `CPSIT\\ImportExportCore\\Processor\\EvaluateExpressionsPreProcessor`), with the additional functions `upper`, `lower`, `trim`, `date` and `strtotime`. The fields are evaluated in the configured order; each expression gets the variable `record`, which contains the values of fields set before. Not expressed by the schema: with the default evaluator, the expressions are parsed when the configuration is set, so a syntax error, an unknown variable or an unknown function makes the configuration invalid.",
+    "type": "object",
+    "required": [
+        "fields"
+    ],
+    "properties": {
+        "fields": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Field => expression. Expressions must not be empty.",
+            "additionalProperties": {
+                "type": "string",
+                "pattern": "\\S"
+            }
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "fields": {
+                "date": "date('Y-m-d', record['datetime'])"
+            }
+        },
+        {
+            "fields": {
+                "title": "trim(record['title'])",
+                "slug": "lower(record['title'])"
+            }
+        }
+    ]
+}

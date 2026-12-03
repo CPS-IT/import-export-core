@@ -1,0 +1,56 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:target.csv@1.base",
+    "title": "CSV target",
+    "description": "Writes records into a CSV file, one row per record (class `CPSIT\\ImportExportCore\\File\\DataTargetCSV`). The file is created, or replaced, when the first record is written; missing directories are created. If no record was written, the file is replaced with an empty one (only the header row with `fields`). Values that are not scalar are written as JSON, missing fields as empty values. `file` must have an allowed file type, by default `csv`, `tsv` or `txt`; the application can allow others.",
+    "type": "object",
+    "required": [
+        "file"
+    ],
+    "properties": {
+        "file": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Path of the file, resolved by the path resolver of the application; by default relative to the working directory. Must not be empty."
+        },
+        "fields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/csvFields",
+            "description": "Fields to write, in this order. Names must not be empty and must be unique. Without `fields`, the fields of the first record."
+        },
+        "header": {
+            "type": "boolean",
+            "default": true,
+            "description": "Writes the field names in the first row."
+        },
+        "delimiter": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/delimiter"
+        },
+        "enclosure": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/enclosure"
+        },
+        "escape": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/escape"
+        },
+        "bom": {
+            "type": "boolean",
+            "default": false,
+            "description": "Starts the file with a UTF-8 byte order mark, e.g. for spreadsheet applications."
+        }
+    },
+    "examples": [
+        {
+            "file": "var/export/contacts.csv"
+        },
+        {
+            "file": "var/export/news.csv",
+            "fields": [
+                "uid",
+                "title",
+                "date",
+                "categories"
+            ],
+            "delimiter": ";",
+            "bom": true
+        }
+    ]
+}

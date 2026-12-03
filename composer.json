@@ -32,6 +32,7 @@
         "ergebnis/composer-normalize": "^2.28",
         "friendsofphp/php-cs-fixer": "^3.57",
         "mikey179/vfsstream": "^1.6",
+        "opis/json-schema": "^2.4",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpcov": "^11.0",
         "phpunit/phpunit": "^11.5 || ^12.1",

@@ -1,0 +1,46 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.set-values@1.base",
+    "title": "Set values",
+    "description": "Sets fields to constant values, e.g. a record type or a storage page (class `CPSIT\\ImportExportCore\\Processor\\SetValuesPreProcessor`). Existing values are replaced.",
+    "type": "object",
+    "required": [
+        "values"
+    ],
+    "properties": {
+        "values": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Field => value. Field names must not be empty; values must be scalar (string, number, boolean) or `null`.",
+            "propertyNames": {
+                "minLength": 1
+            },
+            "additionalProperties": {
+                "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                ]
+            }
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "values": {
+                "doktype": 1
+            }
+        },
+        {
+            "values": {
+                "pid": 12,
+                "import_source": "legacy",
+                "hidden": false,
+                "endtime": null
+            }
+        }
+    ]
+}

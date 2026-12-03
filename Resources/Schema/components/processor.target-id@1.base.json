@@ -1,0 +1,43 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.target-id@1.base",
+    "title": "Target ID",
+    "description": "Upsert by ID map: sets the target ID of a record written in an earlier run, so the target updates that record instead of inserting it again (class `CPSIT\\ImportExportCore\\State\\Component\\TargetIdPreProcessor`). If the ID map has a mapping for the source ID, its target ID is set in `targetIdField`; otherwise `targetIdField` is removed, so the target inserts the record. The source ID is read before `targetIdField` is changed, so both may be the same field. Requires the ID map of the application.",
+    "type": "object",
+    "required": [
+        "namespace",
+        "sourceIdField"
+    ],
+    "properties": {
+        "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Namespace of the records in the ID map."
+        },
+        "sourceIdField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field holding the source ID."
+        },
+        "targetIdField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field for the target ID. Default: the value of `sourceIdField`. If it differs from `sourceIdField`, set the same `targetIdField` in the `idMap` settings of the task, so the field is left out of the checksum."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "namespace": "pages",
+            "sourceIdField": "uid",
+            "targetIdField": "uid"
+        },
+        {
+            "namespace": "pages",
+            "sourceIdField": "uid",
+            "targetIdField": "target_uid"
+        }
+    ]
+}

@@ -1,0 +1,76 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.relation-list@1.base",
+    "title": "Relation list",
+    "description": "Sets the IDs related to a record, read from a relation (MM) table, e.g. the categories of an event (class `CPSIT\\ImportExportCore\\Dbal\\RelationListPreProcessor`). Combine with `processor.resolve-reference@1` to map them to target IDs. Runs one query per record; a record without ID gets an empty list (or `''`). Requires the package doctrine/dbal and a connection provider of the application.",
+    "type": "object",
+    "required": [
+        "table",
+        "targetField"
+    ],
+    "properties": {
+        "table": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/table",
+            "description": "Relation table, optionally `schema.table`."
+        },
+        "targetField": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
+            "description": "Field that receives the IDs."
+        },
+        "connection": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/connection"
+        },
+        "idField": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
+            "default": "uid",
+            "description": "Field of the record holding its ID."
+        },
+        "localField": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
+            "default": "uid_local",
+            "description": "Column of the relation table referring to the record."
+        },
+        "foreignField": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
+            "default": "uid_foreign",
+            "description": "Column of the relation table with the related ID."
+        },
+        "sortField": {
+            "type": "string",
+            "pattern": "^([A-Za-z_][A-Za-z0-9_]*)?$",
+            "default": "sorting",
+            "description": "Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`."
+        },
+        "where": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/where",
+            "description": "Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored and reported as warning 1794700031."
+        },
+        "separator": {
+            "type": "string",
+            "minLength": 1,
+            "description": "If set, the IDs are joined to a string; otherwise the field receives a list."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "table": "tx_news_category_mm",
+            "targetField": "categories"
+        },
+        {
+            "connection": "legacy",
+            "table": "sys_category_record_mm",
+            "targetField": "categories",
+            "localField": "uid_foreign",
+            "foreignField": "uid_local",
+            "sortField": "sorting_foreign",
+            "where": {
+                "tablenames": "tx_news_domain_model_news",
+                "fieldname": "categories"
+            },
+            "separator": ","
+        }
+    ]
+}

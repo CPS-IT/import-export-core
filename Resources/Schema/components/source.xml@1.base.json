@@ -1,0 +1,101 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:source.xml@1.base",
+    "title": "XML source",
+    "description": "Reads records from an XML file, one record per element (class `CPSIT\\ImportExportCore\\File\\DataSourceXML`). With `element`, the file is read element by element; with `expression` (XPath), the whole document is loaded. Each record element becomes a record: child elements as fields named by their local name (lists for repeated elements, strings for elements with only text), attributes in `@attributes`, text next to attributes or child elements in `@value`. An interrupted task reads the file again and continues after the last record read. `file` must have an allowed file type, by default `xml`. Exactly one of `file` and `url`, and exactly one of `element` and `expression`, is required. Not expressed by the schema: the prefix of `element` must be defined in `namespaces`.",
+    "type": "object",
+    "properties": {
+        "file": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/file"
+        },
+        "url": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/url"
+        },
+        "element": {
+            "type": "string",
+            "pattern": "^([A-Za-z_][A-Za-z0-9._-]*:)?[A-Za-z_][A-Za-z0-9._-]*$",
+            "description": "Name of the record elements, e.g. `item`, or `prefix:item` with a prefix of `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other.",
+            "examples": [
+                "item",
+                "atom:entry"
+            ]
+        },
+        "expression": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`."
+        },
+        "namespaces": {
+            "type": "object",
+            "description": "Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`.",
+            "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9._-]*$"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+            }
+        },
+        "lists": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9._-]*$"
+            },
+            "description": "Local names of child elements that are always lists, so that a field has the same type in all records: also with one element, and an empty list if the record element has none. The names apply on all levels of the record."
+        },
+        "recordNumberField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Adds the number of the record (1 for the first) as this field, e.g. as source ID for the ID map."
+        }
+    },
+    "allOf": [
+        {
+            "oneOf": [
+                {
+                    "required": [
+                        "file"
+                    ]
+                },
+                {
+                    "required": [
+                        "url"
+                    ]
+                }
+            ]
+        },
+        {
+            "oneOf": [
+                {
+                    "required": [
+                        "element"
+                    ]
+                },
+                {
+                    "required": [
+                        "expression"
+                    ]
+                }
+            ]
+        }
+    ],
+    "examples": [
+        {
+            "file": "var/import/catalog.xml",
+            "element": "product"
+        },
+        {
+            "file": "var/import/partner-feed.xml",
+            "expression": "/atom:feed/atom:entry[not(atom:category/@term = \"internal\")]",
+            "namespaces": {
+                "atom": "http://www.w3.org/2005/Atom"
+            },
+            "lists": [
+                "link",
+                "category"
+            ],
+            "recordNumberField": "position"
+        }
+    ]
+}

@@ -1,0 +1,53 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.implode-array@1.base",
+    "title": "Join list",
+    "description": "Joins the values of an array field to a string, e.g. a list read from XML (class `CPSIT\\ImportExportCore\\Processor\\ImplodeArrayPreProcessor`). With `child`, the array in that key of the field is joined; a string in that key replaces the field. Keys are dropped. Fields that are missing or contain no array (or no `child`) are kept. A nested array is joined as the text `Array` and reported as warning 1796169600.",
+    "type": "object",
+    "required": [
+        "fields"
+    ],
+    "properties": {
+        "fields": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Field => options, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.",
+            "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "child": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Key of the array inside the field."
+                    },
+                    "wrap": {
+                        "type": "string",
+                        "default": ",",
+                        "description": "Separator between the values."
+                    }
+                }
+            }
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "fields": {
+                "categories": {
+                    "wrap": "|"
+                }
+            }
+        },
+        {
+            "fields": {
+                "title": {
+                    "child": "@value"
+                },
+                "keywords": {}
+            }
+        }
+    ]
+}

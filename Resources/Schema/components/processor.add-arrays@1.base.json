@@ -1,0 +1,38 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.add-arrays@1.base",
+    "title": "Merge lists",
+    "description": "Appends the values of array fields to a target field, e.g. to merge two relation lists (class `CPSIT\\ImportExportCore\\Processor\\AddArraysPreProcessor`). Keys of the source arrays are dropped, keys already in the target field are kept. Fields that are missing or contain no array are skipped. A target value that is not an array becomes the first element.",
+    "type": "object",
+    "required": [
+        "targetField",
+        "fields"
+    ],
+    "properties": {
+        "targetField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field that receives the values."
+        },
+        "fields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/fieldList",
+            "description": "Source fields, in order: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "targetField": "categories",
+            "fields": "main_categories, extra_categories"
+        },
+        {
+            "targetField": "categories",
+            "fields": [
+                "main_categories",
+                "extra_categories"
+            ]
+        }
+    ]
+}

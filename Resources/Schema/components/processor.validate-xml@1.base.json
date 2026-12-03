@@ -1,0 +1,44 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.validate-xml@1.base",
+    "title": "Validate XML fields",
+    "description": "Checks that fields of a record hold well-formed XML and, with `schema`, that the XML is valid against an XML schema (class `CPSIT\\ImportExportCore\\Processor\\ValidateXMLPreProcessor`). A missing field, an empty string or a value that is neither a string nor a `DOMDocument` is invalid. At the first invalid field, the record gets the field `xmlValidationFailed` with the value `true`; each error is logged as error 1646304431. The record is passed on in any case. The schema is loaded once per task.",
+    "type": "object",
+    "required": [
+        "fields"
+    ],
+    "properties": {
+        "fields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/fieldList",
+            "description": "Fields to check, in order: a list of strings or a comma-separated string with at least one name."
+        },
+        "identifier": {
+            "type": "string",
+            "minLength": 1,
+            "default": "uid",
+            "description": "Field with the ID of the record, used in the messages."
+        },
+        "schema": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/xmlSchema",
+            "description": "The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both. Without `schema`, only well-formedness is checked."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "fields": "content",
+            "identifier": "row"
+        },
+        {
+            "fields": [
+                "content",
+                "teaser"
+            ],
+            "schema": {
+                "file": "config/schema/content.xsd"
+            }
+        }
+    ]
+}

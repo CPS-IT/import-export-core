@@ -1,0 +1,32 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:source.queue@1.base",
+    "title": "Queue source",
+    "description": "Reads up to `limit` new items from a queue and claims them (class `CPSIT\\ImportExportCore\\Persistence\\DataSourceQueue`). Requires a queue repository of the application. After the task, the claimed items are marked as finished; if the task fails, the claimed items that are not finished are marked as failed.",
+    "type": "object",
+    "required": [
+        "identifier"
+    ],
+    "properties": {
+        "identifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of the queue, e.g. the same as in `target.queue@1`."
+        },
+        "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 10,
+            "description": "Maximum number of items per run."
+        }
+    },
+    "examples": [
+        {
+            "identifier": "news"
+        },
+        {
+            "identifier": "products",
+            "limit": 500
+        }
+    ]
+}

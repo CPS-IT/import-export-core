@@ -1,0 +1,229 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:common:v1",
+    "title": "Shared definitions of the component schemas",
+    "description": "Definitions used by several component schemas: names of tables and columns, database connections, conditions, field lists, file locations, CSV characters and the option `disable`.",
+    "$defs": {
+        "column": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "Column name: letters, digits and `_`, not starting with a digit."
+        },
+        "table": {
+            "type": "string",
+            "pattern": "^([A-Za-z_][A-Za-z0-9_]*\\.)?[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "Table name, optionally qualified by a schema (`schema.table`). Letters, digits and `_`, not starting with a digit."
+        },
+        "connection": {
+            "type": "string",
+            "minLength": 1,
+            "default": "default",
+            "description": "Name of the database connection in the connection provider of the application."
+        },
+        "where": {
+            "type": "object",
+            "description": "Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters.",
+            "propertyNames": {
+                "$ref": "#/$defs/column"
+            },
+            "additionalProperties": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                        ]
+                    },
+                    {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                            "type": [
+                                "integer",
+                                "string"
+                            ]
+                        }
+                    }
+                ]
+            }
+        },
+        "fieldList": {
+            "description": "Field names: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed.",
+            "anyOf": [
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "contains": {
+                        "type": "string",
+                        "pattern": "\\S"
+                    }
+                },
+                {
+                    "type": "string",
+                    "pattern": "[^,\\s]"
+                }
+            ],
+            "examples": [
+                [
+                    "title",
+                    "teaser"
+                ],
+                "title, teaser"
+            ]
+        },
+        "csvFields": {
+            "description": "Field names of a CSV file: a list of strings or a comma-separated string. Names are trimmed, must not be empty and must be unique.",
+            "anyOf": [
+                {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                {
+                    "type": "string",
+                    "pattern": "^[^,]*[^,\\s][^,]*(,[^,]*[^,\\s][^,]*)*$"
+                }
+            ],
+            "examples": [
+                [
+                    "sku",
+                    "title",
+                    "price"
+                ],
+                "sku, title, price"
+            ]
+        },
+        "delimiter": {
+            "type": "string",
+            "pattern": "^[\\x00-\\x7F]$",
+            "default": ",",
+            "description": "Separator of the values: exactly one byte, i.e. one ASCII character."
+        },
+        "enclosure": {
+            "type": "string",
+            "pattern": "^[\\x00-\\x7F]$",
+            "default": "\"",
+            "description": "Quote character: exactly one byte, i.e. one ASCII character."
+        },
+        "escape": {
+            "type": "string",
+            "pattern": "^[\\x00-\\x7F]?$",
+            "default": "\\",
+            "description": "Escape character: one byte, i.e. one ASCII character, or `''` for none."
+        },
+        "file": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty."
+        },
+        "url": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty."
+        },
+        "xmlSchema": {
+            "type": "object",
+            "description": "An XML schema (XSD): `{file: ...}` or `{url: ...}`, exactly one of both. Schemas it includes or imports are loaded with the same resource loader, relative to the including schema. Schema files must have an allowed file type, by default `xsd`.",
+            "additionalProperties": false,
+            "properties": {
+                "file": {
+                    "$ref": "#/$defs/file"
+                },
+                "url": {
+                    "$ref": "#/$defs/url"
+                }
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "file"
+                    ]
+                },
+                {
+                    "required": [
+                        "url"
+                    ]
+                }
+            ]
+        },
+        "disable": {
+            "description": "Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.",
+            "anyOf": [
+                {
+                    "type": "boolean"
+                },
+                {
+                    "enum": [
+                        0,
+                        1,
+                        "0",
+                        "1"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                        "expression": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "description": "Expression of the Symfony ExpressionLanguage with the variables `record` (the current record; empty for initializers and finishers) and `result` (read-only view of the result), e.g. `record['hidden'] == 1`."
+                        },
+                        "if": {
+                            "type": "object",
+                            "required": [
+                                "result"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                                "result": {
+                                    "type": "object",
+                                    "required": [
+                                        "hasMessage"
+                                    ],
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "hasMessage": {
+                                            "description": "Message IDs, comma-separated, or one ID as integer.",
+                                            "anyOf": [
+                                                {
+                                                    "type": "integer"
+                                                },
+                                                {
+                                                    "type": "string",
+                                                    "pattern": "^\\s*\\d+\\s*(,\\s*\\d+\\s*)*$"
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "examples": [
+                true,
+                {
+                    "expression": "record['hidden'] == 1"
+                },
+                {
+                    "if": {
+                        "result": {
+                            "hasMessage": "1794700032,1794700033"
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

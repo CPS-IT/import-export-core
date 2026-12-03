@@ -1,0 +1,35 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.string-to-time@1.base",
+    "title": "Date to timestamp",
+    "description": "Converts date strings to Unix timestamps with PHP's `strtotime()`, in PHP's default time zone (class `CPSIT\\ImportExportCore\\Processor\\StringToTimePreProcessor`). Values that are no string or cannot be parsed, and fields that are missing, become `null`.",
+    "type": "object",
+    "required": [
+        "fields"
+    ],
+    "properties": {
+        "fields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/fieldList",
+            "description": "Fields to convert: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed."
+        },
+        "multipleRowFields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/fieldList",
+            "description": "Fields holding a list of child rows; the fields in `fields` are converted in each child row. A list of strings or a comma-separated string with at least one name."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "fields": "available_from"
+        },
+        {
+            "fields": [
+                "starttime",
+                "endtime"
+            ],
+            "multipleRowFields": "dates"
+        }
+    ]
+}
