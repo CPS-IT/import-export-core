@@ -23,8 +23,8 @@ The pre-processor replaces `EvaluateExpressions` of t3import_export.
 
 ## Requirements
 
-* The package `symfony/expression-language` 6.2 or newer, a dependency of
-  the core.
+* The package `symfony/expression-language` 6.2 or newer (7.x from 7.2, or
+  8), a dependency of the core.
 * The application can pass its own `ExpressionEvaluatorInterface` as
   constructor argument. The default is `ExpressionEvaluator`.
 
