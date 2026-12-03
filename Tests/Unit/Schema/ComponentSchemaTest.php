@@ -43,6 +43,7 @@ use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
 use CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
+use Opis\JsonSchema\CompliantValidator;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
@@ -357,6 +358,7 @@ class ComponentSchemaTest extends TestCase
                 'empty identifier' => '{"fields": "content", "identifier": ""}',
                 'schema without file' => '{"fields": "content", "schema": {}}',
                 'schema with file and url' => '{"fields": "content", "schema": {"file": "a.xsd", "url": "https://example.org/a.xsd"}}',
+                'schema with null file and url' => '{"fields": "content", "schema": {"file": null, "url": null}}',
             ],
             'processor.xml-mapper@1' => [
                 'unknown rule' => '{"fields": {"a": "@text"}}',
@@ -390,6 +392,35 @@ class ComponentSchemaTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function validConfigurationProvider(): iterable
+    {
+        yield 'processor.validate-xml@1: schema file replaced by url in a later file' => [
+            'processor.validate-xml@1',
+            '{"fields": "content", "schema": {"file": null, "url": "https://example.org/a.xsd"}}',
+        ];
+        yield 'finisher.validate-xml@1: schema url replaced by file in a later file' => [
+            'finisher.validate-xml@1',
+            '{"file": "a.xml", "schema": {"file": "a.xsd", "url": null}}',
+        ];
+        yield 'source.database@1: null in where means IS NULL' => [
+            'source.database@1',
+            '{"table": "pages", "where": {"deleted": null}}',
+        ];
+    }
+
+    #[DataProvider('validConfigurationProvider')]
+    public function testValidConfigurationIsAcceptedBySchemaAndComponent(string $identifier, string $configuration): void
+    {
+        $data = json_decode($configuration, false, 512, JSON_THROW_ON_ERROR);
+        self::assertIsObject($data);
+
+        self::assertValid(self::validator()->validate($data, self::COMPONENT_ID_PREFIX . $identifier), $identifier);
+        self::assertTrue($this->isAcceptedByComponent($identifier, $data));
+    }
+
     #[DataProvider('invalidConfigurationProvider')]
     public function testInvalidConfigurationIsRejectedBySchemaAndComponent(string $identifier, string $configuration): void
     {
@@ -397,12 +428,14 @@ class ComponentSchemaTest extends TestCase
         self::assertIsObject($data);
 
         self::assertFalse(self::validator()->validate($data, self::COMPONENT_ID_PREFIX . $identifier)->isValid());
+        self::assertFalse(self::validator()->validate($data, self::COMPONENT_ID_PREFIX . $identifier . self::BASE_SUFFIX)->isValid());
         self::assertFalse($this->isAcceptedByComponent($identifier, $data));
     }
 
     /**
      * The configurations of core components in the YAML examples of the
-     * configuration guides are valid for the schema and the component.
+     * configuration guides are valid for the schema and the component. The
+     * component is named by class or by identifier.
      */
     public function testConfigurationsInTheDocumentationAreValid(): void
     {
@@ -410,11 +443,14 @@ class ComponentSchemaTest extends TestCase
         $checked = [];
         foreach (self::documentationExamples() as $location => $yaml) {
             foreach (self::componentEntries($yaml) as $entry) {
-                $class = $entry->class ?? $entry->component ?? null;
-                if (!\is_string($class) || !isset($identifiers[$class])) {
+                $name = $entry->class ?? $entry->component ?? null;
+                if (!\is_string($name)) {
                     continue;
                 }
-                $identifier = $identifiers[$class];
+                $identifier = isset(self::COMPONENTS[$name]) ? $name : $identifiers[$name] ?? null;
+                if ($identifier === null) {
+                    continue;
+                }
                 $configuration = $entry->config ?? new \stdClass();
                 self::assertIsObject($configuration, $location);
                 self::assertValid(
@@ -466,11 +502,10 @@ class ComponentSchemaTest extends TestCase
         if (self::$validator !== null) {
             return self::$validator;
         }
-        $validator = new Validator();
+        // The compliant validator does not insert defaults into the data,
+        // where they would count as unevaluated properties.
+        $validator = new CompliantValidator();
         $validator->setMaxErrors(5);
-        // Defaults must not be inserted into the data: they would count as
-        // unevaluated properties of the closed schemas.
-        $validator->parser()->setOption('allowDefaults', false);
         $resolver = $validator->resolver();
         self::assertNotNull($resolver);
         foreach (['schema', 'meta/core', 'meta/applicator', 'meta/unevaluated', 'meta/validation', 'meta/meta-data', 'meta/format-annotation', 'meta/content'] as $name) {

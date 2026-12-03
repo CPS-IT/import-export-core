@@ -39,7 +39,8 @@
                         "trim",
                         "wrap",
                         "join"
-                    ]
+                    ],
+                    "description": "Type of the rule; it defines the other keys."
                 }
             },
             "allOf": [
@@ -416,7 +417,7 @@
             }
         },
         "condition": {
-            "description": "The rule applies only if the condition holds: `field` and exactly one of `equals` (the value of `field` is `equals`, compared as in `map`; `null` matches a missing field and `null`), `in` (the value is one of the list; an empty list never matches) or `empty` (`true`: the field is missing, `null` or `''`; `false`: otherwise).",
+            "description": "The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.",
             "type": "object",
             "required": [
                 "field"
@@ -426,19 +427,23 @@
             "additionalProperties": false,
             "properties": {
                 "field": {
-                    "$ref": "#/$defs/field"
+                    "$ref": "#/$defs/field",
+                    "description": "Field whose value is tested."
                 },
                 "equals": {
-                    "$ref": "#/$defs/value"
+                    "$ref": "#/$defs/value",
+                    "description": "The value of `field` is `equals`, compared as strings as in `map`. `null` matches a missing field and `null`, nothing else."
                 },
                 "in": {
                     "type": "array",
                     "items": {
                         "$ref": "#/$defs/value"
-                    }
+                    },
+                    "description": "The value of `field` is one of the values, compared as in `equals`. An empty list never matches."
                 },
                 "empty": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "`true`: the field is missing, `null` or `''`; `false`: otherwise."
                 }
             }
         }

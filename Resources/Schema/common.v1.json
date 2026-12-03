@@ -131,26 +131,50 @@
         },
         "xmlSchema": {
             "type": "object",
-            "description": "An XML schema (XSD): `{file: ...}` or `{url: ...}`, exactly one of both. Schemas it includes or imports are loaded with the same resource loader, relative to the including schema. Schema files must have an allowed file type, by default `xsd`.",
+            "description": "An XML schema (XSD): `{file: ...}` or `{url: ...}`, exactly one of both. `null` counts as not set, so that a later configuration file can switch from `file` to `url` or back. Schemas it includes or imports are loaded with the same resource loader, relative to the including schema. Schema files must have an allowed file type, by default `xsd`.",
             "additionalProperties": false,
             "properties": {
                 "file": {
-                    "$ref": "#/$defs/file"
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/file"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
                 },
                 "url": {
-                    "$ref": "#/$defs/url"
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/url"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
                 }
             },
             "oneOf": [
                 {
                     "required": [
                         "file"
-                    ]
+                    ],
+                    "properties": {
+                        "file": {
+                            "type": "string"
+                        }
+                    }
                 },
                 {
                     "required": [
                         "url"
-                    ]
+                    ],
+                    "properties": {
+                        "url": {
+                            "type": "string"
+                        }
+                    }
                 }
             ]
         },

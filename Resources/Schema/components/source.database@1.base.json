@@ -113,7 +113,8 @@
                     "minItems": 1,
                     "items": {
                         "$ref": "#/$defs/condition"
-                    }
+                    },
+                    "description": "Conditions that must all apply."
                 }
             }
         },
@@ -130,7 +131,8 @@
                     "minItems": 1,
                     "items": {
                         "$ref": "#/$defs/condition"
-                    }
+                    },
+                    "description": "Conditions of which at least one must apply."
                 }
             }
         },
@@ -170,7 +172,8 @@
                         ">=",
                         "in",
                         "notIn"
-                    ]
+                    ],
+                    "description": "Comparison operator. `in` and `notIn` need a list as `value`."
                 },
                 "value": {
                     "anyOf": [
@@ -194,7 +197,8 @@
                         {
                             "$ref": "#/$defs/relativeDate"
                         }
-                    ]
+                    ],
+                    "description": "Value to compare with: a number, string or boolean, a relative date, or for `in` and `notIn` a non-empty list of integers or strings. Passed as parameter."
                 }
             },
             "if": {
@@ -240,7 +244,8 @@
                     "enum": [
                         "isNull",
                         "isNotNull"
-                    ]
+                    ],
+                    "description": "`isNull` or `isNotNull`; no `value`."
                 }
             }
         },
@@ -322,7 +327,8 @@
                     },
                     "additionalProperties": {
                         "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
-                    }
+                    },
+                    "description": "Column of the related table => column of the outer table; not empty. The rows match if the values are equal."
                 },
                 "filter": {
                     "$ref": "#/$defs/condition"

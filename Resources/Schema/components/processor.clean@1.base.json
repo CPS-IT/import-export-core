@@ -25,7 +25,7 @@
             "type": "object",
             "minProperties": 1,
             "additionalProperties": false,
-            "description": "The options for one field. An option set to `false` is not applied.",
+            "description": "The options for one field. A boolean option set to `false` is not applied.",
             "properties": {
                 "str_replace": {
                     "type": "object",
