@@ -77,14 +77,16 @@ Several files can be combined with `ConfigurationHandler::addConfiguration()`;
 values of later files replace those of earlier ones.
 
 Build a set and its tasks from the configuration. Components are given by
-fully qualified class name or by a short name registered for their role:
+fully qualified class name, or by an identifier (e.g. `processor.acme.map@1`)
+or short name registered for their role (see
+[Writing components](Documentation/Developer/Components.md#identifiers-and-short-names)):
 
 ```php
-use CPSIT\ImportExportCore\Component\PreProcessor\PreProcessorInterface;
 use CPSIT\ImportExportCore\Factory\ComponentFactory;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
 use CPSIT\ImportExportCore\Factory\TransferSetFactory;
 use CPSIT\ImportExportCore\Factory\TransferTaskFactory;
+use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 $registry = new ComponentRegistry();
 $registry->register(PreProcessorInterface::class, 'mapFields', MapFields::class);

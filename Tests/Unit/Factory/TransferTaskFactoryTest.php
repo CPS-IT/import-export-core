@@ -17,9 +17,11 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Factory;
 
 use CPSIT\ImportExportCore\Configuration\ConfigurationHandler;
 use CPSIT\ImportExportCore\Configuration\ConfigurationLoaderInterface;
+use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\Factory\ComponentFactory;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
+use CPSIT\ImportExportCore\Factory\ComponentRole;
 use CPSIT\ImportExportCore\Factory\TransferTaskFactory;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
@@ -252,5 +254,76 @@ class TransferTaskFactoryTest extends TestCase
         $this->expectExceptionMessage('"broken"');
 
         $this->subject->create('broken', $settings);
+    }
+
+    public function testCreatesComponentsByIdentifierInComponent(): void
+    {
+        $registry = new ComponentRegistry();
+        $registry->register(DataSourceInterface::class, 'source.acme.array@1', IdentifiableSource::class);
+        $registry->register(DataTargetInterface::class, 'target.acme.memory@1', InMemoryTarget::class);
+        $registry->register(ComponentRole::PreProcessor->interface(), 'processor.acme.field@1', FieldPreProcessor::class);
+        $subject = new TransferTaskFactory(new ComponentFactory($registry));
+
+        $task = $subject->create('news', [
+            'source' => ['component' => 'source.acme.array@1'],
+            'target' => ['component' => 'target.acme.memory@1'],
+            'preProcessors' => [10 => ['component' => 'processor.acme.field@1', 'config' => ['field' => 'a']]],
+        ]);
+
+        self::assertInstanceOf(IdentifiableSource::class, $task->getSource());
+        self::assertInstanceOf(InMemoryTarget::class, $task->getTarget());
+        self::assertInstanceOf(FieldPreProcessor::class, $task->getPreProcessors()[10]);
+    }
+
+    /**
+     * @return array<string, array{ComponentRole, class-string, \Closure(TransferTask): mixed}>
+     */
+    public static function roleProvider(): array
+    {
+        return [
+            'initializer' => [ComponentRole::Initializer, LogInitializer::class, static fn (TransferTask $task): mixed => $task->getInitializers()[0] ?? null],
+            'source' => [ComponentRole::Source, IdentifiableSource::class, static fn (TransferTask $task): mixed => $task->getSource()],
+            'filter' => [ComponentRole::Filter, RejectingFilter::class, static fn (TransferTask $task): mixed => $task->getFilters()[0] ?? null],
+            'pre-processor' => [ComponentRole::PreProcessor, FieldPreProcessor::class, static fn (TransferTask $task): mixed => $task->getPreProcessors()[0] ?? null],
+            'converter' => [ComponentRole::Converter, ToObjectConverter::class, static fn (TransferTask $task): mixed => $task->getConverters()[0] ?? null],
+            'post-processor' => [ComponentRole::PostProcessor, MarkPostProcessor::class, static fn (TransferTask $task): mixed => $task->getPostProcessors()[0] ?? null],
+            'target' => [ComponentRole::Target, InMemoryTarget::class, static fn (TransferTask $task): mixed => $task->getTarget()],
+            'finisher' => [ComponentRole::Finisher, ResultFinisher::class, static fn (TransferTask $task): mixed => $task->getFinishers()[0] ?? null],
+        ];
+    }
+
+    /**
+     * The task keys and interfaces of `ComponentRole` match those that the
+     * factory reads.
+     *
+     * @param class-string $className
+     * @param \Closure(TransferTask): mixed $getComponent
+     */
+    #[DataProvider('roleProvider')]
+    public function testReadsRoleFromTaskKeyOfComponentRole(ComponentRole $role, string $className, \Closure $getComponent): void
+    {
+        $registry = new ComponentRegistry();
+        $registry->register($role->interface(), $role->prefix() . '.acme.test@1', $className);
+        if ($role !== ComponentRole::Source) {
+            $registry->setDefault(DataSourceInterface::class, IdentifiableSource::class);
+        }
+        if ($role !== ComponentRole::Target) {
+            $registry->setDefault(DataTargetInterface::class, InMemoryTarget::class);
+        }
+        $subject = new TransferTaskFactory(new ComponentFactory($registry));
+
+        $component = ['component' => $role->prefix() . '.acme.test@1', 'config' => ['field' => 'a']];
+        $settings = ['source' => [], 'target' => []];
+        $settings[$role->taskKey()] = $role->isList() ? [$component] : $component;
+
+        $created = $getComponent($subject->create('task', $settings));
+
+        self::assertInstanceOf($className, $created);
+        self::assertInstanceOf($role->interface(), $created);
+    }
+
+    public function testRoleProviderCoversAllRoles(): void
+    {
+        self::assertCount(\count(ComponentRole::cases()), self::roleProvider());
     }
 }

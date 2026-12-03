@@ -26,6 +26,8 @@ use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyComponents;
  */
 final class ComponentFactory implements ComponentFactoryInterface
 {
+    public const int CLASS_AND_COMPONENT_EXCEPTION_CODE = 1794230049;
+
     private readonly InstantiatorInterface $instantiator;
 
     public function __construct(
@@ -37,10 +39,19 @@ final class ComponentFactory implements ComponentFactoryInterface
 
     public function create(string $interface, array $settings, ?string $context = null): ComponentInterface
     {
-        $name = $settings['class'] ?? null;
+        $class = $this->valueOrNull($settings['class'] ?? null);
+        $component = $this->valueOrNull($settings['component'] ?? null);
+        if ($class !== null && $component !== null) {
+            throw new InvalidConfigurationException(
+                \sprintf('Options "class" and "component" must not both be set%s; "component" is a synonym of "class".', $this->describe($context)),
+                self::CLASS_AND_COMPONENT_EXCEPTION_CODE
+            );
+        }
+        $key = $component !== null ? 'component' : 'class';
+        $name = $component ?? $class;
         if ($name !== null && !\is_string($name)) {
             throw new InvalidConfigurationException(
-                \sprintf('Option "class" must be a string%s.', $this->describe($context)),
+                \sprintf('Option "%s" must be a string%s.', $key, $this->describe($context)),
                 1794230011
             );
         }
@@ -88,6 +99,14 @@ final class ComponentFactory implements ComponentFactoryInterface
         }
 
         return $component;
+    }
+
+    /**
+     * `null`, `''` and `false` count as not set.
+     */
+    private function valueOrNull(mixed $value): mixed
+    {
+        return $value === null || $value === '' || $value === false ? null : $value;
     }
 
     private function describe(?string $context): string

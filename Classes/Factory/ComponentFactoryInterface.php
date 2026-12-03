@@ -26,8 +26,11 @@ interface ComponentFactoryInterface
     /**
      * Settings:
      *
-     * * `class`: registered short name or fully qualified class name;
-     *   optional if a default is registered for the interface
+     * * `class`: component identifier (e.g. `processor.set-values@1`),
+     *   registered short name or fully qualified class name; optional if a
+     *   default is registered for the interface
+     * * `component`: synonym of `class`; setting both is an error. `null`,
+     *   `''` and `false` count as not set.
      * * `identifier`: set on components implementing `IdentifiableInterface`
      * * `config`: passed to `setConfiguration()`; defaults to `[]`
      *

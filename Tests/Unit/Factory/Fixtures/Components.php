@@ -22,6 +22,7 @@ use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\IdentifiableInterface;
 use CPSIT\ImportExportCore\IdentifiableTrait;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
+use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 
 /**
  * Data source without constructor arguments, for factory tests.
@@ -73,5 +74,27 @@ final class StrictSource implements DataSourceInterface
  * Component without configuration.
  */
 final class PlainComponent implements ComponentInterface
+{
+}
+
+/**
+ * Data target that applications may extend, for registry tests.
+ */
+class BaseTarget implements DataTargetInterface
+{
+    public function persist(array|object $object, ?array $configuration = null): bool
+    {
+        return true;
+    }
+
+    public function persistAll(mixed $result = null, ?array $configuration = null): void
+    {
+    }
+}
+
+/**
+ * Subclass of a registered data target, for registry tests.
+ */
+final class ExtendedTarget extends BaseTarget
 {
 }

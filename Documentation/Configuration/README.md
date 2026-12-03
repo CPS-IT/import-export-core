@@ -36,6 +36,13 @@ and lists replace the earlier value. Component lists keyed by position
 (`10`, `20`) are maps, so a later file can replace single components or add
 new ones.
 Lists without keys (`- class: ...`) are replaced as a whole.
+`class` and `component` are synonyms: if a later file sets one of them (not
+`null`) in a component, the other one is removed from the earlier component,
+e.g. a later `source: {component: source.acme.csv@1}` replaces an earlier
+`source: {class: ...}` instead of failing because both are set. Components
+are `source`, `target` and the entries of the component lists of a task
+(`preProcessors.10` etc.). Options named `class` or `component` in `config`,
+and the `class` of a task, are merged like any other key.
 A map whose keys are exactly `0` to `n-1` in this order (e.g. only `0: ...`)
 counts as a list as well: in a later file it replaces the earlier value
 instead of being merged into it, and an earlier value with such keys is
@@ -70,7 +77,8 @@ must use keys that do not start at `0` (see above).
 
 | Key | Type | Description |
 |---|---|---|
-| `class` | string | fully qualified class name or a short name registered for the role. Without `class`, the default class of the role is used, if the application registered one. |
+| `class` | string | component identifier registered for the role (e.g. `processor.acme.prefix@1`), a short name registered for the role or a fully qualified class name. Without `class`, the default class of the role is used, if the application registered one. The components of the core get identifiers with [#133](https://github.com/CPS-IT/import-export-core/issues/133); until then, only identifiers registered by the application work. |
+| `component` | string | synonym of `class`. Setting both is an error; `null`, `''` and `false` count as not set. |
 | `config` | map | the options of the component, see [Components.md](Components.md). A missing `config` is passed as an empty map. |
 | `identifier` | string | for components implementing `IdentifiableInterface` |
 

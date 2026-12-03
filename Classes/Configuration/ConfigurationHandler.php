@@ -17,6 +17,7 @@ namespace CPSIT\ImportExportCore\Configuration;
 
 use CPSIT\ImportExportCore\Exception\FileNotFoundException;
 use CPSIT\ImportExportCore\Exception\ParseException;
+use CPSIT\ImportExportCore\Factory\ComponentRole;
 
 /**
  * Manages configuration from multiple sources.
@@ -33,7 +34,10 @@ class ConfigurationHandler implements TransferConfigurationInterface, Configurat
      *
      * The new configuration is merged into the existing one: associative
      * arrays are merged recursively, scalar values and lists of the new
-     * configuration replace existing ones.
+     * configuration replace existing ones. If a component (`source`,
+     * `target` or an entry of a component list of a task) in the new
+     * configuration sets `class` or `component` (not null), the other key is
+     * removed from the existing component, because both name the component.
      *
      * @param ConfigurationLoaderInterface $loader
      * @param string $path Path to configuration file
@@ -44,7 +48,10 @@ class ConfigurationHandler implements TransferConfigurationInterface, Configurat
     public function addConfiguration(ConfigurationLoaderInterface $loader, string $path): self
     {
         $newConfig = $loader->load($path);
-        $this->configuration = self::merge($this->configuration, $newConfig);
+        $this->configuration = self::merge(
+            self::removeReplacedComponentKeys($this->configuration, $newConfig),
+            $newConfig
+        );
         return $this;
     }
 
@@ -91,6 +98,7 @@ class ConfigurationHandler implements TransferConfigurationInterface, Configurat
     /**
      * Merges $override into $base. Associative arrays are merged recursively;
      * scalar values and lists in $override replace those in $base.
+     *
      * @param array<string, mixed> $base
      * @param array<string, mixed> $override
      * @return array<string, mixed>
@@ -109,6 +117,70 @@ class ConfigurationHandler implements TransferConfigurationInterface, Configurat
                 continue;
             }
             $base[$key] = $value;
+        }
+
+        return $base;
+    }
+
+    /**
+     * `class` and `component` are synonyms. For each component of a task in
+     * $override (`<import|export>.tasks.<task>.source` and `.target`, and
+     * `<import|export>.tasks.<task>.<list key>.<position>`) that sets one of
+     * them (not null) but not the other, the other key is removed from the
+     * same component in $base. Other keys named `class` or `component`, e.g.
+     * options in `config` or the class of the converted records of a task,
+     * are not touched.
+     *
+     * @param array<string, mixed> $base
+     * @param array<string, mixed> $override
+     * @return array<string, mixed>
+     */
+    private static function removeReplacedComponentKeys(array $base, array $override): array
+    {
+        foreach (['import', 'export'] as $direction) {
+            $overrideTasks = $override[$direction]['tasks'] ?? null;
+            $baseTasks = $base[$direction]['tasks'] ?? null;
+            if (!\is_array($overrideTasks) || !\is_array($baseTasks)) {
+                continue;
+            }
+            foreach ($overrideTasks as $taskKey => $overrideTask) {
+                if (!\is_array($overrideTask) || !isset($baseTasks[$taskKey]) || !\is_array($baseTasks[$taskKey])) {
+                    continue;
+                }
+                $baseTask = $baseTasks[$taskKey];
+                foreach (ComponentRole::cases() as $role) {
+                    $key = $role->taskKey();
+                    if (!isset($overrideTask[$key], $baseTask[$key]) || !\is_array($overrideTask[$key]) || !\is_array($baseTask[$key])) {
+                        continue;
+                    }
+                    if (!$role->isList()) {
+                        $baseTask[$key] = self::removeSynonym($baseTask[$key], $overrideTask[$key]);
+                        continue;
+                    }
+                    foreach ($overrideTask[$key] as $position => $overrideComponent) {
+                        if (\is_array($overrideComponent) && isset($baseTask[$key][$position]) && \is_array($baseTask[$key][$position])) {
+                            $baseTask[$key][$position] = self::removeSynonym($baseTask[$key][$position], $overrideComponent);
+                        }
+                    }
+                }
+                $base[$direction]['tasks'][$taskKey] = $baseTask;
+            }
+        }
+
+        return $base;
+    }
+
+    /**
+     * @param array<mixed> $base
+     * @param array<mixed> $override
+     * @return array<mixed>
+     */
+    private static function removeSynonym(array $base, array $override): array
+    {
+        foreach (['class' => 'component', 'component' => 'class'] as $key => $synonym) {
+            if (isset($override[$key]) && !\array_key_exists($synonym, $override)) {
+                unset($base[$synonym]);
+            }
         }
 
         return $base;

@@ -46,7 +46,16 @@ Differences to the behaviour before 0.2.0:
   `$convertedRecord` are kept.
 
 `ComponentRegistry::register()` and `setDefault()` accept classes that
-implement the deprecated counterpart of the role's interface.
+implement the deprecated counterpart of the role's interface. Component
+identifiers (e.g. `processor.acme.prefix@1`) can only be registered for the
+interfaces in `Pipeline\` and `Persistence\`, not for the deprecated ones.
+A class that implements a deprecated interface gets an identifier by
+registering it for the interface in `Pipeline\`; the component factory wraps
+it in an adapter as usual:
+
+```php
+$registry->register(Pipeline\PreProcessorInterface::class, 'processor.acme.legacy@1', LegacyPreProcessor::class);
+```
 
 The adapters and `LegacyComponents` are internal. Applications should not
 create them; they are removed together with the deprecated interfaces.

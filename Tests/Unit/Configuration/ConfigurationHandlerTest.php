@@ -324,4 +324,73 @@ class ConfigurationHandlerTest extends TestCase
 
         $this->assertSame($expected, $this->subject->getFullConfiguration());
     }
+
+    /**
+     * @return array<string, array{array, array, array}>
+     */
+    public static function classAndComponentMergeDataProvider(): array
+    {
+        return [
+            'component of later configuration replaces class of source' => [
+                ['import' => ['tasks' => ['news' => ['source' => ['class' => 'A', 'config' => ['file' => 'a.csv']]]]]],
+                ['import' => ['tasks' => ['news' => ['source' => ['component' => 'source.csv@1']]]]],
+                ['import' => ['tasks' => ['news' => ['source' => ['config' => ['file' => 'a.csv'], 'component' => 'source.csv@1']]]]],
+            ],
+            'class of later configuration replaces component of target' => [
+                ['export' => ['tasks' => ['news' => ['target' => ['component' => 'target.csv@1']]]]],
+                ['export' => ['tasks' => ['news' => ['target' => ['class' => 'B']]]]],
+                ['export' => ['tasks' => ['news' => ['target' => ['class' => 'B']]]]],
+            ],
+            'class of later configuration replaces component in list' => [
+                ['import' => ['tasks' => ['news' => ['preProcessors' => [10 => ['component' => 'processor.set-values@1'], 20 => ['component' => 'processor.clean@1']]]]]],
+                ['import' => ['tasks' => ['news' => ['preProcessors' => [10 => ['class' => 'B']]]]]],
+                ['import' => ['tasks' => ['news' => ['preProcessors' => [10 => ['class' => 'B'], 20 => ['component' => 'processor.clean@1']]]]]],
+            ],
+            'component of later configuration replaces class in finishers' => [
+                ['import' => ['tasks' => ['news' => ['finishers' => ['last' => ['class' => 'A']]]]]],
+                ['import' => ['tasks' => ['news' => ['finishers' => ['last' => ['component' => 'finisher.acme.mail@1']]]]]],
+                ['import' => ['tasks' => ['news' => ['finishers' => ['last' => ['component' => 'finisher.acme.mail@1']]]]]],
+            ],
+            'null component keeps class' => [
+                ['import' => ['tasks' => ['news' => ['source' => ['class' => 'A']]]]],
+                ['import' => ['tasks' => ['news' => ['source' => ['component' => null]]]]],
+                ['import' => ['tasks' => ['news' => ['source' => ['class' => 'A', 'component' => null]]]]],
+            ],
+            'both keys in later configuration are kept' => [
+                ['import' => ['tasks' => ['news' => ['source' => ['class' => 'A']]]]],
+                ['import' => ['tasks' => ['news' => ['source' => ['class' => 'B', 'component' => 'source.csv@1']]]]],
+                ['import' => ['tasks' => ['news' => ['source' => ['class' => 'B', 'component' => 'source.csv@1']]]]],
+            ],
+            'class and component options in config are merged like other keys' => [
+                ['import' => ['tasks' => ['news' => ['preProcessors' => [10 => ['class' => 'SetValues', 'config' => ['values' => ['class' => 'news', 'component' => 'teaser']]]]]]]],
+                ['import' => ['tasks' => ['news' => ['preProcessors' => [10 => ['config' => ['values' => ['class' => 'event']]]]]]]],
+                ['import' => ['tasks' => ['news' => ['preProcessors' => [10 => ['class' => 'SetValues', 'config' => ['values' => ['class' => 'event', 'component' => 'teaser']]]]]]]],
+            ],
+            'class of converted records of a task is not affected' => [
+                ['import' => ['tasks' => ['news' => ['class' => 'Record', 'component' => 'kept']]]],
+                ['import' => ['tasks' => ['news' => ['class' => 'OtherRecord']]]],
+                ['import' => ['tasks' => ['news' => ['class' => 'OtherRecord', 'component' => 'kept']]]],
+            ],
+            'other maps are not affected' => [
+                ['task' => ['source' => ['class' => 'A']]],
+                ['task' => ['source' => ['component' => 'source.csv@1']]],
+                ['task' => ['source' => ['class' => 'A', 'component' => 'source.csv@1']]],
+            ],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('classAndComponentMergeDataProvider')]
+    public function laterClassOrComponentReplacesTheOther(array $first, array $second, array $expected): void
+    {
+        $this->loader->expects($this->exactly(2))->method('load')->willReturnMap([
+            ['first.yaml', $first],
+            ['second.yaml', $second],
+        ]);
+
+        $this->subject->addConfiguration($this->loader, 'first.yaml');
+        $this->subject->addConfiguration($this->loader, 'second.yaml');
+
+        $this->assertSame($expected, $this->subject->getFullConfiguration());
+    }
 }
