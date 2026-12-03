@@ -324,4 +324,48 @@ class ConfigurationHandlerTest extends TestCase
 
         $this->assertSame($expected, $this->subject->getFullConfiguration());
     }
+
+    /**
+     * @return array<string, array{array, array, array}>
+     */
+    public static function classAndComponentMergeDataProvider(): array
+    {
+        return [
+            'component of later configuration replaces class' => [
+                ['task' => ['source' => ['class' => 'A', 'config' => ['file' => 'a.csv']]]],
+                ['task' => ['source' => ['component' => 'source.csv@1']]],
+                ['task' => ['source' => ['config' => ['file' => 'a.csv'], 'component' => 'source.csv@1']]],
+            ],
+            'class of later configuration replaces component' => [
+                ['task' => ['preProcessors' => [10 => ['component' => 'processor.set-values@1']]]],
+                ['task' => ['preProcessors' => [10 => ['class' => 'B']]]],
+                ['task' => ['preProcessors' => [10 => ['class' => 'B']]]],
+            ],
+            'null component keeps class' => [
+                ['task' => ['source' => ['class' => 'A']]],
+                ['task' => ['source' => ['component' => null]]],
+                ['task' => ['source' => ['class' => 'A', 'component' => null]]],
+            ],
+            'both keys in later configuration are kept' => [
+                ['task' => ['source' => ['class' => 'A']]],
+                ['task' => ['source' => ['class' => 'B', 'component' => 'source.csv@1']]],
+                ['task' => ['source' => ['class' => 'B', 'component' => 'source.csv@1']]],
+            ],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('classAndComponentMergeDataProvider')]
+    public function laterClassOrComponentReplacesTheOther(array $first, array $second, array $expected): void
+    {
+        $this->loader->expects($this->exactly(2))->method('load')->willReturnMap([
+            ['first.yaml', $first],
+            ['second.yaml', $second],
+        ]);
+
+        $this->subject->addConfiguration($this->loader, 'first.yaml');
+        $this->subject->addConfiguration($this->loader, 'second.yaml');
+
+        $this->assertSame($expected, $this->subject->getFullConfiguration());
+    }
 }

@@ -90,13 +90,23 @@ class ConfigurationHandler implements TransferConfigurationInterface, Configurat
 
     /**
      * Merges $override into $base. Associative arrays are merged recursively;
-     * scalar values and lists in $override replace those in $base.
+     * scalar values and lists in $override replace those in $base. If a map
+     * in $override sets `class` or `component` (not null), the other key is
+     * removed from $base, because both name the component.
+     *
      * @param array<string, mixed> $base
      * @param array<string, mixed> $override
      * @return array<string, mixed>
      */
     private static function merge(array $base, array $override): array
     {
+        // `class` and `component` are synonyms: a later file that sets one
+        // of them replaces the other.
+        foreach (['class' => 'component', 'component' => 'class'] as $key => $synonym) {
+            if (isset($override[$key]) && !\array_key_exists($synonym, $override)) {
+                unset($base[$synonym]);
+            }
+        }
         foreach ($override as $key => $value) {
             if (
                 \is_array($value)
