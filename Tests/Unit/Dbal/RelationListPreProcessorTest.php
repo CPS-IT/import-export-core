@@ -18,6 +18,7 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Dbal;
 use CPSIT\ImportExportCore\Dbal\ConnectionRegistry;
 use CPSIT\ImportExportCore\Dbal\RelationListPreProcessor;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\IdMapping;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
@@ -65,6 +66,42 @@ class RelationListPreProcessorTest extends TestCase
         self::assertSame(['genre' => ''], $subject->process([]));
     }
 
+    public function testIgnoresAndReportsConditionOnLocalFieldOnce(): void
+    {
+        $subject = $this->createSubject(['localField' => 'uid_local', 'where' => ['uid_local' => 2, 'fieldname' => 'genre']]);
+
+        self::assertSame(['uid' => 1, 'genre' => ['5', '7']], $subject->process(['uid' => 1]));
+        $messages = $subject->getAndPurgeMessages();
+        self::assertCount(1, $messages);
+        self::assertSame(RelationListPreProcessor::WARNING_LOCAL_FIELD_CONDITION, $messages[0]->getId());
+        self::assertSame(Message::SEVERITY_WARNING, $messages[0]->getSeverity());
+        self::assertStringContainsString('The condition on "uid_local" in where for table "event_genre_mm" is ignored.', $messages[0]->getMessage());
+
+        self::assertSame(['uid' => 2, 'genre' => ['7']], $subject->process(['uid' => 2]));
+        self::assertSame([], $subject->getAndPurgeMessages());
+    }
+
+    public function testReportsConditionOnLocalFieldAgainAfterNewConfiguration(): void
+    {
+        $configuration = ['connection' => 'legacy', 'table' => 'event_genre_mm', 'targetField' => 'genre', 'where' => ['uid_local' => 2]];
+        $subject = $this->createSubject($configuration);
+        $subject->process(['uid' => 1]);
+        $subject->getAndPurgeMessages();
+
+        $subject->setConfiguration($configuration);
+        $subject->process(['uid' => 1]);
+
+        self::assertCount(1, $subject->getAndPurgeMessages());
+    }
+
+    public function testDoesNotReportConditionsOnOtherFields(): void
+    {
+        $subject = $this->createSubject(['localField' => 'uid_foreign', 'foreignField' => 'uid_local', 'where' => ['uid_local' => 1]]);
+
+        self::assertSame(['uid' => 7, 'genre' => ['1']], $subject->process(['uid' => 7]));
+        self::assertSame([], $subject->getAndPurgeMessages());
+    }
+
     public function testUsesOtherFields(): void
     {
         $subject = $this->createSubject(['idField' => 'id', 'localField' => 'uid_foreign', 'foreignField' => 'uid_local']);
@@ -83,6 +120,13 @@ class RelationListPreProcessorTest extends TestCase
         $record = $resolve->process($this->createSubject(['where' => ['fieldname' => 'genre'], 'separator' => ','])->process(['uid' => 1]));
 
         self::assertSame('50,70', $record['genre']);
+    }
+
+    public function testAcceptsConditionOnLocalField(): void
+    {
+        self::assertTrue(
+            (new RelationListPreProcessor($this->connections))->isConfigurationValid(['table' => 'mm', 'targetField' => 'genre', 'where' => ['uid_local' => 1]])
+        );
     }
 
     /**
