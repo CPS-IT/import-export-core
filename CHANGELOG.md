@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
-## Unreleased
+## 0.7.2 - 2026-12-03
 
 ### Fixed
 
@@ -15,6 +15,26 @@ a new minor version may contain breaking changes.
   them as finished without writing them. A checkpoint left by 0.7.0 or 0.7.1
   for a queue task is ignored and removed after the next successful run
   ([#142](https://github.com/CPS-IT/import-export-core/issues/142))
+* `DataTransferProcessor` clears the checkpoint of a task if a finisher
+  throws. The next run is a full run, as after a completed run, instead of
+  resuming and skipping records already written
+  ([#143](https://github.com/CPS-IT/import-export-core/issues/143))
+* `CleanPreProcessor`: `strip_emptytags` also removes empty elements with
+  single-quoted attributes, no longer empties a field whose start tag has many
+  attributes, and keeps the value if the regular expression fails
+  ([#145](https://github.com/CPS-IT/import-export-core/issues/145))
+* `EvaluateExpressionsPreProcessor` parses its expressions when the task is
+  created; syntax errors, unknown variables and unknown functions are reported
+  before the first record
+  ([#146](https://github.com/CPS-IT/import-export-core/issues/146))
+* `DataSourceCSV` reports duplicate column names in the header row as warning
+  1795200504 ([#148](https://github.com/CPS-IT/import-export-core/issues/148))
+* `ImplodeArrayPreProcessor`: a nested array is still joined as the text
+  `Array`, but without a PHP warning; warning 1796169600 is logged instead
+  ([#149](https://github.com/CPS-IT/import-export-core/issues/149))
+* `RelationListPreProcessor` reports a `where` condition on `localField`,
+  which is ignored, as warning 1794700031
+  ([#150](https://github.com/CPS-IT/import-export-core/issues/150))
 
 ## 0.7.1 - 2026-12-02
 
