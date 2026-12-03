@@ -38,6 +38,13 @@ documentation.
 | [#147](https://github.com/CPS-IT/import-export-core/issues/147) | `StringToTimePreProcessor` keeps the timestamp 0 instead of turning it into `null` (behaviour change) | |
 | [#144](https://github.com/CPS-IT/import-export-core/issues/144) | Count only records that `persist()` wrote; skipped duplicates counted separately | |
 | [#153](https://github.com/CPS-IT/import-export-core/issues/153) | Require `symfony/expression-language` 6.2 or newer | |
+| [#166](https://github.com/CPS-IT/import-export-core/issues/166) | Do not call `fail()` on a target and source that already committed (behaviour change, from #143) | |
+| [#167](https://github.com/CPS-IT/import-export-core/issues/167) | `TaskFailed` event for failed tasks, including finisher failures (from #143) | |
+| [#168](https://github.com/CPS-IT/import-export-core/issues/168) | A legacy finisher that returns `false` fails the task, or only a warning (to decide, from #143) | |
+| [#169](https://github.com/CPS-IT/import-export-core/issues/169) | `DataSourceCSV`: duplicate column names end the task with `strict: true` (to decide, from #148) | |
+| [#170](https://github.com/CPS-IT/import-export-core/issues/170) | `ImplodeArrayPreProcessor`: keep nested arrays or join only scalar values (to decide, from #149) | |
+| [#171](https://github.com/CPS-IT/import-export-core/issues/171) | `RelationListPreProcessor`: reject a `where` condition on `localField` (to decide, from #150) | |
+| [#172](https://github.com/CPS-IT/import-export-core/issues/172) | `DataSourceQueue`: release claimed items that were not processed after a failure (behaviour change, from #142) | |
 
 ## 0.9.0: components moved from the extension
 
