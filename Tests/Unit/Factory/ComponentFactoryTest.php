@@ -72,11 +72,65 @@ class ComponentFactoryTest extends TestCase
         self::assertInstanceOf(SetFieldPreProcessor::class, $component);
     }
 
-    public function testUsesDefaultClassIfComponentIsNull(): void
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function unsetClassAndComponentProvider(): array
+    {
+        return [
+            'both null' => [['class' => null, 'component' => null]],
+            'both empty' => [['class' => '', 'component' => '']],
+            'both false' => [['class' => false, 'component' => false]],
+            'class false' => [['class' => false]],
+            'component empty' => [['component' => '']],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    #[DataProvider('unsetClassAndComponentProvider')]
+    public function testUsesDefaultClassIfClassAndComponentAreUnset(array $settings): void
     {
         $this->registry->setDefault(DataSourceInterface::class, IdentifiableSource::class);
 
-        self::assertInstanceOf(IdentifiableSource::class, $this->subject->create(DataSourceInterface::class, ['component' => null]));
+        self::assertInstanceOf(IdentifiableSource::class, $this->subject->create(DataSourceInterface::class, $settings));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function oneOfClassAndComponentProvider(): array
+    {
+        return [
+            'class null' => [['class' => null, 'component' => 'source.array@1']],
+            'class empty' => [['class' => '', 'component' => 'source.array@1']],
+            'class false' => [['class' => false, 'component' => 'source.array@1']],
+            'component null' => [['class' => 'source.array@1', 'component' => null]],
+            'component empty' => [['class' => 'source.array@1', 'component' => '']],
+            'component false' => [['class' => 'source.array@1', 'component' => false]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    #[DataProvider('oneOfClassAndComponentProvider')]
+    public function testUsesTheKeyThatIsSet(array $settings): void
+    {
+        $this->registry->register(DataSourceInterface::class, 'source.array@1', IdentifiableSource::class);
+        $this->registry->setDefault(DataSourceInterface::class, StrictSource::class);
+
+        self::assertInstanceOf(IdentifiableSource::class, $this->subject->create(DataSourceInterface::class, $settings));
+    }
+
+    public function testCreatesDeprecatedComponentRegisteredWithIdentifier(): void
+    {
+        $this->registry->register(Pipeline\PreProcessorInterface::class, 'processor.set-field@1', SetFieldPreProcessor::class);
+
+        $component = $this->subject->create(Pipeline\PreProcessorInterface::class, ['component' => 'processor.set-field@1']);
+
+        self::assertInstanceOf(LegacyPreProcessorAdapter::class, $component);
     }
 
     public function testNamesTaskIfClassAndComponentAreSet(): void
@@ -171,7 +225,6 @@ class ComponentFactoryTest extends TestCase
         return [
             'class not a string' => [['class' => 1], 1794230011],
             'component not a string' => [['component' => 1], 1794230011],
-            'class and component' => [['class' => IdentifiableSource::class, 'component' => IdentifiableSource::class], ComponentFactory::CLASS_AND_COMPONENT_EXCEPTION_CODE],
             'config not an array' => [['class' => IdentifiableSource::class, 'config' => 'foo'], 1794230012],
             'identifier not a string' => [['class' => IdentifiableSource::class, 'identifier' => 1], 1794230013],
         ];
