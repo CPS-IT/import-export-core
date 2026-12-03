@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Tests\Unit\Processor;
 
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -88,6 +89,51 @@ final class ImplodeArrayPreProcessorTest extends TestCase
     public function testImplodesFields(array $fields, array $record, array $expected): void
     {
         self::assertSame($expected, self::process($fields, $record));
+    }
+
+    public function testLogsNoMessageForValidValues(): void
+    {
+        $subject = new ImplodeArrayPreProcessor();
+        $subject->setConfiguration(['fields' => ['foo' => []]]);
+        $subject->process(['foo' => ['a', 1, null]]);
+
+        self::assertSame([], $subject->getMessages());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array<mixed>, array<mixed>}>
+     */
+    public static function nestedArrayProvider(): iterable
+    {
+        yield 'nested array' => [
+            ['foo' => [], 'bar' => []],
+            ['foo' => ['a', ['b'], 'c'], 'bar' => ['d', 'e']],
+            ['foo' => 'a,Array,c', 'bar' => 'd,e'],
+        ];
+        yield 'nested array in child' => [
+            ['foo' => ['child' => 'tag']],
+            ['foo' => ['tag' => ['a', ['b']]]],
+            ['foo' => 'a,Array'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     * @param array<mixed> $record
+     * @param array<mixed> $expected
+     */
+    #[DataProvider('nestedArrayProvider')]
+    public function testJoinsNestedArrayAsTextAndLogsWarning(array $fields, array $record, array $expected): void
+    {
+        $subject = new ImplodeArrayPreProcessor();
+        $subject->setConfiguration(['fields' => $fields]);
+
+        self::assertSame($expected, $subject->process($record));
+        $messages = $subject->getMessages();
+        self::assertCount(1, $messages);
+        self::assertSame(ImplodeArrayPreProcessor::WARNING_NESTED_ARRAY, $messages[0]->getId());
+        self::assertSame(Message::SEVERITY_WARNING, $messages[0]->getSeverity());
+        self::assertStringContainsString('"foo"', $messages[0]->getMessage());
     }
 
     /**

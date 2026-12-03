@@ -17,13 +17,18 @@ namespace CPSIT\ImportExportCore\Processor;
 
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
+use CPSIT\ImportExportCore\LoggingInterface;
+use CPSIT\ImportExportCore\LoggingTrait;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
  * Joins the values of an array field to a string, e.g. a list read from XML.
  * With `child`, the array in that key of the field is joined; a string in that
  * key replaces the field. Keys are dropped. Fields that are missing or contain
- * no array (or no `child`) are kept.
+ * no array (or no `child`) are kept. A nested array is joined as the text
+ * `Array`, without a PHP warning, and warning 1796169600 is logged with the
+ * field name.
  *
  * Moved from ImplodeArray of t3import_export.
  *
@@ -33,9 +38,12 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *   - `child` (string): key of the array inside the field
  *   - `wrap` (string, default ','): separator
  */
-final class ImplodeArrayPreProcessor implements PreProcessorInterface, ConfigurableInterface
+final class ImplodeArrayPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait;
+    use LoggingTrait;
+
+    public const int WARNING_NESTED_ARRAY = 1796169600;
 
     private const string DEFAULT_SEPARATOR = ',';
 
@@ -80,11 +88,35 @@ final class ImplodeArrayPreProcessor implements PreProcessorInterface, Configura
                     continue;
                 }
             }
-            if (\is_array($value)) {
-                $record[$field] = implode($options['wrap'] ?? self::DEFAULT_SEPARATOR, $value);
+            if (!\is_array($value)) {
+                continue;
             }
+            if (self::hasNestedArray($value)) {
+                $this->logMessage(
+                    'Nested array',
+                    \sprintf('Field "%s" holds a nested array, which is joined as the text "Array".', $field),
+                    Message::SEVERITY_WARNING,
+                    self::WARNING_NESTED_ARRAY
+                );
+                $value = array_map(static fn (mixed $item): mixed => \is_array($item) ? 'Array' : $item, $value);
+            }
+            $record[$field] = implode($options['wrap'] ?? self::DEFAULT_SEPARATOR, $value);
         }
 
         return $record;
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private static function hasNestedArray(array $values): bool
+    {
+        foreach ($values as $value) {
+            if (\is_array($value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -278,7 +278,9 @@ Configuration:
 Joins the values of an array field to a string, e.g. a list read from XML.
 With `child`, the array in that key of the field is joined; a string in that
 key replaces the field. Keys are dropped. Fields that are missing or contain
-no array (or no `child`) are kept.
+no array (or no `child`) are kept. A nested array is joined as the text
+`Array`, without a PHP warning, and warning 1796169600 is logged with the
+field name.
 
 Moved from ImplodeArray of t3import_export.
 
