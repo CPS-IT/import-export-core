@@ -19,6 +19,8 @@ use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
 use CPSIT\ImportExportCore\Persistence\DataTargetQueue;
+use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
+use CPSIT\ImportExportCore\Pipeline\TaskContext;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\InMemoryQueueRepository;
 use CPSIT\ImportExportCore\Queue\QueueItem;
@@ -389,5 +391,36 @@ class QueueSourceAndTargetTest extends TestCase
 
         self::assertSame(1, $this->repository->count('news', QueueItemStatus::Failed));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    /**
+     * The items were completed before the finishers ran.
+     */
+    public function testItemsStayFinishedIfFinisherFails(): void
+    {
+        $this->repository->enqueue('news', ['id' => 1]);
+        $this->repository->enqueue('news', ['id' => 2]);
+        $task = new TransferTask();
+        $task->setIdentifier('drain');
+        $source = new DataSourceQueue($this->repository);
+        $source->setConfiguration(['identifier' => 'news']);
+        $task->setSource($source);
+        $task->setTarget(new InMemoryTarget());
+        $task->setFinishers([new class implements FinisherInterface {
+            public function finish(TaskContext $context): void
+            {
+                throw new \RuntimeException('Finisher broken', 1794800101);
+            }
+        }]);
+
+        try {
+            (new DataTransferProcessor())->process($task);
+            self::fail('Expected exception');
+        } catch (\RuntimeException $exception) {
+            self::assertSame(1794800101, $exception->getCode());
+        }
+
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Failed));
     }
 }
