@@ -76,9 +76,11 @@ under `archive/` (for example `archive/develop`).
 
 1. Create or pick a GitHub issue.
 2. Create a feature branch from the target branch.
-3. Make the change, including tests. Add an entry to `CHANGELOG.md`. For a
-   breaking change or a deprecation, also add an entry to `UPGRADE.md`
-   describing who is affected and how to migrate. A new or changed component
+3. Make the change, including tests. Do not edit `CHANGELOG.md`; propose
+   the entry in the pull request description instead (see the release steps
+   below). For a breaking change or a deprecation, add an entry to the
+   `Unreleased` section of `UPGRADE.md` describing who is affected and how to
+   migrate. A new or changed component
    documents its options in the class docblock (see
    [decision 1](Documentation/Decisions/0001-documentation.md)); run
    `composer docs:reference` afterwards.
@@ -107,10 +109,13 @@ Example: `[BUGFIX] Keep numeric keys when parsing YAML configuration`
   patch versions do not.
 * The package is published on Packagist; new tags are picked up automatically.
 * Release steps:
-  1. Update `CHANGELOG.md`, the heading of the `Unreleased` section in
-     `UPGRADE.md` (if there is one) and, if needed, the branch alias in
-     `composer.json` in a feature branch and merge it through a pull request
-     (commit tag `[RELEASE]`).
+  1. In a feature branch, add the section of the new version to
+     `CHANGELOG.md` with the entries proposed in the descriptions of the
+     merged pull requests, rename the `Unreleased` section in `UPGRADE.md`
+     (if there is one) and, if needed, update the branch alias in
+     `composer.json`. Merge it through a pull request (commit tag
+     `[RELEASE]`). Collecting the entries at release time avoids conflicts
+     between pull requests that are open at the same time.
   2. Tag the merge commit on `main` or on the support branch.
   3. Update the dependent extension (`cpsit/import-export-core` constraint in
      `t3import_export`) if it needs the new version.
