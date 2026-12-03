@@ -37,9 +37,12 @@ and lists replace the earlier value. Component lists keyed by position
 new ones.
 Lists without keys (`- class: ...`) are replaced as a whole.
 `class` and `component` are synonyms: if a later file sets one of them (not
-`null`) in a map, the other one is removed from the earlier value, e.g. a
-later `source: {component: source.acme.csv@1}` replaces an earlier
-`source: {class: ...}` instead of failing because both are set.
+`null`) in a component, the other one is removed from the earlier component,
+e.g. a later `source: {component: source.acme.csv@1}` replaces an earlier
+`source: {class: ...}` instead of failing because both are set. Components
+are `source`, `target` and the entries of the component lists of a task
+(`preProcessors.10` etc.). Options named `class` or `component` in `config`,
+and the `class` of a task, are merged like any other key.
 A map whose keys are exactly `0` to `n-1` in this order (e.g. only `0: ...`)
 counts as a list as well: in a later file it replaces the earlier value
 instead of being merged into it, and an earlier value with such keys is

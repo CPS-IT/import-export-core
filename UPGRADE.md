@@ -76,8 +76,10 @@ throws an `InvalidConfigurationException`
 (`ComponentFactory::CLASS_AND_COMPONENT_EXCEPTION_CODE`, 1794230049). The
 key `class` on the level of a task (class of the converted records) is not
 affected. `null`, `''` and `false` count as not set. When configuration files
-are merged, a later `class` or `component` (not `null`) removes the other
-key from the earlier value.
+are merged, a later `class` or `component` (not `null`) in a component
+(`source`, `target` or an entry of a component list of a task) removes the
+other key from the earlier component. Options in `config` and the `class` of
+a task are merged as before.
 
 **Migration**: remove keys `component` that are not meant as the component
 of the configuration.
