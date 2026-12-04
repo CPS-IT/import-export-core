@@ -39,7 +39,8 @@
                 "type": "string"
             },
             "default": [],
-            "minItems": 2
+            "minItems": 2,
+            "maxItems": 5
         },
         "rules": {
             "type": "array",
@@ -58,7 +59,9 @@
         },
         "tree": {
             "$ref": "#/$defs/tree",
-            "description": "A tree of labels."
+            "description": "A tree of labels.",
+            "minProperties": 2,
+            "maxProperties": 2
         },
         "disable": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"

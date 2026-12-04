@@ -64,7 +64,7 @@ Options (schema `source.database@1`):
   - map with `exists`: A row exists in a related table.
     - `exists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
       - `table` (string, required): Table name, optionally qualified by a schema (`schema.table`). Letters, digits and `_`, not starting with a digit.
-      - `match` (map, required, not empty): Column of the related table => column of the outer table; not empty. The rows match if the values are equal.
+      - `match` (map, required, not empty): Column of the related table => column of the outer table. The rows match if the values are equal.
       - `filter` (map): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
   - map with `notExists`: No row exists in a related table.
     - `notExists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
@@ -720,7 +720,7 @@ Options (schema `processor.value-rules@1`):
   - with `rule: fallback`: If `field` is empty, it gets the first non-empty value of the fields `from`.
     - `field` (string, required): Field to fill.
     - `from` (list of strings, required, not empty): Fields to take the value from, in order. Also for one field, a list is needed.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
       - `field` (string, required): Field whose value is tested.
       - `equals` (string, number, boolean or null): The value of `field` is `equals`, compared as strings as in `map`. `null` matches a missing field and `null`, nothing else.
       - `in` (list of strings, numbers, booleans or null): The value of `field` is one of the values, compared as in `equals`. An empty list never matches.
@@ -728,36 +728,36 @@ Options (schema `processor.value-rules@1`):
   - with `rule: default`: If `field` is empty, it gets `value`.
     - `field` (string, required): Field to fill.
     - `value` (string, number, boolean or null, required): The default value.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: copy`: `field` gets the value of `from`; an existing value is replaced.
     - `field` (string, required): Target field.
     - `from` (string, required): Source field.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: rename`: `field` gets the value of `from`, and `from` is removed.
     - `field` (string, required): New field name.
     - `from` (string, required): Old field name.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: map`: `field` gets `values[current value]`, compared as strings (`5` and `'5'` are the same, `true` is `'1'`). Unmapped values are kept, or replaced by `otherwise` if it is given.
     - `field` (string, required): Field to map.
     - `values` (map, required, not empty): The mapping, value => new value. The new values must be scalar or `null`.
     - `otherwise` (string, number, boolean or null): Value for values without mapping; `otherwise: null` sets them to `null`.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: remove`: The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of a list, e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.
     - `fields` (list of strings, required, not empty): The fields or paths to remove.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: trim`: Whitespace around the string in `field` is removed.
     - `field` (string, required): Field to trim.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: wrap`: A non-empty value of `field` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped.
     - `field` (string, required): Field to wrap.
     - `prefix` (string, default `''`): Text before the value.
     - `suffix` (string, default `''`): Text after the value.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: join`: `field` gets the non-empty values of the fields `from`, joined by `separator`.
     - `field` (string, required): Target field.
     - `from` (list of strings, required, not empty): Fields to join, in order.
     - `separator` (string, default `' '`): Text between the values.
-    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:

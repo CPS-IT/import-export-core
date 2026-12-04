@@ -41,7 +41,7 @@ class SchemaOptionRendererTest extends TestCase
                 - `url` (string): URL of the file, e.g. over HTTPS.
                 - `mode` (string, default `fast`): Speed. Values: `fast`, `slow`.
                 - `limit` (integer or null, default `10`, minimum 1, maximum 100): Example: `5`.
-                - `keys` (list of strings, default `[]`, at least 2 items)
+                - `keys` (list of strings, default `[]`, at least 2 items, at most 5 items)
                 - `rules` (list of maps, required): The rules.
                   - `rule` (string, required): Type of the rule. Values: `copy`, `drop`.
                   - with `rule: copy`: Copies `from` into `field`.
@@ -57,7 +57,7 @@ class SchemaOptionRendererTest extends TestCase
                     - `field` (string)
                     - `when` (map): A condition.
                 - `fields` (map, not empty): Field => condition.
-                - `tree` (map): A tree of labels.
+                - `tree` (map, exactly 2 keys): A tree of labels.
                   - any key except the ones below (string or map)
                     - string: A leaf.
                     - map: Label => node.

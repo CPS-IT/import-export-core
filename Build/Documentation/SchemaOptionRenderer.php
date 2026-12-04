@@ -225,8 +225,8 @@ final class SchemaOptionRenderer
     }
 
     /**
-     * Size and range constraints: `minItems`, `minProperties`, `minimum`
-     * and `maximum`. Other keywords are not shown, see
+     * Size and range constraints: `minItems`, `maxItems`, `minProperties`,
+     * `maxProperties`, `minimum` and `maximum`. Other keywords are not shown, see
      * Documentation/Developer/Components.md#documenting-options.
      *
      * @param array<string, mixed> $node
@@ -235,9 +235,18 @@ final class SchemaOptionRenderer
     private function describeConstraints(array $node): array
     {
         $constraints = [];
-        foreach (['minItems' => 'items', 'minProperties' => 'keys'] as $keyword => $unit) {
-            if (\is_int($node[$keyword] ?? null) && $node[$keyword] > 0) {
-                $constraints[] = $node[$keyword] === 1 ? 'not empty' : 'at least ' . $node[$keyword] . ' ' . $unit;
+        foreach (['Items' => 'items', 'Properties' => 'keys'] as $suffix => $unit) {
+            $min = \is_int($node['min' . $suffix] ?? null) && $node['min' . $suffix] > 0 ? $node['min' . $suffix] : null;
+            $max = \is_int($node['max' . $suffix] ?? null) ? $node['max' . $suffix] : null;
+            if ($min !== null && $min === $max) {
+                $constraints[] = 'exactly ' . $min . ' ' . $unit;
+                continue;
+            }
+            if ($min !== null) {
+                $constraints[] = $min === 1 ? 'not empty' : 'at least ' . $min . ' ' . $unit;
+            }
+            if ($max !== null) {
+                $constraints[] = 'at most ' . $max . ' ' . $unit;
             }
         }
         foreach (['minimum', 'maximum'] as $keyword) {

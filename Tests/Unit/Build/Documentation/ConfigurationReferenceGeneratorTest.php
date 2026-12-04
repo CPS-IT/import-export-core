@@ -114,6 +114,22 @@ class ConfigurationReferenceGeneratorTest extends TestCase
         self::assertStringNotContainsString('NoComponent', $reference);
     }
 
+    public function testTakesOptionsFromFirstIdentifierThatIsNotDeprecated(): void
+    {
+        self::assertStringContainsString(
+            'Options (schema `processor.acme.valid@2`):',
+            $this->subject->generate([ValidPreProcessor::class])
+        );
+    }
+
+    public function testTakesOptionsFromFirstIdentifierIfAllAreDeprecated(): void
+    {
+        self::assertStringContainsString(
+            'Options (schema `source.acme.nothing@1`):',
+            $this->subject->generate([SourceWithoutOptions::class])
+        );
+    }
+
     public function testThrowsExceptionForInvalidComponents(): void
     {
         $this->expectException(\UnexpectedValueException::class);
