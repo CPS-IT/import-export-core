@@ -65,6 +65,43 @@ protected function run(TransferTaskInterface $task, DataTargetInterface $target,
 }
 ```
 
+### A legacy finisher returning `false` fails the task
+
+Issue: [#168](https://github.com/CPS-IT/import-export-core/issues/168)
+
+**Affects**: finishers implementing the deprecated
+`Component\Finisher\FinisherInterface` whose `process()` returns `false`.
+
+**Change**: `LegacyFinisherAdapter` throws an
+`Exception\LegacyFinisherFailedException`
+(`LegacyFinisherFailedException::CODE`, 1794800004) if `process()` returns
+`false`. The task fails as if the finisher had thrown: the finishers after it
+do not run, the checkpoint is cleared, `TaskFinished` is not dispatched and
+the exception is passed on to the caller. Before, the bool was ignored and
+the task succeeded. Messages logged by a finisher are now added to the
+result also if it fails.
+
+**Migration**: return `true` from finishers that should not fail the task,
+e.g. if `false` only meant "nothing to do". Better, migrate the finisher to
+`Pipeline\FinisherInterface` (see `Documentation/Developer/Legacy.md`) and
+throw an exception to fail the task:
+
+```php
+// before
+public function process(array $configuration, array &$records, array|object &$result): bool
+{
+    return $this->notify();
+}
+
+// now: false fails the task; return true if it should not
+public function process(array $configuration, array &$records, array|object &$result): bool
+{
+    $this->notify();
+
+    return true;
+}
+```
+
 ### `ComponentRegistry::register()` no longer overwrites a name
 
 Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)

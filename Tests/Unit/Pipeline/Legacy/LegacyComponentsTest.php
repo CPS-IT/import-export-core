@@ -17,6 +17,7 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Pipeline\Legacy;
 
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
+use CPSIT\ImportExportCore\Exception\LegacyFinisherFailedException;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Pipeline\ConverterInterface;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyComponents;
@@ -31,6 +32,7 @@ use CPSIT\ImportExportCore\State\Checkpoint;
 use CPSIT\ImportExportCore\State\NullCheckpointStore;
 use CPSIT\ImportExportCore\State\NullIdMap;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\AppendingInitializer;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\FalseReturningFinisher;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\FieldPreProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\MarkingPostProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ObjectConverter;
@@ -123,6 +125,17 @@ class LegacyComponentsTest extends TestCase
 
         self::assertSame([], $component->records);
         self::assertSame($result, $component->result);
+    }
+
+    public function testFinisherAdapterThrowsIfFinisherReturnsFalse(): void
+    {
+        $component = new FalseReturningFinisher();
+
+        $this->expectException(LegacyFinisherFailedException::class);
+        $this->expectExceptionCode(LegacyFinisherFailedException::CODE);
+        $this->expectExceptionMessage(FalseReturningFinisher::class);
+
+        (new LegacyFinisherAdapter($component))->finish(self::context(new TaskResult()));
     }
 
     private static function context(TaskResult $result): TaskContext

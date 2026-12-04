@@ -21,6 +21,7 @@ use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Event\TaskFailed;
 use CPSIT\ImportExportCore\Event\TaskFinished;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
+use CPSIT\ImportExportCore\Exception\LegacyFinisherFailedException;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
@@ -34,7 +35,9 @@ use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Checkpoint;
 use CPSIT\ImportExportCore\State\CheckpointStoreInterface;
 use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\FalseReturningFinisher;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RecordingEventDispatcher;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RecordingFinisher;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
@@ -755,5 +758,34 @@ class DataTransferProcessorFailureTest extends TestCase
             ['event:TaskStarted', 'event:BatchProcessed', 'target persistAll', 'source complete', 'event:TaskFailed'],
             $this->log
         );
+    }
+
+    /**
+     * A legacy finisher returning `false` fails the task like a finisher that
+     * throws: the finishers after it do not run, the checkpoint is cleared,
+     * `TaskFailed` is dispatched and its messages are kept.
+     */
+    public function testLegacyFinisherReturningFalseFailsTask(): void
+    {
+        $task = $this->createTask($this->createSource(), $this->createTarget());
+        $nextFinisher = new RecordingFinisher($this->log);
+        $task->setFinishers([new FalseReturningFinisher($this->log), $nextFinisher]);
+        $checkpoints = new InMemoryCheckpointStore();
+        $checkpoints->save(new Checkpoint('task', 1, 0));
+        $dispatcher = new RecordingEventDispatcher();
+        $result = new TaskResult();
+
+        try {
+            (new DataTransferProcessor(eventDispatcher: $dispatcher, checkpointStore: $checkpoints))->process($task, $result);
+            self::fail('The task should fail.');
+        } catch (LegacyFinisherFailedException $exception) {
+            self::assertSame(LegacyFinisherFailedException::CODE, $exception->getCode());
+        }
+
+        self::assertSame(['target persistAll', 'source complete', 'false finisher'], $this->log);
+        self::assertSame(0, $nextFinisher->calls);
+        self::assertTrue($checkpoints->get('task')->isInitial());
+        self::assertSame(['event:TaskStarted', 'event:BatchProcessed', 'event:TaskFailed'], $dispatcher->log);
+        self::assertTrue($result->hasMessageWithId(1794800901));
     }
 }

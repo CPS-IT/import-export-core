@@ -735,13 +735,20 @@ class DataTransferProcessor implements TransferProcessorInterface
         return $convertedRecord;
     }
 
+    /**
+     * Messages of a finisher are gathered also if it throws, e.g. the reason
+     * why a legacy finisher returned `false`.
+     */
     protected function processFinishers(TransferTaskInterface $task, TaskContext $context): void
     {
         foreach ($task->getFinishers() as $finisher) {
-            if (!$this->isDisabled($finisher, [], $context->result)) {
-                $finisher->finish($context);
+            try {
+                if (!$this->isDisabled($finisher, [], $context->result)) {
+                    $finisher->finish($context);
+                }
+            } finally {
+                $this->gatherMessages($finisher, $context->result);
             }
-            $this->gatherMessages($finisher, $context->result);
         }
     }
 
