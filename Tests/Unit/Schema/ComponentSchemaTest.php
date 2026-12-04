@@ -15,29 +15,14 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Tests\Unit\Schema;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\Dbal\ConnectionProviderInterface;
 use CPSIT\ImportExportCore\Dbal\DataSourceDBAL;
 use CPSIT\ImportExportCore\Dbal\DataTargetDBAL;
 use CPSIT\ImportExportCore\Dbal\RelationListPreProcessor;
-use CPSIT\ImportExportCore\File\DataSourceCSV;
-use CPSIT\ImportExportCore\File\DataSourceXML;
-use CPSIT\ImportExportCore\File\DataTargetCSV;
-use CPSIT\ImportExportCore\File\ValidateXMLFinisher;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
 use CPSIT\ImportExportCore\Persistence\DataTargetQueue;
-use CPSIT\ImportExportCore\Persistence\NullDataSource;
-use CPSIT\ImportExportCore\Persistence\NullDataTarget;
-use CPSIT\ImportExportCore\Processor\AddArraysPreProcessor;
-use CPSIT\ImportExportCore\Processor\CleanPreProcessor;
-use CPSIT\ImportExportCore\Processor\EvaluateExpressionsPreProcessor;
-use CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor;
-use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
-use CPSIT\ImportExportCore\Processor\StringToTimePreProcessor;
-use CPSIT\ImportExportCore\Processor\UnsetEmptyFieldsPreProcessor;
-use CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor;
-use CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor;
-use CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor;
 use CPSIT\ImportExportCore\Queue\InMemoryQueueRepository;
 use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
@@ -60,43 +45,13 @@ use Symfony\Component\Yaml\Yaml;
 class ComponentSchemaTest extends TestCase
 {
     private const string SCHEMA_DIRECTORY = __DIR__ . '/../../../Resources/Schema';
+    private const string CLASSES_DIRECTORY = __DIR__ . '/../../../Classes';
+    private const string CLASSES_NAMESPACE = 'CPSIT\\ImportExportCore\\';
     private const string DOCUMENTATION_DIRECTORY = __DIR__ . '/../../../Documentation/Configuration';
     private const string META_SCHEMA_DIRECTORY = __DIR__ . '/Fixtures/json-schema-2020-12';
     private const string META_SCHEMA_ID = 'https://json-schema.org/draft/2020-12/';
     private const string COMPONENT_ID_PREFIX = 'urn:cpsit:import-export:component:';
     private const string BASE_SUFFIX = '.base';
-
-    /**
-     * Identifiers of the core components and their classes.
-     *
-     * @todo take the identifiers from the `AsComponent` attributes (#133)
-     */
-    private const array COMPONENTS = [
-        'source.database@1' => DataSourceDBAL::class,
-        'source.csv@1' => DataSourceCSV::class,
-        'source.xml@1' => DataSourceXML::class,
-        'source.queue@1' => DataSourceQueue::class,
-        'source.null@1' => NullDataSource::class,
-        'filter.unchanged@1' => UnchangedRecordFilter::class,
-        'processor.target-id@1' => TargetIdPreProcessor::class,
-        'processor.resolve-reference@1' => ResolveReferencePreProcessor::class,
-        'processor.relation-list@1' => RelationListPreProcessor::class,
-        'processor.set-values@1' => SetValuesPreProcessor::class,
-        'processor.value-rules@1' => ValueRulesPreProcessor::class,
-        'processor.clean@1' => CleanPreProcessor::class,
-        'processor.unset-empty@1' => UnsetEmptyFieldsPreProcessor::class,
-        'processor.string-to-time@1' => StringToTimePreProcessor::class,
-        'processor.implode-array@1' => ImplodeArrayPreProcessor::class,
-        'processor.add-arrays@1' => AddArraysPreProcessor::class,
-        'processor.evaluate-expressions@1' => EvaluateExpressionsPreProcessor::class,
-        'processor.validate-xml@1' => ValidateXMLPreProcessor::class,
-        'processor.xml-mapper@1' => XMLMapperPreProcessor::class,
-        'target.database@1' => DataTargetDBAL::class,
-        'target.csv@1' => DataTargetCSV::class,
-        'target.queue@1' => DataTargetQueue::class,
-        'target.null@1' => NullDataTarget::class,
-        'finisher.validate-xml@1' => ValidateXMLFinisher::class,
-    ];
 
     /**
      * Keywords of JSON Schema 2020-12 used in the schemas. Anything else,
@@ -128,6 +83,11 @@ class ComponentSchemaTest extends TestCase
     private static ?Validator $validator = null;
 
     /**
+     * @var array<string, class-string>|null
+     */
+    private static ?array $components = null;
+
+    /**
      * @return iterable<string, array{string}>
      */
     public static function schemaFileProvider(): iterable
@@ -142,7 +102,7 @@ class ComponentSchemaTest extends TestCase
      */
     public static function componentProvider(): iterable
     {
-        foreach (array_keys(self::COMPONENTS) as $identifier) {
+        foreach (array_keys(self::components()) as $identifier) {
             yield $identifier => [$identifier];
         }
     }
@@ -180,21 +140,37 @@ class ComponentSchemaTest extends TestCase
         }
     }
 
-    public function testThereIsAClosedAndABaseSchemaPerComponentAndNoOtherSchema(): void
+    public function testCoreHasAttributedComponents(): void
     {
-        $expected = ['common.v1.json'];
-        foreach (array_keys(self::COMPONENTS) as $identifier) {
-            $expected[] = 'components/' . $identifier . '.json';
-            $expected[] = 'components/' . $identifier . self::BASE_SUFFIX . '.json';
-        }
-        $actual = array_map(
-            static fn (string $file): string => substr($file, \strlen(self::SCHEMA_DIRECTORY) + 1),
-            self::schemaFiles()
-        );
-        sort($expected);
-        sort($actual);
+        self::assertNotEmpty(self::components());
+    }
 
-        self::assertSame($expected, $actual);
+    #[DataProvider('componentProvider')]
+    public function testAttributedComponentHasAClosedAndABaseSchema(string $identifier): void
+    {
+        foreach (['', self::BASE_SUFFIX] as $suffix) {
+            self::assertFileExists(
+                self::SCHEMA_DIRECTORY . '/components/' . $identifier . $suffix . '.json',
+                \sprintf('#[AsComponent(\'%s\')] on %s has no schema', $identifier, self::components()[$identifier])
+            );
+        }
+    }
+
+    #[DataProvider('schemaFileProvider')]
+    public function testSchemaBelongsToAnAttributedComponentAndHasItsIdentifierAsId(string $file): void
+    {
+        $name = substr($file, \strlen(self::SCHEMA_DIRECTORY) + 1, -5);
+        if ($name === 'common.v1') {
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+        self::assertStringStartsWith('components/', $name, 'schema outside of components/');
+        $name = substr($name, \strlen('components/'));
+        $identifier = str_ends_with($name, self::BASE_SUFFIX) ? substr($name, 0, -\strlen(self::BASE_SUFFIX)) : $name;
+
+        self::assertArrayHasKey($identifier, self::components(), \sprintf('no class with #[AsComponent(\'%s\')] in Classes/', $identifier));
+        self::assertSame(self::COMPONENT_ID_PREFIX . $name, self::readJson($file)->{'$id'} ?? null);
     }
 
     #[DataProvider('componentProvider')]
@@ -215,7 +191,7 @@ class ComponentSchemaTest extends TestCase
         self::assertObjectNotHasProperty('additionalProperties', $base);
         self::assertObjectNotHasProperty('unevaluatedProperties', $base);
         self::assertIsString($base->description);
-        self::assertStringContainsString('`' . self::COMPONENTS[$identifier] . '`', $base->description);
+        self::assertStringContainsString('`' . self::components()[$identifier] . '`', $base->description);
     }
 
     #[DataProvider('componentProvider')]
@@ -439,7 +415,7 @@ class ComponentSchemaTest extends TestCase
      */
     public function testConfigurationsInTheDocumentationAreValid(): void
     {
-        $identifiers = array_flip(self::COMPONENTS);
+        $identifiers = array_flip(self::components());
         $checked = [];
         foreach (self::documentationExamples() as $location => $yaml) {
             foreach (self::componentEntries($yaml) as $entry) {
@@ -447,7 +423,7 @@ class ComponentSchemaTest extends TestCase
                 if (!\is_string($name)) {
                     continue;
                 }
-                $identifier = isset(self::COMPONENTS[$name]) ? $name : $identifiers[$name] ?? null;
+                $identifier = isset(self::components()[$name]) ? $name : $identifiers[$name] ?? null;
                 if ($identifier === null) {
                     continue;
                 }
@@ -462,12 +438,12 @@ class ComponentSchemaTest extends TestCase
             }
         }
 
-        self::assertSame([], array_values(array_diff(array_keys(self::COMPONENTS), array_keys($checked))), 'components without example in the documentation');
+        self::assertSame([], array_values(array_diff(array_keys(self::components()), array_keys($checked))), 'components without example in the documentation');
     }
 
     private function isAcceptedByComponent(string $identifier, mixed $configuration): bool
     {
-        $component = match (self::COMPONENTS[$identifier]) {
+        $component = match (self::components()[$identifier]) {
             DataSourceDBAL::class => new DataSourceDBAL($this->createStub(ConnectionProviderInterface::class)),
             DataTargetDBAL::class => new DataTargetDBAL($this->createStub(ConnectionProviderInterface::class)),
             RelationListPreProcessor::class => new RelationListPreProcessor($this->createStub(ConnectionProviderInterface::class)),
@@ -476,7 +452,7 @@ class ComponentSchemaTest extends TestCase
             UnchangedRecordFilter::class => new UnchangedRecordFilter(new InMemoryIdMap()),
             DataSourceQueue::class => new DataSourceQueue(new InMemoryQueueRepository()),
             DataTargetQueue::class => new DataTargetQueue(new InMemoryQueueRepository()),
-            default => new (self::COMPONENTS[$identifier])(),
+            default => new (self::components()[$identifier])(),
         };
         if (!$component instanceof ConfigurableInterface) {
             // components without options accept any configuration
@@ -518,6 +494,37 @@ class ComponentSchemaTest extends TestCase
         }
 
         return self::$validator = $validator;
+    }
+
+    /**
+     * Identifiers declared with `#[AsComponent]` on the classes in Classes/,
+     * and their classes
+     *
+     * @return array<string, class-string>
+     */
+    private static function components(): array
+    {
+        if (self::$components !== null) {
+            return self::$components;
+        }
+        $components = [];
+        $directory = (string)realpath(self::CLASSES_DIRECTORY);
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
+            $className = self::CLASSES_NAMESPACE . str_replace('/', '\\', substr($file->getPathname(), \strlen($directory) + 1, -4));
+            if (!class_exists($className)) {
+                continue;
+            }
+            foreach ((new \ReflectionClass($className))->getAttributes(AsComponent::class) as $attribute) {
+                $components[$attribute->newInstance()->identifier] = $className;
+            }
+        }
+        ksort($components);
+
+        return self::$components = $components;
     }
 
     /**
