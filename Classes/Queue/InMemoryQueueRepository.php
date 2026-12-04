@@ -18,7 +18,7 @@ namespace CPSIT\ImportExportCore\Queue;
 /**
  * Keeps the queue in memory, e.g. for tests or transfers within one process.
  */
-final class InMemoryQueueRepository implements ClaimAwareQueueRepositoryInterface
+final class InMemoryQueueRepository implements ClaimReleasingQueueRepositoryInterface
 {
     /**
      * @var array<string, array<string, QueueItem>> queue => id => item
@@ -87,6 +87,17 @@ final class InMemoryQueueRepository implements ClaimAwareQueueRepositoryInterfac
         return $this->setClaimedStatus($item, QueueItemStatus::Finished);
     }
 
+    public function releaseClaimed(QueueItem $item): bool
+    {
+        $stored = $this->getClaimed($item);
+        if ($stored === null) {
+            return false;
+        }
+        $this->store($stored->withStatus(QueueItemStatus::New, new \DateTimeImmutable())->withClaimToken(''));
+
+        return true;
+    }
+
     public function release(string $queue): int
     {
         $released = 0;
@@ -114,17 +125,31 @@ final class InMemoryQueueRepository implements ClaimAwareQueueRepositoryInterfac
 
     private function setClaimedStatus(QueueItem $item, QueueItemStatus $status): bool
     {
+        $stored = $this->getClaimed($item);
+        if ($stored === null) {
+            return false;
+        }
+        $this->store($stored->withStatus($status, new \DateTimeImmutable()));
+
+        return true;
+    }
+
+    /**
+     * Returns the stored item if it is still in processing with the claim
+     * token of `$item`.
+     */
+    private function getClaimed(QueueItem $item): ?QueueItem
+    {
         $stored = $this->items[$item->queue][$item->id] ?? null;
         if ($stored === null
             || $item->claimToken === ''
             || $stored->status !== QueueItemStatus::Processing
             || $stored->claimToken !== $item->claimToken
         ) {
-            return false;
+            return null;
         }
-        $this->store($stored->withStatus($status, new \DateTimeImmutable()));
 
-        return true;
+        return $stored;
     }
 
     private function setStatus(QueueItem $item, QueueItemStatus $status): void

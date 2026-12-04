@@ -16,6 +16,7 @@ Optional interfaces:
 |---|---|
 | `ResumableSourceInterface` | `getCursor()` returns the position after the last record yielded, `resumeFrom($cursor)` makes the next `getRecords()` start there. The processor stores the cursor in the checkpoint after each batch, see [State](State.md#checkpoints). |
 | `CompletableSourceInterface` | `complete($result)` is called after `persistAll()` of the target, before the finishers, e.g. to mark read items as done. It is not called if processing fails. |
+| `BatchCompletableSourceInterface` | `completeBatch($recordCount, $result)` is called after each batch that a batch aware target wrote (after `flushBatch()`, the ID mappings of the batch and `BatchProcessed`, before the checkpoint), with the number of records of the batch: the next `$recordCount` records the source returned in this run that were not part of an earlier batch, including skipped records. Not called for targets that are not batch aware, for records passed with `withQueue()` or read in advance with `buildQueue()`, and in runs that skip records for a checkpoint. |
 | `FailureAwareInterface` | `fail($error)` is called if the task fails, see [Failed tasks](#failed-tasks). |
 
 ## Data targets
@@ -93,7 +94,7 @@ result do not see it.
 | Class | `fail()` |
 |---|---|
 | `Dbal\DataTargetDBAL` | rolls back the transaction of the current batch; earlier batches stay committed |
-| `Persistence\DataSourceQueue` | marks all items claimed in the run and not finished as failed: also those not read yet and those of batches the target already committed. With a `ClaimAwareQueueRepositoryInterface`, only items still claimed by the run are changed. Enqueue them again with `$requeue = true` to process them again |
+| `Persistence\DataSourceQueue` | marks the items read and not finished as failed: the batch that failed, or all items read in the run if the target is not batch aware. Items of batches a batch aware target wrote are already finished. Items claimed but not read yet are released (back to new, without claim token) if the repository implements `ClaimReleasingQueueRepositoryInterface`, otherwise marked as failed too. With a `ClaimAwareQueueRepositoryInterface`, only items still claimed by the run are changed. Enqueue failed items again with `$requeue = true` to process them again |
 
 ## Files
 
@@ -253,12 +254,47 @@ token (`QueueItem::$claimToken`), and `completeClaimed($item)` and
 `failClaimed($item)` mark an item as finished or failed only while it is still
 in processing with that token. They return whether the item was changed.
 
-`DataSourceQueue` claims the items it reads and marks them finished in
-`complete()`. If a task fails before `complete()` returned, it marks all of
-them as failed in `fail()`, also items not read yet and items of batches the
-target already committed. If a finisher fails, the items stay finished.
-If the repository implements `ClaimAwareQueueRepositoryInterface`, both
-change only items still claimed by the run: items released and claimed again
+Both also implement `Queue\ClaimReleasingQueueRepositoryInterface`, which
+extends it: `releaseClaimed($item)` sets an item back to new and removes its
+claim token, again only while it is in processing with the token of `$item`.
+Unlike `release($queue)`, it does not touch items claimed by other runs.
+Applications that register their own queue repository in a container built
+with `CoreServices` should alias `ClaimReleasingQueueRepositoryInterface`
+(and `ClaimAwareQueueRepositoryInterface`) to it as well; otherwise these
+interfaces resolve to the placeholder `UnconfiguredQueueRepository`, which
+throws when used.
+
+`DataSourceQueue` claims up to `limit` items when the processor requests the
+first record and returns their records one by one. An item counts as read
+when its record was returned; the processor reads only as many records as
+it needs for the current batch, so items of later batches are not read yet
+(records read in advance with `buildQueue()` are all read).
+
+* After each batch that a batch aware target wrote, the processor calls
+  `completeBatch()`, and the items of that batch are marked as finished. If
+  recording the ID mappings after `flushBatch()` fails, `completeBatch()` is
+  not called and the written batch is marked as failed; this is
+  conservative: enqueued again with `$requeue = true`, its records are
+  written again.
+* `complete()` marks all remaining claimed items as finished. If a finisher
+  fails afterwards, the items stay finished. If `complete()` itself throws,
+  only the source is told (`fail()`), and the items not finished yet are
+  marked as failed although the target committed them; enqueuing them again
+  writes them again.
+* If a task fails, `fail()` marks the items read and not finished as
+  failed: the batch that failed, or all items read in the run if the target
+  is not batch aware (it may hold the records until `persistAll()`). Items
+  claimed but not read yet are released with `releaseClaimed()` first, so
+  that the next run claims them again. If the repository does not implement
+  `ClaimReleasingQueueRepositoryInterface`, they are marked as failed too.
+  If releasing or failing an item throws, the exception is passed on and
+  the remaining items stay in processing until `release()` is called.
+* Only items claimed by `getRecords()` of `DataSourceQueue` are released.
+  Items a subclass adds to the protected `$claimed` itself are treated as
+  read and marked as failed, as in 0.7.
+
+If the repository implements `ClaimAwareQueueRepositoryInterface`, all of
+these change only items still claimed by the run: items released and claimed again
 by another run, or finished or failed in the meantime, are not changed, and
 items that no longer exist are skipped without an exception. An item released
 or enqueued again with `$requeue = true` while the run processes it stays new

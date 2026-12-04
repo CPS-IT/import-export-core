@@ -33,6 +33,7 @@ use CPSIT\ImportExportCore\IdentifiableInterface;
 use CPSIT\ImportExportCore\LoggingInterface;
 use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
+use CPSIT\ImportExportCore\Persistence\BatchCompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
@@ -96,6 +97,12 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * mapping from source ID to target ID is recorded with the checksum of the
  * pre-processed record (`IdMapping::recordChecksum()`, without
  * `sourceIdField` and `targetIdField`).
+ *
+ * After each batch, sources implementing `BatchCompletableSourceInterface`
+ * get `completeBatch()` with the number of records of the batch, if the
+ * target is batch aware, the records were read from the source in this run
+ * (not passed with `withQueue()` or read in advance with `buildQueue()`) and
+ * no records are skipped for a checkpoint.
  *
  * If an exception ends a task, the target and then the source get `fail()` if
  * they implement `FailureAwareInterface` and did not commit yet, before the
@@ -328,7 +335,8 @@ class DataTransferProcessor implements TransferProcessorInterface
         $checkpoint = $useCheckpoint ? $this->checkpointStore->get($key) : new Checkpoint($key);
         $resumableSource = null;
         $skip = $checkpoint->recordsProcessed;
-        if (\array_key_exists($key, $this->queue)) {
+        $readInAdvance = \array_key_exists($key, $this->queue);
+        if ($readInAdvance) {
             $records = $this->queue[$key];
             unset($this->queue[$key]);
         } else {
@@ -341,6 +349,8 @@ class DataTransferProcessor implements TransferProcessorInterface
             }
             $records = $this->readRecords($task);
         }
+        $batchCompletableSource = !$readInAdvance && $skip === 0 && $target instanceof BatchAwareInterface
+            && $source instanceof BatchCompletableSourceInterface ? $source : null;
 
         $context = new TaskContext($key, $task, $result, $this->idMap, $this->checkpointStore, $checkpoint);
         $this->eventDispatcher->dispatch(new TaskStarted($task, $key));
@@ -357,6 +367,7 @@ class DataTransferProcessor implements TransferProcessorInterface
             $batch[] = $record;
             if (\count($batch) >= $this->batchSize) {
                 $this->processBatch($batch, ++$batchNumber, $task, $key, $target, $result);
+                $batchCompletableSource?->completeBatch(\count($batch), $result);
                 $recordCount += \count($batch);
                 $batch = [];
                 if ($useCheckpoint) {
@@ -366,6 +377,7 @@ class DataTransferProcessor implements TransferProcessorInterface
         }
         if ($batch !== []) {
             $this->processBatch($batch, ++$batchNumber, $task, $key, $target, $result);
+            $batchCompletableSource?->completeBatch(\count($batch), $result);
             $recordCount += \count($batch);
             if ($useCheckpoint) {
                 $this->saveCheckpoint($key, $batchNumber, $checkpoint->recordsProcessed + $recordCount, $target, $resumableSource);

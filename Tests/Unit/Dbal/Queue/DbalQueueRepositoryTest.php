@@ -230,6 +230,45 @@ class DbalQueueRepositoryTest extends TestCase
         self::assertSame(1, $this->subject->count('news', QueueItemStatus::Processing));
     }
 
+    public function testReleaseClaimedReleasesItemsOfTheClaimOnly(): void
+    {
+        $this->subject->enqueue('news', ['id' => 1]);
+        $this->subject->enqueue('news', ['id' => 2]);
+        $this->subject->enqueue('news', ['id' => 3]);
+        [$released, $finished, $claimed] = $this->subject->claim('news', 3);
+        $this->subject->complete($finished);
+        $this->subject->release('news');
+        [$reclaimed] = $this->subject->claim('news', 1);
+
+        self::assertFalse($this->subject->releaseClaimed($released));
+        self::assertFalse($this->subject->releaseClaimed($finished));
+        self::assertFalse($this->subject->releaseClaimed($claimed));
+        self::assertTrue($this->subject->releaseClaimed($reclaimed));
+        self::assertFalse($this->subject->releaseClaimed($reclaimed));
+
+        self::assertSame(2, $this->subject->count('news', QueueItemStatus::New));
+        self::assertSame(1, $this->subject->count('news', QueueItemStatus::Finished));
+        self::assertSame(0, $this->subject->count('news', QueueItemStatus::Processing));
+        self::assertSame(
+            ['', ''],
+            $this->connection->fetchFirstColumn('SELECT claim_token FROM import_export_queue_item WHERE status = 0 ORDER BY id')
+        );
+        $items = $this->subject->claim('news', 3);
+        self::assertSame([['id' => 1], ['id' => 3]], array_map(static fn (QueueItem $item): array => $item->data, $items));
+        self::assertNotSame($reclaimed->claimToken, $items[0]->claimToken);
+    }
+
+    public function testReleaseClaimedIgnoresUnknownItemAndItemWithoutToken(): void
+    {
+        $now = new \DateTimeImmutable();
+        $this->subject->enqueue('news', ['id' => 1]);
+        [$item] = $this->subject->claim('news', 1);
+
+        self::assertFalse($this->subject->releaseClaimed(new QueueItem('42', 'news', 'x', [], QueueItemStatus::Processing, $now, $now, 'token')));
+        self::assertFalse($this->subject->releaseClaimed(new QueueItem($item->id, 'news', $item->checksum, [], QueueItemStatus::Processing, $now, $now)));
+        self::assertSame(1, $this->subject->count('news', QueueItemStatus::Processing));
+    }
+
     public function testThrowsForUnknownItem(): void
     {
         $now = new \DateTimeImmutable();

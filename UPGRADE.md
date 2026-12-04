@@ -393,6 +393,63 @@ effect. To restrict the rows by the record, use `idField` and `localField`.
 Remove conditions that check for message 1794700031, e.g.
 `hasMessage: '1794700031'`.
 
+### Failed queue tasks release the items they did not read
+
+Issue: [#172](https://github.com/CPS-IT/import-export-core/issues/172)
+
+**Affects**: applications that process `DataSourceQueue` tasks and rely on
+the status of the queue items after a failed run, applications that register
+their own queue repository in a container, and implementations of
+`QueueRepositoryInterface` of other packages.
+
+**Change**: before, `DataSourceQueue::fail()` marked all items claimed in
+the run and not finished as failed, including items not read yet and items
+of batches a batch aware target had already written. Now:
+
+* After each batch that a batch aware target wrote (e.g. `DataTargetDBAL`),
+  the processor calls the new
+  `Persistence\BatchCompletableSourceInterface::completeBatch()`, and
+  `DataSourceQueue` marks the items of that batch as finished.
+* `fail()` marks only the items read and not finished as failed: the batch
+  that failed, or all items read in the run if the target is not batch
+  aware.
+* Items claimed but not read yet are released (set back to new, without
+  claim token) and are claimed by the next run. This needs a repository
+  implementing the new `Queue\ClaimReleasingQueueRepositoryInterface`
+  (`releaseClaimed($item)`); `InMemoryQueueRepository` and
+  `DbalQueueRepository` implement it. With other repositories, these items
+  are marked as failed as before.
+
+`completeBatch()` is not called for records read in advance with
+`buildQueue()` or passed with `withQueue()`, nor in runs that skip records
+for a checkpoint; then all items read are marked as failed as before.
+`QueueRepositoryInterface` and `ClaimAwareQueueRepositoryInterface` are
+unchanged. The protected property `DataSourceQueue::$claimed` keeps its
+meaning (claimed items not finished yet). Only items claimed by
+`getRecords()` of `DataSourceQueue` are released; a subclass that claims
+items in its own `getRecords()` and adds them to `$claimed` keeps the
+behaviour of 0.7: its items are marked as failed. Such a subclass gets
+`completeBatch()` too, which marks the first claimed items as finished, one
+per record of the batch; it must yield one record per claimed item, in the
+order of `$claimed`, or override `completeBatch()`.
+
+**Migration**:
+
+* No action is needed to get the new behaviour with the repositories of the
+  core. Items that a run did not read are no longer marked as failed, so
+  they do not have to be enqueued again with `requeue`.
+* Repositories of other packages can implement
+  `ClaimReleasingQueueRepositoryInterface` to release items: set the item
+  back to new and remove its claim token only while it is in processing with
+  the claim token of the given item, and return whether it was changed.
+* Sources of other packages can implement `BatchCompletableSourceInterface`
+  to learn which records a batch aware target wrote.
+* Containers built with `CoreServices` alias
+  `ClaimReleasingQueueRepositoryInterface` to the placeholder
+  `UnconfiguredQueueRepository`. An application that aliases
+  `QueueRepositoryInterface` to its own repository should alias this
+  interface to it as well.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port

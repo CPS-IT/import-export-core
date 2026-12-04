@@ -147,7 +147,7 @@ are not released yet and come with 0.8.0.
 | `Persistence\`         | `DataSourceInterface`, `DataTargetInterface` and their optional interfaces; `DataSourceQueue`, `DataTargetQueue`, `NullDataSource`, `NullDataTarget` |
 | `Pipeline\`            | the pipeline contracts and `TaskContext`; adapters for deprecated components (`Legacy\`) |
 | `Processor\`           | generic pre-processors |
-| `Queue\`               | `QueueRepositoryInterface`, `ClaimAwareQueueRepositoryInterface`, `QueueItem`, `InMemoryQueueRepository` |
+| `Queue\`               | `QueueRepositoryInterface`, `ClaimAwareQueueRepositoryInterface`, `ClaimReleasingQueueRepositoryInterface`, `QueueItem`, `InMemoryQueueRepository` |
 | `Resource\`            | resource loaders and path resolution |
 | `Schema\`              | `ComponentSchemaRegistry` and `JsonSchemaConfigurationValidator`: validation of component configurations against the JSON schemas (opt-in) |
 | `Service\`             | `TransferProcessorInterface`, `DataTransferProcessor`, `DemandProcessor`, `YamlConfigurationParser` |

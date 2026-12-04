@@ -16,12 +16,18 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Tests\Unit\Service;
 
 use CPSIT\ImportExportCore\Domain\Model\Dto\TaskDemand;
+use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Event\BatchProcessed;
 use CPSIT\ImportExportCore\Event\TaskFinished;
 use CPSIT\ImportExportCore\Event\TaskStarted;
+use CPSIT\ImportExportCore\Persistence\BatchCompletableSourceInterface;
+use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
+use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
+use CPSIT\ImportExportCore\State\Checkpoint;
+use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ArraySource;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\BatchAwareTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\InMemoryTarget;
@@ -83,6 +89,101 @@ class DataTransferProcessorBatchTest extends TestCase
         self::assertSame([2, 4, 5], $target->flushedAt);
         self::assertSame(['flush:2', 'flush:4', 'flush:5', 'persistAll'], $log);
         self::assertSame(3, $result->getStatistics()->getBatches());
+    }
+
+    /**
+     * @param list<string> $log
+     */
+    private static function batchCompletableSource(array &$log): DataSourceInterface
+    {
+        return new class($log) implements DataSourceInterface, BatchCompletableSourceInterface, CompletableSourceInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log)
+            {
+            }
+
+            public function getRecords(array $configuration): iterable
+            {
+                for ($id = 1; $id <= 5; ++$id) {
+                    $this->log[] = 'read:' . $id;
+                    yield ['id' => $id];
+                }
+            }
+
+            public function completeBatch(int $recordCount, ResultInterface $result): void
+            {
+                $this->log[] = 'completeBatch:' . $recordCount;
+            }
+
+            public function complete(ResultInterface $result): void
+            {
+                $this->log[] = 'complete';
+            }
+        };
+    }
+
+    public function testCompletesBatchOfSourceAfterBatchAwareTargetFlushed(): void
+    {
+        $log = [];
+        $task = $this->createTask([], new BatchAwareTarget($log));
+        $task->setSource(self::batchCompletableSource($log));
+
+        (new DataTransferProcessor(2))->process($task);
+
+        self::assertSame(
+            [
+                'read:1', 'read:2', 'flush:2', 'completeBatch:2',
+                'read:3', 'read:4', 'flush:4', 'completeBatch:2',
+                'read:5', 'flush:5', 'completeBatch:1',
+                'persistAll', 'complete',
+            ],
+            $log
+        );
+    }
+
+    public function testDoesNotCompleteBatchOfSourceForTargetThatIsNotBatchAware(): void
+    {
+        $log = [];
+        $task = $this->createTask([], new InMemoryTarget());
+        $task->setSource(self::batchCompletableSource($log));
+
+        (new DataTransferProcessor(2))->process($task);
+
+        self::assertSame(['read:1', 'read:2', 'read:3', 'read:4', 'read:5', 'complete'], $log);
+    }
+
+    public function testDoesNotCompleteBatchOfSourceForRecordsReadInAdvance(): void
+    {
+        $log = [];
+        $task = $this->createTask([], new BatchAwareTarget($log));
+        $task->setSource(self::batchCompletableSource($log));
+        $subject = (new DataTransferProcessor(2))->withQueue(['task' => self::records(3)]);
+
+        $subject->process($task);
+
+        self::assertSame(['flush:2', 'flush:3', 'persistAll', 'complete'], $log);
+    }
+
+    /**
+     * Records skipped for the checkpoint belong to no batch, so the count of
+     * `completeBatch()` would not match the records the source returned.
+     */
+    public function testDoesNotCompleteBatchOfSourceWhileSkippingForCheckpoint(): void
+    {
+        $log = [];
+        $task = $this->createTask([], new BatchAwareTarget($log));
+        $task->setSource(self::batchCompletableSource($log));
+        $checkpoints = new InMemoryCheckpointStore();
+        $checkpoints->save(new Checkpoint('task', 1, 2));
+
+        (new DataTransferProcessor(2, checkpointStore: $checkpoints))->process($task);
+
+        self::assertSame(
+            ['read:1', 'read:2', 'read:3', 'read:4', 'flush:2', 'read:5', 'flush:3', 'persistAll', 'complete'],
+            $log
+        );
     }
 
     public function testReadsRecordsLazily(): void

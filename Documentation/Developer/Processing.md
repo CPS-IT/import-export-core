@@ -81,7 +81,9 @@ For each task:
       record
    6. the target, if it is not disabled (`DataTargetInterface::persist()`)
 4. After each batch: `BatchAwareInterface::flushBatch()` of the target, ID
-   mappings of the batch, a checkpoint, `BatchProcessed`.
+   mappings of the batch, `BatchProcessed`, then
+   `BatchCompletableSourceInterface::completeBatch()` of the source (see
+   [Persistence](Persistence.md)) and a checkpoint.
 5. After the last batch: `persistAll()` of the target (only if records were
    read), then `CompletableSourceInterface::complete()` of the source.
 6. Finishers run (`FinisherInterface::finish()`).
