@@ -68,8 +68,8 @@ inserts. See [Mode update-only](#mode-update-only).
 <!-- /generated:options -->
 
 The field names of the records must be column names as well: letters, digits
-and `_`, not starting with a digit. An invalid configuration throws an `InvalidConfigurationException` (code 1451659793)
-when the task is created.
+and `_`, not starting with a digit. An invalid configuration throws an
+`InvalidConfigurationException` (code 1451659793) when the task is created.
 
 Errors while records are written:
 

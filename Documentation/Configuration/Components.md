@@ -42,7 +42,7 @@ Options (schema `source.database@1`):
 - `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
 - `fields` (list of strings): Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit.
-- `where` (map): Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters.
+- `where` (map): Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters. Column names: letters, digits and `_`, not starting with a digit.
 - `filter` (map): Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters. Conditions may be nested at most 8 levels deep.
   - map with `all`: All conditions of the non-empty list apply (AND).
     - `all` (list of maps, required, not empty): Conditions that must all apply.
@@ -64,7 +64,7 @@ Options (schema `source.database@1`):
   - map with `exists`: A row exists in a related table.
     - `exists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
       - `table` (string, required): Table name, optionally qualified by a schema (`schema.table`). Letters, digits and `_`, not starting with a digit.
-      - `match` (map, required, not empty): Column of the related table => column of the outer table. The rows match if the values are equal.
+      - `match` (map, required, not empty): Column of the related table => column of the outer table. The rows match if the values are equal. Column names: letters, digits and `_`, not starting with a digit.
       - `filter` (map): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
   - map with `notExists`: No row exists in a related table.
     - `notExists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
@@ -222,7 +222,7 @@ Options (schema `source.xml@1`):
 - `file` (string): Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty.
 - `url` (string): URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty.
 - `element` (string): Name of the record elements, e.g. `item`, or `prefix:item`; the prefix must be defined in `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other. Examples: `item`, `'atom:entry'`.
-- `expression` (string): XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`. Must not be empty; the expression itself is checked only when the records are read.
+- `expression` (string): XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`. Must not be empty or only whitespace; the expression itself is checked only when the records are read.
 - `namespaces` (map): Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`; URIs must not be empty.
 - `lists` (list of strings): Local names of child elements that are always lists, so that a field has the same type in all records: also with one element, and an empty list if the record element has none. The names apply on all levels of the record.
 - `recordNumberField` (string, not empty): Adds the number of the record (1 for the first) as this field, e.g. as source ID for the ID map.
@@ -416,19 +416,19 @@ Moved from Clean of t3import_export.
 
 Options (schema `processor.clean@1`):
 
-- `fields` (map, required, not empty): Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied. The options are applied in the order in which they are listed here, independent of their order in the configuration.
+- `fields` (map, required, not empty): Field => options, a map, not a list, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied. The options are applied in this order, independent of their order in the configuration: `str_replace`, `stripslashes`, `strip_emptytags`, `strip_tags`, `htmlspecialchars`, `strip_spaces`, `trim`, `ltrim`, `rtrim`, `strtolower`, `strtoupper`.
   - `str_replace` (map): Replaces every occurrence of `search` with `replace` (`str_replace()`).
     - `search` (string, required, not empty)
     - `replace` (string, required)
   - `stripslashes` (boolean): Removes backslashes used for escaping (`stripslashes()`).
-  - `strip_emptytags` (boolean): Removes empty HTML elements, e.g. `<p></p>` or `<p class="x"> </p>`, in one pass: an element that becomes empty is kept. If the regular expression fails, e.g. at the PCRE limits, the value is kept.
+  - `strip_emptytags` (boolean): Removes empty HTML elements, e.g. `<p></p>`, `<p class="x"> </p>` or `<p class='x'></p>`, in one pass: an element that becomes empty is kept, e.g. `<div><span></span></div>` becomes `<div></div>`. If the regular expression fails, e.g. at the PCRE limits, the value is kept.
   - `strip_tags` (boolean): Removes HTML and PHP tags (`strip_tags()`).
   - `htmlspecialchars` (boolean): Converts `&`, `"`, `'`, `<` and `>` to HTML entities (`htmlspecialchars()`).
   - `strip_spaces` (boolean): Removes all whitespace, also inside the value.
   - `trim` (boolean): Removes whitespace at the start and the end (`trim()`).
   - `ltrim` (boolean): Removes whitespace at the start (`ltrim()`).
   - `rtrim` (boolean): Removes whitespace at the end (`rtrim()`).
-  - `strtolower` (boolean): Converts ASCII letters to lower case (`strtolower()`); other letters are not changed.
+  - `strtolower` (boolean): Converts ASCII letters to lower case (`strtolower()`); other letters, e.g. `Ä`, are not changed.
   - `strtoupper` (boolean): Converts ASCII letters to upper case (`strtoupper()`); other letters are not changed.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
@@ -515,7 +515,7 @@ Moved from ImplodeArray of t3import_export.
 
 Options (schema `processor.implode-array@1`):
 
-- `fields` (map, required, not empty): Field => options, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.
+- `fields` (map, required, not empty): Field => options, a map, not a list, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.
   - `child` (string, not empty): Key of the array inside the field.
   - `wrap` (string, default `','`): Separator between the values.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
@@ -550,7 +550,7 @@ Existing values are replaced.
 
 Options (schema `processor.set-values@1`):
 
-- `values` (map, required, not empty): Field => value. Field names must not be empty and must not be integers, e.g. `10: x`; values must be scalar (string, number, boolean) or `null`.
+- `values` (map, required, not empty): Field => value, a map, not a list. Field names must not be empty and must not be integers, also quoted, e.g. `10: x` or `'10': x`; values must be scalar (string, number, boolean) or `null`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -719,7 +719,7 @@ Options (schema `processor.value-rules@1`):
   - `rule` (string, required): Type of the rule; it defines the other keys. Values: `fallback`, `default`, `copy`, `rename`, `map`, `remove`, `trim`, `wrap`, `join`.
   - with `rule: fallback`: If `field` is empty, it gets the first non-empty value of the fields `from`.
     - `field` (string, required, not empty): Field to fill.
-    - `from` (list of strings, required, not empty): Fields to take the value from, in order. Also for one field, a list is needed.
+    - `from` (list of strings, required, not empty): Fields to take the value from, in order. Also for one field, a list is needed, e.g. `from: [abstract]`.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
       - `field` (string, required, not empty): Field whose value is tested.
       - `equals` (string, number, boolean or null): The value of `field` is `equals`, compared as strings as in `map`. `null` matches a missing field and `null`, nothing else.
@@ -829,7 +829,7 @@ Options (schema `processor.xml-mapper@1`):
 
 - `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - any key except the ones below (string or map)
-    - string: A rule string consists of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
     - map: Field => rule. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - `mapTo` (string, not empty): Adds `@mapTo: name`, the element name in the XML.
   - `@separateRow` (boolean): Adds `@separateRow: true`. Value: `true`.

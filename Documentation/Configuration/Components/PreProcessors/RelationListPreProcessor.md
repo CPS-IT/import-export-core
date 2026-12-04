@@ -62,6 +62,9 @@ them to the target IDs.
 
 <!-- /generated:options -->
 
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
+
 Table and column names are quoted in the query. An invalid configuration
 throws an `InvalidConfigurationException` (code 1451659793) when the task is
 created.

@@ -31,7 +31,7 @@ None. The pre-processor has no constructor arguments.
 
 - `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - any key except the ones below (string or map)
-    - string: A rule string consists of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
     - map: Field => rule. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - `mapTo` (string, not empty): Adds `@mapTo: name`, the element name in the XML.
   - `@separateRow` (boolean): Adds `@separateRow: true`. Value: `true`.
@@ -39,6 +39,9 @@ None. The pre-processor has no constructor arguments.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 <!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.

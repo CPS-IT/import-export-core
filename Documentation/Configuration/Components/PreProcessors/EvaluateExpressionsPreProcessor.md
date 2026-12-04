@@ -39,6 +39,9 @@ The pre-processor replaces `EvaluateExpressions` of t3import_export.
 
 <!-- /generated:options -->
 
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
+
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
 

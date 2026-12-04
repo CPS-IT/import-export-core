@@ -23,7 +23,7 @@
         "expression": {
             "type": "string",
             "pattern": "\\S",
-            "description": "XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`. Must not be empty; the expression itself is checked only when the records are read."
+            "description": "XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`. Must not be empty or only whitespace; the expression itself is checked only when the records are read."
         },
         "namespaces": {
             "type": "object",

@@ -328,7 +328,7 @@
                     "additionalProperties": {
                         "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
                     },
-                    "description": "Column of the related table => column of the outer table. The rows match if the values are equal."
+                    "description": "Column of the related table => column of the outer table. The rows match if the values are equal. Column names: letters, digits and `_`, not starting with a digit."
                 },
                 "filter": {
                     "$ref": "#/$defs/condition"

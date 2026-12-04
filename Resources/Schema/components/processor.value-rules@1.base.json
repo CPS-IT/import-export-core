@@ -193,7 +193,7 @@
                 },
                 "from": {
                     "$ref": "#/$defs/fields",
-                    "description": "Fields to take the value from, in order. Also for one field, a list is needed."
+                    "description": "Fields to take the value from, in order. Also for one field, a list is needed, e.g. `from: [abstract]`."
                 },
                 "when": {
                     "$ref": "#/$defs/condition"

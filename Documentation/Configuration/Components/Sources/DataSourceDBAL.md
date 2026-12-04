@@ -55,7 +55,7 @@ the table from the beginning and skips the records already processed.
 - `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
 - `fields` (list of strings): Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit.
-- `where` (map): Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters.
+- `where` (map): Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters. Column names: letters, digits and `_`, not starting with a digit.
 - `filter` (map): Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters. Conditions may be nested at most 8 levels deep.
   - map with `all`: All conditions of the non-empty list apply (AND).
     - `all` (list of maps, required, not empty): Conditions that must all apply.
@@ -77,7 +77,7 @@ the table from the beginning and skips the records already processed.
   - map with `exists`: A row exists in a related table.
     - `exists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
       - `table` (string, required): Table name, optionally qualified by a schema (`schema.table`). Letters, digits and `_`, not starting with a digit.
-      - `match` (map, required, not empty): Column of the related table => column of the outer table. The rows match if the values are equal.
+      - `match` (map, required, not empty): Column of the related table => column of the outer table. The rows match if the values are equal. Column names: letters, digits and `_`, not starting with a digit.
       - `filter` (map): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
   - map with `notExists`: No row exists in a related table.
     - `notExists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
@@ -88,6 +88,8 @@ the table from the beginning and skips the records already processed.
 - `pageSize` (integer, default `1000`, minimum 1): Records per query with `cursorField`; without `cursorField` it has no effect.
 
 <!-- /generated:options -->
+
+The conditions of `filter` are explained under [Filter](#filter).
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.

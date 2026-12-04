@@ -40,7 +40,7 @@ None.
   - `rule` (string, required): Type of the rule; it defines the other keys. Values: `fallback`, `default`, `copy`, `rename`, `map`, `remove`, `trim`, `wrap`, `join`.
   - with `rule: fallback`: If `field` is empty, it gets the first non-empty value of the fields `from`.
     - `field` (string, required, not empty): Field to fill.
-    - `from` (list of strings, required, not empty): Fields to take the value from, in order. Also for one field, a list is needed.
+    - `from` (list of strings, required, not empty): Fields to take the value from, in order. Also for one field, a list is needed, e.g. `from: [abstract]`.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
       - `field` (string, required, not empty): Field whose value is tested.
       - `equals` (string, number, boolean or null): The value of `field` is `equals`, compared as strings as in `map`. `null` matches a missing field and `null`, nothing else.
@@ -82,6 +82,9 @@ None.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 <!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 Each rule is a map with the key `rule` (the name of the rule), the keys of
 the rule and optionally `when`. Unknown rule names and unknown keys are not

@@ -11,7 +11,7 @@
         "values": {
             "type": "object",
             "minProperties": 1,
-            "description": "Field => value. Field names must not be empty and must not be integers, e.g. `10: x`; values must be scalar (string, number, boolean) or `null`.",
+            "description": "Field => value, a map, not a list. Field names must not be empty and must not be integers, also quoted, e.g. `10: x` or `'10': x`; values must be scalar (string, number, boolean) or `null`.",
             "propertyNames": {
                 "minLength": 1
             },

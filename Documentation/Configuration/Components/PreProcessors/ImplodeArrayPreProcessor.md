@@ -44,12 +44,15 @@ None.
 
 <!-- generated:options processor.implode-array@1 -->
 
-- `fields` (map, required, not empty): Field => options, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.
+- `fields` (map, required, not empty): Field => options, a map, not a list, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.
   - `child` (string, not empty): Key of the array inside the field.
   - `wrap` (string, default `','`): Separator between the values.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 <!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 Other option names are not allowed. An invalid configuration throws an
 `InvalidConfigurationException` (code 1451659793) when the task is created.

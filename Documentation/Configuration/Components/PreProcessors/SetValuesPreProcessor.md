@@ -25,10 +25,13 @@ None.
 
 <!-- generated:options processor.set-values@1 -->
 
-- `values` (map, required, not empty): Field => value. Field names must not be empty and must not be integers, e.g. `10: x`; values must be scalar (string, number, boolean) or `null`.
+- `values` (map, required, not empty): Field => value, a map, not a list. Field names must not be empty and must not be integers, also quoted, e.g. `10: x` or `'10': x`; values must be scalar (string, number, boolean) or `null`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 <!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.

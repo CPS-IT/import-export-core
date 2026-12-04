@@ -30,23 +30,26 @@ None.
 
 <!-- generated:options processor.clean@1 -->
 
-- `fields` (map, required, not empty): Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied. The options are applied in the order in which they are listed here, independent of their order in the configuration.
+- `fields` (map, required, not empty): Field => options, a map, not a list, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied. The options are applied in this order, independent of their order in the configuration: `str_replace`, `stripslashes`, `strip_emptytags`, `strip_tags`, `htmlspecialchars`, `strip_spaces`, `trim`, `ltrim`, `rtrim`, `strtolower`, `strtoupper`.
   - `str_replace` (map): Replaces every occurrence of `search` with `replace` (`str_replace()`).
     - `search` (string, required, not empty)
     - `replace` (string, required)
   - `stripslashes` (boolean): Removes backslashes used for escaping (`stripslashes()`).
-  - `strip_emptytags` (boolean): Removes empty HTML elements, e.g. `<p></p>` or `<p class="x"> </p>`, in one pass: an element that becomes empty is kept. If the regular expression fails, e.g. at the PCRE limits, the value is kept.
+  - `strip_emptytags` (boolean): Removes empty HTML elements, e.g. `<p></p>`, `<p class="x"> </p>` or `<p class='x'></p>`, in one pass: an element that becomes empty is kept, e.g. `<div><span></span></div>` becomes `<div></div>`. If the regular expression fails, e.g. at the PCRE limits, the value is kept.
   - `strip_tags` (boolean): Removes HTML and PHP tags (`strip_tags()`).
   - `htmlspecialchars` (boolean): Converts `&`, `"`, `'`, `<` and `>` to HTML entities (`htmlspecialchars()`).
   - `strip_spaces` (boolean): Removes all whitespace, also inside the value.
   - `trim` (boolean): Removes whitespace at the start and the end (`trim()`).
   - `ltrim` (boolean): Removes whitespace at the start (`ltrim()`).
   - `rtrim` (boolean): Removes whitespace at the end (`rtrim()`).
-  - `strtolower` (boolean): Converts ASCII letters to lower case (`strtolower()`); other letters are not changed.
+  - `strtolower` (boolean): Converts ASCII letters to lower case (`strtolower()`); other letters, e.g. `Ä`, are not changed.
   - `strtoupper` (boolean): Converts ASCII letters to upper case (`strtoupper()`); other letters are not changed.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 <!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 The component applies an option that is set to any value except `false` and
 `null`, e.g. `true` or `1`; `trim: 0` also applies `trim`. Other option names
@@ -120,7 +123,7 @@ import:
 ```
 
 For `bodytext`, `str_replace` runs first, then `stripslashes`,
-`strip_emptytags` and `trim`, as in the table above.
+`strip_emptytags` and `trim`, in the order of the list above.
 
 See also the generated
 [reference](../../Components.md#cleanpreprocessor).

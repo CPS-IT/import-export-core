@@ -70,8 +70,8 @@ Exactly one of `file` and `url` is required.
 <!-- /generated:options -->
 
 An invalid configuration throws an `InvalidConfigurationException` (code
-1451659793) when the task is created. This includes an encoding that needs mbstring if
-the extension is missing.
+1451659793) when the task is created. This includes an encoding that needs
+mbstring if the extension is missing.
 
 ## Messages and errors
 
