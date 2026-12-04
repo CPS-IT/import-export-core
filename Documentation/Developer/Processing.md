@@ -134,8 +134,21 @@ initializer, while reading or writing records, in `persistAll()`,
 (e.g. it has no target; `TaskStarted` was not dispatched then). It is
 dispatched after target and source were told (`fail()`) and the checkpoint
 was handled, so the result contains their error messages. Listeners can send
-notifications, report to monitoring or clean up. A task dispatches either
-`TaskFinished` or `TaskFailed`. If dispatching `TaskFailed` throws, e.g. in a
+notifications, report to monitoring or clean up.
+
+A successful task dispatches `TaskFinished`, a failed one `TaskFailed`.
+After the finishers, the checkpoint is cleared and then `TaskFinished` is
+dispatched. If clearing the checkpoint throws, `TaskFinished` is not
+dispatched and `TaskFailed` is. If a listener of `TaskFinished` throws, its
+exception ends the task: `TaskFailed` is dispatched after `TaskFinished`,
+and the exception is passed on. In both cases target and source committed
+and do not get `fail()`.
+
+`TaskFailed` is dispatched by `process()` only. If reading the records in
+advance with `buildQueue()` throws, no task has started and no `TaskFailed`
+is dispatched; the exception is passed on to the caller of `buildQueue()`.
+
+If dispatching `TaskFailed` throws, e.g. in a
 listener, the exception is added to the result as an error message
 (`DataTransferProcessor::ERROR_TASK_FAILED_DISPATCH_THREW`, 1794800003), and
 the exception that ended the task is passed on.

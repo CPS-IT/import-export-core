@@ -26,7 +26,12 @@ use CPSIT\ImportExportCore\Domain\Model\TransferTaskInterface;
  * for the task.
  *
  * Also dispatched if the task fails before it started, e.g. because it has
- * no target; `TaskStarted` was not dispatched then.
+ * no target; `TaskStarted` was not dispatched then. If a listener of
+ * `TaskFinished` throws, the task fails after `TaskFinished` was dispatched,
+ * and this event follows it.
+ *
+ * Not dispatched for exceptions of `DataTransferProcessor::buildQueue()`,
+ * which reads records in advance, outside of `process()`.
  */
 final readonly class TaskFailed
 {

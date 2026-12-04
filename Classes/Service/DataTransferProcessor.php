@@ -111,7 +111,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * validation before the task starts, dispatches `TaskFailed` before it is
  * passed on, after `fail()` and the checkpoint were handled. An exception
  * thrown while dispatching it is added to the result as error message, and
- * the exception that ended the task is passed on.
+ * the exception that ended the task is passed on. An exception of a listener
+ * of `TaskFinished` also ends the task, so `TaskFailed` follows
+ * `TaskFinished` then. Exceptions of buildQueue() dispatch no `TaskFailed`.
  */
 class DataTransferProcessor implements TransferProcessorInterface
 {

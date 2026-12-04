@@ -675,4 +675,85 @@ class DataTransferProcessorFailureTest extends TestCase
 
         self::assertSame(['event:TaskStarted', 'event:BatchProcessed', 'event:TaskFinished'], $dispatcher->log);
     }
+
+    /**
+     * An exception of a `TaskFinished` listener ends the task: `TaskFailed`
+     * follows `TaskFinished`. Target and source committed and are not told.
+     */
+    public function testDispatchesTaskFailedAfterTaskFinishedIfItsListenerThrows(): void
+    {
+        $error = new \RuntimeException('Listener broken');
+        $dispatcher = new class($this->log, $error) implements EventDispatcherInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log, private readonly \Throwable $error)
+            {
+            }
+
+            public function dispatch(object $event): object
+            {
+                $this->log[] = 'event:' . (new \ReflectionClass($event))->getShortName();
+                if ($event instanceof TaskFinished) {
+                    throw $this->error;
+                }
+
+                return $event;
+            }
+        };
+
+        try {
+            (new DataTransferProcessor(eventDispatcher: $dispatcher))->process($this->createTask($this->createSource(), $this->createTarget()));
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(
+            ['event:TaskStarted', 'event:BatchProcessed', 'target persistAll', 'source complete', 'event:TaskFinished', 'event:TaskFailed'],
+            $this->log
+        );
+    }
+
+    /**
+     * Clearing the checkpoint of a successful task throws: `TaskFinished` is
+     * not dispatched, `TaskFailed` is.
+     */
+    public function testDispatchesOnlyTaskFailedIfClearingCheckpointFailsAfterSuccess(): void
+    {
+        $error = new \RuntimeException('Store unavailable');
+        $checkpoints = new class($error) implements CheckpointStoreInterface {
+            public function __construct(private readonly \Throwable $error)
+            {
+            }
+
+            public function get(string $taskKey): Checkpoint
+            {
+                return new Checkpoint($taskKey);
+            }
+
+            public function save(Checkpoint $checkpoint): void
+            {
+            }
+
+            public function clear(string $taskKey): void
+            {
+                throw $this->error;
+            }
+        };
+        $dispatcher = new RecordingEventDispatcher($this->log);
+
+        try {
+            (new DataTransferProcessor(eventDispatcher: $dispatcher, checkpointStore: $checkpoints))
+                ->process($this->createTask($this->createSource(), $this->createTarget()));
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(
+            ['event:TaskStarted', 'event:BatchProcessed', 'target persistAll', 'source complete', 'event:TaskFailed'],
+            $this->log
+        );
+    }
 }
