@@ -121,7 +121,7 @@ final class SchemaOptionRenderer
             }
             $yaml = Yaml::dump(['component' => $identifier, 'config' => $example], 20, 2, Yaml::DUMP_OBJECT_AS_MAP | Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
             // `-` and the first key of a map in a list on one line
-            $yaml = preg_replace('/^( *)-\n\1  (?=\S)/m', '$1- ', $yaml) ?? $yaml;
+            $yaml = preg_replace('/^( *)-\n\1  (?=\S)/m', '$1- ', $this->normalizeEmptyMaps($yaml)) ?? $yaml;
             $lines = [...$lines, '```yaml', ...explode("\n", rtrim($yaml)), '```'];
         }
 
@@ -404,7 +404,15 @@ final class SchemaOptionRenderer
 
     private function formatValue(mixed $value): string
     {
-        return '`' . Yaml::dump($value, 0, 2, Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE) . '`';
+        return '`' . $this->normalizeEmptyMaps(Yaml::dump($value, 0, 2, Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE)) . '`';
+    }
+
+    /**
+     * symfony/yaml before 8.0 dumps an empty map as `{  }`, later as `{}`.
+     */
+    private function normalizeEmptyMaps(string $yaml): string
+    {
+        return preg_replace('/(?<=^|[\s:,\[{-])\{  \}(?=$|[\s,\]}])/m', '{}', $yaml) ?? $yaml;
     }
 
     /**
