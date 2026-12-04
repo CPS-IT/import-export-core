@@ -373,6 +373,28 @@ values of a nested array, flatten the field before this pre-processor, e.g.
 with a pre-processor of the application. Code that compares the text of
 message 1796169600 has to be updated; compare its ID instead.
 
+### `RelationListPreProcessor` rejects a `where` condition on `localField`
+
+Issue: [#171](https://github.com/CPS-IT/import-export-core/issues/171)
+
+**Affects**: tasks with `RelationListPreProcessor`
+(`processor.relation-list@1`) whose `where` has a condition on the column
+of `localField` (default `uid_local`), and code that uses
+`RelationListPreProcessor::WARNING_LOCAL_FIELD_CONDITION` or the
+`LoggingInterface` of the class.
+
+**Change**: such a configuration is not valid. The task fails when it is
+created with an `InvalidConfigurationException` (1451659793). Before, the
+condition was ignored, since `localField` is compared with the ID of the
+record, and reported as warning 1794700031. The warning, its constant and
+the `LoggingInterface` of the class are removed; the class reported no
+other messages.
+
+**Migration**: remove the condition on `localField` from `where`; it had no
+effect. To restrict the rows by the record, use `idField` and `localField`.
+Remove conditions that check for message 1794700031, e.g.
+`hasMessage: '1794700031'`.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port
