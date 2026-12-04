@@ -1,0 +1,44 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:finisher.validate-xml@1.base",
+    "title": "Validate XML file",
+    "description": "Checks after the task that an XML file, e.g. the file written by the target, is well-formed and, with `schema`, valid against an XML schema (class `CPSIT\\ImportExportCore\\File\\ValidateXMLFinisher`). The result is logged as notice: 1508914030 if the file is valid, 1508776068 with the errors if it is not; a missing or empty file as error 1508914547. The finisher does not stop the task or change the file. `file` must have an allowed file type, by default `xml`. Exactly one of `file` and `url` is required.",
+    "type": "object",
+    "properties": {
+        "file": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/file"
+        },
+        "url": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/url"
+        },
+        "schema": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/xmlSchema"
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "oneOf": [
+        {
+            "required": [
+                "file"
+            ]
+        },
+        {
+            "required": [
+                "url"
+            ]
+        }
+    ],
+    "examples": [
+        {
+            "file": "var/export/news.xml"
+        },
+        {
+            "file": "var/import/catalog.xml",
+            "schema": {
+                "file": "config/schema/catalog.xsd"
+            }
+        }
+    ]
+}

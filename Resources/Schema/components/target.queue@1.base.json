@@ -1,0 +1,31 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:target.queue@1.base",
+    "title": "Queue target",
+    "description": "Writes records into a queue (class `CPSIT\\ImportExportCore\\Persistence\\DataTargetQueue`). Records that are already in the queue (same checksum) are skipped, or set back to new with `allowUpdate`. Requires a queue repository of the application.",
+    "type": "object",
+    "required": [
+        "identifier"
+    ],
+    "properties": {
+        "identifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of the queue."
+        },
+        "allowUpdate": {
+            "type": "boolean",
+            "default": false,
+            "description": "Records already in the queue are set back to new instead of being skipped."
+        }
+    },
+    "examples": [
+        {
+            "identifier": "contacts"
+        },
+        {
+            "identifier": "products",
+            "allowUpdate": true
+        }
+    ]
+}

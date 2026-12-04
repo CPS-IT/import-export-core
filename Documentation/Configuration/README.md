@@ -6,7 +6,8 @@ set runs several tasks one after the other.
 
 The options of the components are listed in
 [Components.md](Components.md). [Components/](Components/README.md) has a
-page per component with explanations and examples.
+page per component with explanations and examples. The options are also
+described by [JSON schemas](Schemas.md), one per component identifier.
 
 ## File structure
 
@@ -81,6 +82,12 @@ must use keys that do not start at `0` (see above).
 | `component` | string | synonym of `class`. Setting both is an error; `null`, `''` and `false` count as not set. |
 | `config` | map | the options of the component, see [Components.md](Components.md). A missing `config` is passed as an empty map. |
 | `identifier` | string | for components implementing `IdentifiableInterface` |
+
+An option of `config` set to `~` (`null`), e.g. by a later file to remove
+it, counts as not set; validators of the [JSON schemas](Schemas.md) drop it
+before validating. Where `null` is a value, e.g. in `where` (`IS NULL`) or in
+`values` of `SetValuesPreProcessor`, it keeps its meaning. A few options do
+not accept `null` yet, see [Schemas.md](Schemas.md#options-set-to-null).
 
 The configuration is validated when the task is created. An invalid
 configuration raises an `InvalidConfigurationException` that names the task.

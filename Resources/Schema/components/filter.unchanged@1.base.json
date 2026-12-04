@@ -1,0 +1,42 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:filter.unchanged@1.base",
+    "title": "Unchanged records",
+    "description": "Incremental mode: skips records that were written before and did not change since (class `CPSIT\\ImportExportCore\\State\\Component\\UnchangedRecordFilter`). A record is unchanged if the ID map holds a mapping for its source ID with the checksum of the record. Records without a source ID are accepted. The filter runs after the pre-processors, so the checksum covers the pre-processed record. Use the same settings as in the `idMap` of the task. Requires the ID map of the application.",
+    "type": "object",
+    "required": [
+        "namespace",
+        "sourceIdField"
+    ],
+    "properties": {
+        "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Namespace of the records in the ID map, as in the `idMap` settings of the task."
+        },
+        "sourceIdField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field holding the source ID, as in the `idMap` settings of the task."
+        },
+        "targetIdField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field in which `processor.target-id@1` sets the target ID, as in the `idMap` settings of the task; left out of the checksum. Required if it differs from `sourceIdField`, otherwise records are written once more after their first run."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "namespace": "news",
+            "sourceIdField": "uid"
+        },
+        {
+            "namespace": "contacts",
+            "sourceIdField": "email",
+            "targetIdField": "uid"
+        }
+    ]
+}

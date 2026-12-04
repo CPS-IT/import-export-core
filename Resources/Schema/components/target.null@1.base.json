@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:target.null@1.base",
+    "title": "Discarding target",
+    "description": "Data target that does not write anything (class `CPSIT\\ImportExportCore\\Persistence\\NullDataTarget`), e.g. for tasks whose finishers use the result, or to try a configuration. No options.",
+    "type": "object",
+    "properties": {},
+    "examples": [
+        {}
+    ]
+}

@@ -1,0 +1,408 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:source.database@1.base",
+    "title": "Database source",
+    "description": "Reads records from a database table via Doctrine DBAL (class `CPSIT\\ImportExportCore\\Dbal\\DataSourceDBAL`). Requires the package doctrine/dbal and a connection provider of the application. With `cursorField`, records are read in pages and an interrupted task continues after the last processed record. Not expressed by the schema: `cursorField` must be one of `fields`, if `fields` are given; `timezone` must be a time zone identifier known to PHP; conditions in `filter` may be nested at most 8 levels deep.",
+    "type": "object",
+    "required": [
+        "table"
+    ],
+    "properties": {
+        "table": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/table",
+            "description": "Table to read, optionally `schema.table`."
+        },
+        "connection": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/connection"
+        },
+        "fields": {
+            "type": "array",
+            "items": {
+                "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+            },
+            "description": "Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted."
+        },
+        "where": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/where"
+        },
+        "filter": {
+            "$ref": "#/$defs/condition",
+            "description": "Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters."
+        },
+        "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`. Default: PHP's default time zone.",
+            "examples": [
+                "Europe/Berlin"
+            ]
+        },
+        "orderBy": {
+            "type": "object",
+            "description": "Sort order, column => `ASC` or `DESC` (not case-sensitive). Not together with `cursorField`.",
+            "propertyNames": {
+                "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "pattern": "^([Aa][Ss][Cc]|[Dd][Ee][Ss][Cc])$"
+            }
+        },
+        "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of records."
+        },
+        "cursorField": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
+            "description": "A unique, sortable column, e.g. `uid`. Records are read in ascending order of this column, in pages of `pageSize` records, and an interrupted task continues after the last processed record. Must be one of `fields`, if `fields` are given. Not together with `orderBy`."
+        },
+        "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1000,
+            "description": "Records per query with `cursorField`; without `cursorField` it has no effect."
+        }
+    },
+    "dependentSchemas": {
+        "cursorField": {
+            "properties": {
+                "orderBy": {
+                    "maxProperties": 0
+                }
+            }
+        }
+    },
+    "$defs": {
+        "condition": {
+            "description": "One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/all"
+                },
+                {
+                    "$ref": "#/$defs/any"
+                },
+                {
+                    "$ref": "#/$defs/not"
+                },
+                {
+                    "$ref": "#/$defs/comparison"
+                },
+                {
+                    "$ref": "#/$defs/nullCheck"
+                },
+                {
+                    "$ref": "#/$defs/exists"
+                },
+                {
+                    "$ref": "#/$defs/notExists"
+                }
+            ]
+        },
+        "all": {
+            "type": "object",
+            "description": "All conditions of the non-empty list apply (AND).",
+            "required": [
+                "all"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "all": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/condition"
+                    },
+                    "description": "Conditions that must all apply."
+                }
+            }
+        },
+        "any": {
+            "type": "object",
+            "description": "One of the conditions of the non-empty list applies (OR).",
+            "required": [
+                "any"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "any": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/condition"
+                    },
+                    "description": "Conditions of which at least one must apply."
+                }
+            }
+        },
+        "not": {
+            "type": "object",
+            "description": "The condition does not apply.",
+            "required": [
+                "not"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "not": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "comparison": {
+            "type": "object",
+            "description": "Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; otherwise a number, string, boolean or relative date.",
+            "required": [
+                "field",
+                "op",
+                "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "field": {
+                    "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+                },
+                "op": {
+                    "enum": [
+                        "=",
+                        "<>",
+                        "<",
+                        "<=",
+                        ">",
+                        ">=",
+                        "in",
+                        "notIn"
+                    ],
+                    "description": "Comparison operator. `in` and `notIn` need a list as `value`."
+                },
+                "value": {
+                    "anyOf": [
+                        {
+                            "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                            ]
+                        },
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": [
+                                    "integer",
+                                    "string"
+                                ]
+                            }
+                        },
+                        {
+                            "$ref": "#/$defs/relativeDate"
+                        }
+                    ],
+                    "description": "Value to compare with: a number, string or boolean, a relative date, or for `in` and `notIn` a non-empty list of integers or strings. Passed as parameter."
+                }
+            },
+            "if": {
+                "properties": {
+                    "op": {
+                        "enum": [
+                            "in",
+                            "notIn"
+                        ]
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "value": {
+                        "type": "array"
+                    }
+                }
+            },
+            "else": {
+                "properties": {
+                    "value": {
+                        "not": {
+                            "type": "array"
+                        }
+                    }
+                }
+            }
+        },
+        "nullCheck": {
+            "type": "object",
+            "description": "The column is NULL (`isNull`) or not (`isNotNull`).",
+            "required": [
+                "field",
+                "op"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "field": {
+                    "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+                },
+                "op": {
+                    "enum": [
+                        "isNull",
+                        "isNotNull"
+                    ],
+                    "description": "`isNull` or `isNotNull`; no `value`."
+                }
+            }
+        },
+        "relativeDate": {
+            "type": "object",
+            "description": "A date relative to the start of the read, in the time zone `timezone`, e.g. `{date: -P2Y, from: today}` for today two years ago.",
+            "required": [
+                "date"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "pattern": "^[+-]?P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$",
+                    "description": "ISO 8601 duration with an optional sign, e.g. `-P2Y`, `-P1D` or `PT12H`. Without sign, it is added."
+                },
+                "from": {
+                    "enum": [
+                        "now",
+                        "today"
+                    ],
+                    "default": "now",
+                    "description": "`now`, or `today` at 00:00."
+                },
+                "format": {
+                    "enum": [
+                        "timestamp",
+                        "date",
+                        "datetime"
+                    ],
+                    "default": "timestamp",
+                    "description": "Unix timestamp, `Y-m-d` or `Y-m-d H:i:s`."
+                }
+            }
+        },
+        "exists": {
+            "type": "object",
+            "description": "A row exists in a related table.",
+            "required": [
+                "exists"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "exists": {
+                    "$ref": "#/$defs/related"
+                }
+            }
+        },
+        "notExists": {
+            "type": "object",
+            "description": "No row exists in a related table.",
+            "required": [
+                "notExists"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "notExists": {
+                    "$ref": "#/$defs/related"
+                }
+            }
+        },
+        "related": {
+            "type": "object",
+            "description": "Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.",
+            "required": [
+                "table",
+                "match"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "table": {
+                    "$ref": "urn:cpsit:import-export:common:v1#/$defs/table"
+                },
+                "match": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "propertyNames": {
+                        "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+                    },
+                    "additionalProperties": {
+                        "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+                    },
+                    "description": "Column of the related table => column of the outer table; not empty. The rows match if the values are equal."
+                },
+                "filter": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        }
+    },
+    "examples": [
+        {
+            "table": "pages",
+            "where": {
+                "hidden": 0,
+                "deleted": 0
+            },
+            "orderBy": {
+                "sorting": "ASC"
+            }
+        },
+        {
+            "connection": "legacy",
+            "table": "legacy.tx_news",
+            "fields": [
+                "uid",
+                "title",
+                "teaser",
+                "bodytext",
+                "category",
+                "tstamp"
+            ],
+            "where": {
+                "deleted": 0,
+                "category": [
+                    3,
+                    7
+                ]
+            },
+            "filter": {
+                "all": [
+                    {
+                        "field": "tstamp",
+                        "op": ">=",
+                        "value": {
+                            "date": "-P2Y",
+                            "from": "today"
+                        }
+                    },
+                    {
+                        "not": {
+                            "field": "status",
+                            "op": "in",
+                            "value": [
+                                "archived",
+                                "draft"
+                            ]
+                        }
+                    },
+                    {
+                        "exists": {
+                            "table": "legacy.tx_news_attachment",
+                            "match": {
+                                "news": "uid"
+                            },
+                            "filter": {
+                                "field": "hidden",
+                                "op": "=",
+                                "value": 0
+                            }
+                        }
+                    }
+                ]
+            },
+            "timezone": "Europe/Berlin",
+            "cursorField": "uid",
+            "pageSize": 500
+        }
+    ]
+}

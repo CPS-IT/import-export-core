@@ -1,0 +1,116 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.clean@1.base",
+    "title": "Clean text",
+    "description": "Cleans string fields with PHP string functions (class `CPSIT\\ImportExportCore\\Processor\\CleanPreProcessor`). Per field the options to apply; they are applied in a fixed order, independent of their order in the configuration: `str_replace`, `stripslashes`, `strip_emptytags`, `strip_tags`, `htmlspecialchars`, `strip_spaces`, `trim`, `ltrim`, `rtrim`, `strtolower`, `strtoupper`. Values that are no string and fields that are missing are kept.",
+    "type": "object",
+    "required": [
+        "fields"
+    ],
+    "properties": {
+        "fields": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option.",
+            "additionalProperties": {
+                "$ref": "#/$defs/options"
+            }
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "$defs": {
+        "options": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "description": "The options for one field. A boolean option set to `false` is not applied.",
+            "properties": {
+                "str_replace": {
+                    "type": "object",
+                    "required": [
+                        "search",
+                        "replace"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Replaces every occurrence of `search` with `replace` (`str_replace()`).",
+                    "properties": {
+                        "search": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "replace": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "stripslashes": {
+                    "type": "boolean",
+                    "description": "Removes backslashes used for escaping (`stripslashes()`)."
+                },
+                "strip_emptytags": {
+                    "type": "boolean",
+                    "description": "Removes empty HTML elements, e.g. `<p></p>` or `<p class=\"x\"> </p>`, in one pass: an element that becomes empty is kept."
+                },
+                "strip_tags": {
+                    "type": "boolean",
+                    "description": "Removes HTML and PHP tags (`strip_tags()`)."
+                },
+                "htmlspecialchars": {
+                    "type": "boolean",
+                    "description": "Converts `&`, `\"`, `'`, `<` and `>` to HTML entities (`htmlspecialchars()`)."
+                },
+                "strip_spaces": {
+                    "type": "boolean",
+                    "description": "Removes all whitespace, also inside the value."
+                },
+                "trim": {
+                    "type": "boolean",
+                    "description": "Removes whitespace at the start and the end (`trim()`)."
+                },
+                "ltrim": {
+                    "type": "boolean",
+                    "description": "Removes whitespace at the start (`ltrim()`)."
+                },
+                "rtrim": {
+                    "type": "boolean",
+                    "description": "Removes whitespace at the end (`rtrim()`)."
+                },
+                "strtolower": {
+                    "type": "boolean",
+                    "description": "Converts ASCII letters to lower case (`strtolower()`); other letters are not changed."
+                },
+                "strtoupper": {
+                    "type": "boolean",
+                    "description": "Converts ASCII letters to upper case (`strtoupper()`); other letters are not changed."
+                }
+            }
+        }
+    },
+    "examples": [
+        {
+            "fields": {
+                "teaser": {
+                    "strip_tags": true,
+                    "trim": true
+                }
+            }
+        },
+        {
+            "fields": {
+                "bodytext": {
+                    "str_replace": {
+                        "search": "&nbsp;",
+                        "replace": " "
+                    },
+                    "strip_emptytags": true
+                },
+                "email": {
+                    "trim": true,
+                    "strtolower": true
+                }
+            }
+        }
+    ]
+}

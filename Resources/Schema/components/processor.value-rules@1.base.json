@@ -1,0 +1,518 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.value-rules@1.base",
+    "title": "Value rules",
+    "description": "Changes field values by declarative rules, applied in their order (class `CPSIT\\ImportExportCore\\Processor\\ValueRulesPreProcessor`): `fallback`, `default`, `copy`, `rename`, `map`, `remove`, `trim`, `wrap` and `join`. No expressions, so no code from the configuration is executed. A value is empty if the field is missing, `null` or `''`. Every rule may have a condition `when`.",
+    "type": "object",
+    "required": [
+        "rules"
+    ],
+    "properties": {
+        "rules": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The rules, in order. A list (`- rule: ...`), not a map.",
+            "items": {
+                "$ref": "#/$defs/rule"
+            }
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "$defs": {
+        "rule": {
+            "type": "object",
+            "description": "One rule; `rule` names its type, which defines the other keys.",
+            "required": [
+                "rule"
+            ],
+            "properties": {
+                "rule": {
+                    "enum": [
+                        "fallback",
+                        "default",
+                        "copy",
+                        "rename",
+                        "map",
+                        "remove",
+                        "trim",
+                        "wrap",
+                        "join"
+                    ],
+                    "description": "Type of the rule; it defines the other keys."
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "fallback"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/fallback"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "default"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/default"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "copy"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/copy"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "rename"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/rename"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "map"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/map"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "remove"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/remove"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "trim"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/trim"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "wrap"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/wrap"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "join"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/join"
+                    }
+                }
+            ]
+        },
+        "field": {
+            "type": "string",
+            "minLength": 1
+        },
+        "fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "string",
+                "minLength": 1
+            }
+        },
+        "value": {
+            "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+            ]
+        },
+        "fallback": {
+            "description": "If `field` is empty, it gets the first non-empty value of the fields `from`.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field",
+                "from"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "fallback"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Field to fill."
+                },
+                "from": {
+                    "$ref": "#/$defs/fields",
+                    "description": "Fields to take the value from, in order. Also for one field, a list is needed."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "default": {
+            "description": "If `field` is empty, it gets `value`.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field",
+                "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "default"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Field to fill."
+                },
+                "value": {
+                    "$ref": "#/$defs/value",
+                    "description": "The default value."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "copy": {
+            "description": "`field` gets the value of `from`; an existing value is replaced.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field",
+                "from"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "copy"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Target field."
+                },
+                "from": {
+                    "$ref": "#/$defs/field",
+                    "description": "Source field."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "rename": {
+            "description": "`field` gets the value of `from`, and `from` is removed.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field",
+                "from"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "rename"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "New field name."
+                },
+                "from": {
+                    "$ref": "#/$defs/field",
+                    "description": "Old field name."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "map": {
+            "description": "`field` gets `values[current value]`, compared as strings (`5` and `'5'` are the same, `true` is `'1'`). Unmapped values are kept, or replaced by `otherwise` if it is given.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field",
+                "values"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "map"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Field to map."
+                },
+                "values": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "description": "The mapping, value => new value. The new values must be scalar or `null`.",
+                    "additionalProperties": {
+                        "$ref": "#/$defs/value"
+                    }
+                },
+                "otherwise": {
+                    "$ref": "#/$defs/value",
+                    "description": "Value for values without mapping; `otherwise: null` sets them to `null`."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "remove": {
+            "description": "The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of a list, e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.",
+            "type": "object",
+            "required": [
+                "rule",
+                "fields"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "remove"
+                },
+                "fields": {
+                    "$ref": "#/$defs/fields",
+                    "description": "The fields or paths to remove."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "trim": {
+            "description": "Whitespace around the string in `field` is removed.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "trim"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Field to trim."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "wrap": {
+            "description": "A non-empty value of `field` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "wrap"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Field to wrap."
+                },
+                "prefix": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Text before the value."
+                },
+                "suffix": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Text after the value."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "join": {
+            "description": "`field` gets the non-empty values of the fields `from`, joined by `separator`.",
+            "type": "object",
+            "required": [
+                "rule",
+                "field",
+                "from"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "rule": {
+                    "const": "join"
+                },
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Target field."
+                },
+                "from": {
+                    "$ref": "#/$defs/fields",
+                    "description": "Fields to join, in order."
+                },
+                "separator": {
+                    "type": "string",
+                    "default": " ",
+                    "description": "Text between the values."
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "condition": {
+            "description": "The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.",
+            "type": "object",
+            "required": [
+                "field"
+            ],
+            "minProperties": 2,
+            "maxProperties": 2,
+            "additionalProperties": false,
+            "properties": {
+                "field": {
+                    "$ref": "#/$defs/field",
+                    "description": "Field whose value is tested."
+                },
+                "equals": {
+                    "$ref": "#/$defs/value",
+                    "description": "The value of `field` is `equals`, compared as strings as in `map`. `null` matches a missing field and `null`, nothing else."
+                },
+                "in": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/value"
+                    },
+                    "description": "The value of `field` is one of the values, compared as in `equals`. An empty list never matches."
+                },
+                "empty": {
+                    "type": "boolean",
+                    "description": "`true`: the field is missing, `null` or `''`; `false`: otherwise."
+                }
+            }
+        }
+    },
+    "examples": [
+        {
+            "rules": [
+                {
+                    "rule": "rename",
+                    "field": "import_id",
+                    "from": "uid"
+                }
+            ]
+        },
+        {
+            "rules": [
+                {
+                    "rule": "fallback",
+                    "field": "teaser",
+                    "from": [
+                        "abstract",
+                        "description"
+                    ]
+                },
+                {
+                    "rule": "default",
+                    "field": "type",
+                    "value": 0
+                },
+                {
+                    "rule": "map",
+                    "field": "status",
+                    "values": {
+                        "a": 1,
+                        "i": 0
+                    },
+                    "otherwise": null
+                },
+                {
+                    "rule": "remove",
+                    "fields": [
+                        "address.street",
+                        "children.*.hidden"
+                    ],
+                    "when": {
+                        "field": "private",
+                        "equals": true
+                    }
+                },
+                {
+                    "rule": "wrap",
+                    "field": "title",
+                    "prefix": "[",
+                    "suffix": "]",
+                    "when": {
+                        "field": "title",
+                        "empty": false
+                    }
+                },
+                {
+                    "rule": "join",
+                    "field": "name",
+                    "from": [
+                        "first_name",
+                        "last_name"
+                    ],
+                    "separator": " "
+                }
+            ]
+        }
+    ]
+}

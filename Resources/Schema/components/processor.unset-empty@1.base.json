@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.unset-empty@1.base",
+    "title": "Remove empty fields",
+    "description": "Removes fields whose value is empty in the sense of PHP's `empty()`: `null`, `''`, `'0'`, `0`, `0.0`, `false` and an empty list (class `CPSIT\\ImportExportCore\\Processor\\UnsetEmptyFieldsPreProcessor`). Note that `processor.value-rules@1` considers only missing fields, `null` and `''` empty.",
+    "type": "object",
+    "required": [
+        "fields"
+    ],
+    "properties": {
+        "fields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/fieldList",
+            "description": "Fields to check: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "fields": "image, link"
+        },
+        {
+            "fields": [
+                "image",
+                "link"
+            ]
+        }
+    ]
+}

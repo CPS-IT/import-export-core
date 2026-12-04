@@ -10,6 +10,8 @@ People who configure tasks and sets.
   by role, with options and examples
 * [Configuration of components](Configuration/Components.md): options of
   every component (generated)
+* [JSON schemas of the components](Configuration/Schemas.md): closed and
+  base schema per component identifier, wrapping them in applications
 
 ## Developers
 

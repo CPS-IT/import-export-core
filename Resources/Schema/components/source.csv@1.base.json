@@ -1,0 +1,96 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:source.csv@1.base",
+    "title": "CSV source",
+    "description": "Reads records from a CSV file, one record per row (class `CPSIT\\ImportExportCore\\File\\DataSourceCSV`). The file is read row by row; empty rows are skipped and a UTF-8 byte order mark is removed. A row with more or fewer values than fields is skipped and reported as error 1795200501, or ends the task with `strict`. An interrupted task continues after the last record read. `file` must have an allowed file type, by default `csv`, `tsv` or `txt`; the application can allow others. Exactly one of `file` and `url` is required.",
+    "type": "object",
+    "properties": {
+        "file": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/file"
+        },
+        "url": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/url"
+        },
+        "fields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/csvFields",
+            "description": "Field names, in the order of the columns. Names must not be empty and must be unique. Without `fields`, the first row holds the field names."
+        },
+        "header": {
+            "type": "boolean",
+            "description": "Whether the first row holds field names. Default: `true` without `fields`, `false` with `fields`. With `fields` and `header: true`, `fields` name the columns and the first row is skipped. Without `fields` and with `header: false`, the fields are the column numbers, starting at 0."
+        },
+        "delimiter": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/delimiter"
+        },
+        "enclosure": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/enclosure"
+        },
+        "escape": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/escape"
+        },
+        "encoding": {
+            "enum": [
+                "UTF-8",
+                "ASCII",
+                "ISO-8859-1",
+                "ISO-8859-2",
+                "ISO-8859-3",
+                "ISO-8859-4",
+                "ISO-8859-5",
+                "ISO-8859-6",
+                "ISO-8859-7",
+                "ISO-8859-8",
+                "ISO-8859-9",
+                "ISO-8859-10",
+                "ISO-8859-13",
+                "ISO-8859-14",
+                "ISO-8859-15",
+                "ISO-8859-16",
+                "Windows-1251",
+                "Windows-1252",
+                "Windows-1254",
+                "CP850"
+            ],
+            "default": "UTF-8",
+            "description": "Encoding of the file; values are converted to UTF-8. Encodings other than UTF-8 and ASCII require the PHP extension mbstring. The component also accepts these names in other letter case."
+        },
+        "strict": {
+            "type": "boolean",
+            "default": false,
+            "description": "A row with a wrong number of values ends the task with a `ParseException` instead of being skipped."
+        },
+        "recordNumberField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map."
+        }
+    },
+    "oneOf": [
+        {
+            "required": [
+                "file"
+            ]
+        },
+        {
+            "required": [
+                "url"
+            ]
+        }
+    ],
+    "examples": [
+        {
+            "file": "var/import/products.csv"
+        },
+        {
+            "file": "var/import/products.csv",
+            "fields": "sku, title, price, available_from",
+            "header": true,
+            "delimiter": ";",
+            "enclosure": "\"",
+            "escape": "",
+            "encoding": "Windows-1252",
+            "strict": true,
+            "recordNumberField": "line"
+        }
+    ]
+}

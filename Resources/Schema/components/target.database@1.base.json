@@ -1,0 +1,109 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:target.database@1.base",
+    "title": "Database target",
+    "description": "Writes records into a database table via Doctrine DBAL, one transaction per batch (class `CPSIT\\ImportExportCore\\Dbal\\DataTargetDBAL`). Records must be maps of column => scalar or `null`. In mode `upsert`, a record with the key fields updates the existing row with the same values, if there is one; otherwise it is inserted. In mode `update-only`, only existing rows are updated: records without a target ID, or whose row does not exist, are skipped. Requires the package doctrine/dbal and a connection provider of the application. Not expressed by the schema: in mode `update-only`, `key` must be `[idField]` if given, and `targetIdField` must differ from `idField`.",
+    "type": "object",
+    "required": [
+        "table"
+    ],
+    "properties": {
+        "table": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/table",
+            "description": "Table to write, optionally `schema.table`."
+        },
+        "connection": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/connection"
+        },
+        "key": {
+            "type": "array",
+            "items": {
+                "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+            },
+            "default": [],
+            "description": "Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`; a record without any of the key fields is inserted, a record with only some of them fails. In mode `update-only`, `key` must be empty or `[idField]`, and empty with `targetIdField`. A comma-separated string is not accepted."
+        },
+        "idField": {
+            "type": "string",
+            "pattern": "^([A-Za-z_][A-Za-z0-9_]*)?$",
+            "default": "id",
+            "description": "Primary key column. Its value is reported as target ID for the ID map: taken from the record, from the existing row on update, or from the generated ID after an insert. `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`."
+        },
+        "mode": {
+            "enum": [
+                "upsert",
+                "update-only"
+            ],
+            "default": "upsert",
+            "description": "`upsert`: updates existing rows and inserts the other records. `update-only`: only updates existing rows, never inserts. The target ID of a record is taken from `targetIdField`, or else from `idField`; records without a target ID are skipped (notice 1794700033), and so are records whose row does not exist (warning 1794700032). The row whose `idField` holds the target ID is updated with the fields of the record except `idField` and `targetIdField`."
+        },
+        "targetIdField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Only in mode `update-only`, without `key`: field of the record holding the target ID, e.g. set by `processor.target-id@1`. Must differ from `idField`. The field is not written."
+        }
+    },
+    "if": {
+        "required": [
+            "mode"
+        ],
+        "properties": {
+            "mode": {
+                "const": "update-only"
+            }
+        }
+    },
+    "then": {
+        "properties": {
+            "idField": {
+                "minLength": 1
+            }
+        },
+        "if": {
+            "required": [
+                "targetIdField"
+            ]
+        },
+        "then": {
+            "properties": {
+                "key": {
+                    "maxItems": 0
+                }
+            }
+        },
+        "else": {
+            "properties": {
+                "key": {
+                    "maxItems": 1
+                }
+            }
+        }
+    },
+    "else": {
+        "not": {
+            "required": [
+                "targetIdField"
+            ]
+        }
+    },
+    "examples": [
+        {
+            "table": "contacts"
+        },
+        {
+            "connection": "default",
+            "table": "app.pages",
+            "key": [
+                "import_source",
+                "import_id"
+            ],
+            "idField": "uid"
+        },
+        {
+            "table": "app.pages",
+            "idField": "uid",
+            "mode": "update-only",
+            "targetIdField": "target_uid"
+        }
+    ]
+}

@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:source.null@1.base",
+    "title": "Empty source",
+    "description": "Data source without records (class `CPSIT\\ImportExportCore\\Persistence\\NullDataSource`), e.g. for tasks that only run initializers or finishers. Finishers run, but the target's `persistAll()` is not called without records. No options.",
+    "type": "object",
+    "properties": {},
+    "examples": [
+        {}
+    ]
+}

@@ -9,6 +9,9 @@ The options are also listed in the reference
 docblocks. If a page and the reference differ, the reference and the code
 are right; please report the difference.
 
+The options of each component are also described by a JSON schema, see
+[JSON schemas of the components](../Schemas.md).
+
 How tasks, sets and components are configured in general (`class`, `config`,
 `identifier`, order of components, `disable`) is described in
 [Configuration of tasks and sets](../README.md).
@@ -28,8 +31,10 @@ How tasks, sets and components are configured in general (`class`, `config`,
   created, not while records are processed.
 * Initializers, filters, pre-processors, converters, post-processors and
   finishers accept the option `disable`. Data sources are never disabled;
-  data targets only if their class implements `DisableableInterface`. None
-  of the data targets of the core does. See
+  data targets only if their class implements `DisableableInterface`, which
+  then decides itself. Of the data targets of the core, only
+  `DataTargetDBAL` implements it, to skip records in mode `update-only`; it
+  does not read `disable`. See
   [Disabling components](../README.md#disabling-components).
 * Some components need services in their constructor, e.g. a database
   connection provider or the ID map. The default instantiator cannot create
