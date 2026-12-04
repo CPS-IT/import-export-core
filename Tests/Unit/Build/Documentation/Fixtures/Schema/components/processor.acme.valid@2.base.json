@@ -1,0 +1,19 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.acme.valid@2.base",
+    "type": "object",
+    "required": [
+        "field"
+    ],
+    "properties": {
+        "field": {
+            "type": "string",
+            "description": "The field to set."
+        }
+    },
+    "examples": [
+        {
+            "field": "title"
+        }
+    ]
+}

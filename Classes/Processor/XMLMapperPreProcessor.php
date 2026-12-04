@@ -28,26 +28,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * target of t3import_export. Missing fields are skipped.
  *
  * Moved from PreProcessor\XMLMapper of t3import_export.
- *
- * Configuration:
- *
- * - `fields` (map of field => rule, required, not empty). Rules:
- *   - `'@attribute'`: the field is moved into `@attribute` of its parent
- *     (`{id: 1}` -> `{@attribute: {id: 1}}`)
- *   - `'@value'`: the field is moved into `@value` of its parent, i.e. it
- *     becomes the text of the parent element
- *   - `'@cdata'`: the field becomes `{@value: value, @cdata: true}`; if the
- *     field is missing and the parent has `@value`, the parent gets
- *     `@cdata: true`
- *   - `'@value|@cdata'`: `@value`, then `@cdata`; other combinations of
- *     rules separated by `|` are accepted, but have no effect
- *   - `'@separateRow'`: the field (an array) gets `@separateRow: true`
- *   - a map of field => rule: the rules apply inside the field. A field
- *     with a string or number becomes `{@value: value}` first. In the map,
- *     `mapTo: name` adds `@mapTo: name` (the element name in the XML),
- *     `'@separateRow': true` adds `@separateRow: true`, and
- *     `children: {field: rule}` applies the rules to every array in the
- *     field, e.g. to every element of a list
  */
 #[AsComponent('processor.xml-mapper@1')]
 final class XMLMapperPreProcessor implements PreProcessorInterface, ConfigurableInterface

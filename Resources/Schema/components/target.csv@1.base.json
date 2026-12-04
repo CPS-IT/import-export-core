@@ -11,7 +11,7 @@
         "file": {
             "type": "string",
             "pattern": "\\S",
-            "description": "Path of the file, resolved by the path resolver of the application; by default relative to the working directory. Must not be empty."
+            "description": "Path of the file, resolved by the path resolver of the application; by default relative to the working directory. Missing directories are created. Must not be empty."
         },
         "fields": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/csvFields",

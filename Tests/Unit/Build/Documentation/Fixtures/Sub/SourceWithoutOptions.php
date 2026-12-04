@@ -20,8 +20,6 @@ use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 
 /**
  * Reads nothing.
- *
- * Configuration: none.
  */
 #[AsComponent('source.acme.nothing@1', deprecated: true)]
 final class SourceWithoutOptions implements DataSourceInterface

@@ -1,0 +1,202 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.acme.everything@1.base",
+    "type": "object",
+    "required": [
+        "rules"
+    ],
+    "properties": {
+        "file": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/file"
+        },
+        "url": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/url",
+            "description": "URL of the file, e.g. over HTTPS."
+        },
+        "mode": {
+            "enum": [
+                "fast",
+                "slow"
+            ],
+            "default": "fast",
+            "description": "Speed."
+        },
+        "limit": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "default": 10,
+            "examples": [
+                5
+            ]
+        },
+        "keys": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "default": []
+        },
+        "rules": {
+            "type": "array",
+            "description": "The rules.",
+            "items": {
+                "$ref": "#/$defs/rule"
+            }
+        },
+        "fields": {
+            "type": "object",
+            "description": "Field => condition.",
+            "additionalProperties": {
+                "$ref": "#/$defs/condition"
+            }
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "oneOf": [
+        {
+            "required": [
+                "file"
+            ]
+        },
+        {
+            "required": [
+                "url"
+            ]
+        }
+    ],
+    "$defs": {
+        "rule": {
+            "type": "object",
+            "required": [
+                "rule"
+            ],
+            "properties": {
+                "rule": {
+                    "enum": [
+                        "copy",
+                        "drop"
+                    ],
+                    "description": "Type of the rule."
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "copy"
+                            }
+                        }
+                    },
+                    "then": {
+                        "$ref": "#/$defs/copy"
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "rule": {
+                                "const": "drop"
+                            }
+                        }
+                    },
+                    "then": {
+                        "description": "Removes `field`.",
+                        "properties": {
+                            "rule": {
+                                "const": "drop"
+                            },
+                            "field": {
+                                "type": "string"
+                            },
+                            "when": {
+                                "$ref": "#/$defs/condition"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "copy": {
+            "description": "Copies `from` into `field`.",
+            "required": [
+                "rule",
+                "field",
+                "from"
+            ],
+            "properties": {
+                "rule": {
+                    "const": "copy"
+                },
+                "field": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "string"
+                },
+                "when": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        },
+        "condition": {
+            "description": "A condition.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/equals"
+                },
+                {
+                    "$ref": "#/$defs/not"
+                }
+            ]
+        },
+        "equals": {
+            "type": "object",
+            "description": "The field has the value.",
+            "required": [
+                "field",
+                "equals"
+            ],
+            "properties": {
+                "field": {
+                    "type": "string"
+                },
+                "equals": {
+                    "type": [
+                        "string",
+                        "number"
+                    ]
+                }
+            }
+        },
+        "not": {
+            "type": "object",
+            "description": "The condition does not apply.",
+            "required": [
+                "not"
+            ],
+            "properties": {
+                "not": {
+                    "$ref": "#/$defs/condition"
+                }
+            }
+        }
+    },
+    "examples": [
+        {
+            "file": "data.xml",
+            "rules": [
+                {
+                    "rule": "copy",
+                    "field": "title",
+                    "from": "name"
+                }
+            ],
+            "fields": {}
+        }
+    ]
+}

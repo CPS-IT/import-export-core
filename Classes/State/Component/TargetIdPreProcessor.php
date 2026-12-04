@@ -34,12 +34,6 @@ use CPSIT\ImportExportCore\State\IdMapInterface;
  *
  * The source ID is read before `targetIdField` is changed, so both may be the
  * same field.
- *
- * Configuration:
- *
- * - `namespace` (string, required): namespace of the records in the ID map
- * - `sourceIdField` (string, required): field holding the source ID
- * - `targetIdField` (string, default: `sourceIdField`): field for the target ID
  */
 #[AsComponent('processor.target-id@1')]
 final class TargetIdPreProcessor implements PreProcessorInterface, ConfigurableInterface

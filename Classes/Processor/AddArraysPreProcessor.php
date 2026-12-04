@@ -27,11 +27,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * array becomes the first element.
  *
  * Moved from AddArrays of t3import_export.
- *
- * Configuration:
- *
- * - `targetField` (string, required): name of the target field
- * - `fields` (list or comma-separated string, required): source fields
  */
 #[AsComponent('processor.add-arrays@1')]
 final class AddArraysPreProcessor implements PreProcessorInterface, ConfigurableInterface

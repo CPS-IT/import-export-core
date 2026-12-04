@@ -49,35 +49,6 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * `file` must have one of the allowed file types (`FileTypePolicy`), by
  * default `csv`, `tsv` or `txt`. The application can pass other types as
  * constructor argument. Executable files are never allowed.
- *
- * Configuration:
- *
- * - `file` (string, required unless `url`): location of the file, passed to
- *   the resource loader; with the default loader a path relative to the
- *   working directory
- * - `url` (string, required unless `file`): URL of the file; requires a
- *   resource loader that supports URLs, e.g. `HttpResourceLoader`
- * - `fields` (list of strings or comma-separated string): field names, in
- *   the order of the columns. Without `fields`, the first row holds the
- *   field names.
- * - `header` (bool, default true without `fields`, false with `fields`):
- *   whether the first row holds field names. With `fields` and `header:
- *   true`, `fields` name the columns and the first row is skipped. Without
- *   `fields` and with `header: false`, the fields are the column numbers,
- *   starting at 0.
- * - `delimiter` (string, default ','): one character
- * - `enclosure` (string, default '"'): one character
- * - `escape` (string, default '\'): one character, or '' for none
- * - `encoding` (string, default 'UTF-8'): encoding of the file, one of
- *   `UTF-8`, `ASCII`, `ISO-8859-1` to `ISO-8859-10`, `ISO-8859-13` to
- *   `ISO-8859-16`, `Windows-1251`, `Windows-1252`, `Windows-1254`, `CP850`
- *   (case-insensitive); values are converted to UTF-8. Encodings other than
- *   UTF-8 and ASCII require the PHP extension mbstring.
- * - `strict` (bool, default false): a row with a wrong number of values
- *   ends the task with a `ParseException` instead of being skipped
- * - `recordNumberField` (string): adds the number of the record (1 for the
- *   first row after the header) as this field, e.g. as source ID for the ID
- *   map
  */
 #[AsComponent('source.csv@1')]
 class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, ResumableSourceInterface, LoggingInterface

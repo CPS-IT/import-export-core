@@ -46,28 +46,6 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * `file` must have one of the allowed file types (`FileTypePolicy`), by
  * default `xml`. The application can pass other types as
  * constructor argument. Executable files are never allowed.
- *
- * Configuration:
- *
- * - `file` (string, required unless `url`): location of the file, passed to
- *   the resource loader; with the default loader a path relative to the
- *   working directory
- * - `url` (string, required unless `file`): URL of the file; requires a
- *   resource loader that supports URLs, e.g. `HttpResourceLoader`
- * - `element` (string, required unless `expression`): name of the record
- *   elements, e.g. `item`, or `prefix:item` with a prefix of `namespaces`.
- *   Without prefix, elements of any namespace match. Record elements must
- *   not be nested in each other.
- * - `expression` (string, required unless `element`): XPath expression
- *   selecting the record elements, e.g. `//channel/item`; other nodes it
- *   selects are skipped
- * - `namespaces` (map of prefix => URI): namespaces for `element` and
- *   `expression`
- * - `lists` (list of strings): local names of child elements that are always
- *   lists, so that a field has the same type in all records: also with one
- *   element, and an empty list if the record element has none
- * - `recordNumberField` (string): adds the number of the record (1 for the
- *   first) as this field, e.g. as source ID for the ID map
  */
 #[AsComponent('source.xml@1')]
 class DataSourceXML implements DataSourceInterface, ConfigurableInterface, ResumableSourceInterface

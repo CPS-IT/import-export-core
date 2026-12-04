@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:common:v1",
+    "$defs": {
+        "file": {
+            "type": "string",
+            "description": "Location of the file."
+        },
+        "url": {
+            "type": "string",
+            "description": "URL of the file."
+        },
+        "disable": {
+            "description": "Disables the component.",
+            "anyOf": [
+                {
+                    "type": "boolean"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "expression": {
+                            "type": "string"
+                        }
+                    }
+                }
+            ],
+            "examples": [
+                true
+            ]
+        }
+    }
+}

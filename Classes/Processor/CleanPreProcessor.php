@@ -26,16 +26,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * Values that are no string and fields that are missing are kept.
  *
  * Moved from Clean of t3import_export.
- *
- * Configuration:
- *
- * - `fields` (map of field => options, required, not empty). Options:
- *   - `str_replace`: `{search: string, replace: string}`
- *   - `stripslashes`, `strip_emptytags` (removes empty HTML elements in
- *     one pass, so an element that becomes empty is kept), `strip_tags`,
- *     `htmlspecialchars`, `strip_spaces` (removes all whitespace), `trim`,
- *     `ltrim`, `rtrim`, `strtolower`, `strtoupper`: enabled unless the value
- *     is false
  */
 #[AsComponent('processor.clean@1')]
 final class CleanPreProcessor implements PreProcessorInterface, ConfigurableInterface

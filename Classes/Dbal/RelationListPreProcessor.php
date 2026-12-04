@@ -29,23 +29,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * them to target IDs. Requires the package doctrine/dbal.
  *
  * Runs one query per record. A record without ID gets an empty list (or '').
- *
- * Configuration:
- *
- * - `table` (string, required): relation table, optionally `schema.table`
- * - `targetField` (string, required): field that receives the IDs
- * - `connection` (string, default `default`): name of the connection in the
- *   connection provider
- * - `idField` (string, default `uid`): field of the record holding its ID
- * - `localField` (string, default `uid_local`): column referring to the record
- * - `foreignField` (string, default `uid_foreign`): column with the related ID
- * - `sortField` (string, default `sorting`): order of the IDs; '' for none
- * - `where` (map of field => value): further conditions, e.g. `fieldname`.
- *   A condition on `localField` is ignored, since `localField` is compared
- *   with the ID of the record; this is reported once per configuration as
- *   warning 1794700031, when the first record is processed.
- * - `separator` (string): if set, the IDs are joined to a string; otherwise
- *   the field receives a list
  */
 #[AsComponent('processor.relation-list@1')]
 final class RelationListPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface

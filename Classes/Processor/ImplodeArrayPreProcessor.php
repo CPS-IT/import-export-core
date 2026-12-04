@@ -32,12 +32,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * field name.
  *
  * Moved from ImplodeArray of t3import_export.
- *
- * Configuration:
- *
- * - `fields` (map of field => options, required, not empty). Options:
- *   - `child` (string): key of the array inside the field
- *   - `wrap` (string, default ','): separator
  */
 #[AsComponent('processor.implode-array@1')]
 final class ImplodeArrayPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface

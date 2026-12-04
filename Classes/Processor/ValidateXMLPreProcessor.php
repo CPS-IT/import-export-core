@@ -43,7 +43,10 @@ use CPSIT\ImportExportCore\Resource\ResourceLoaderInterface;
  * missing or empty field. The record is passed on in any case; a filter or
  * a condition on `xmlValidationFailed` can leave it out.
  *
- * The schema is loaded and checked once per task. Schemas it names in
+ * The schema is loaded and checked once per task. A schema that cannot be
+ * loaded, is empty or includes a schema that cannot be loaded throws a
+ * `MissingResourceException` (1646301113), a schema that is not a valid XML
+ * schema a `ParseException` (1795200903). Schemas it names in
  * `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are loaded with
  * the same resource loader, relative to the location of the naming schema;
  * with the default loader, absolute paths and URLs are not allowed. Schema
@@ -53,18 +56,6 @@ use CPSIT\ImportExportCore\Resource\ResourceLoaderInterface;
  * external DTDs in the records are not loaded.
  *
  * Moved from PreProcessor\ValidateXML of t3import_export.
- *
- * Configuration:
- *
- * - `fields` (list or comma-separated string, required): fields to check
- * - `identifier` (string, default `uid`): field with the ID of the record,
- *   used in the messages
- * - `schema` (map): the XML schema, `{file: ...}` or `{url: ...}`, passed to
- *   the resource loader; with the default loader a path relative to the
- *   working directory. A schema that cannot be loaded, is empty or includes
- *   a schema that cannot be loaded throws a `MissingResourceException`
- *   (1646301113), a schema that is not a valid XML schema a
- *   `ParseException` (1795200903)
  */
 #[AsComponent('processor.validate-xml@1')]
 final class ValidateXMLPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface

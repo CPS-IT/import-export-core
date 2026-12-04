@@ -26,12 +26,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * are missing, become null.
  *
  * Moved from StringToTime of t3import_export.
- *
- * Configuration:
- *
- * - `fields` (list or comma-separated string, required): fields to convert
- * - `multipleRowFields` (list or comma-separated string): fields holding a
- *   list of child rows; the fields in `fields` are converted in each child row
  */
 #[AsComponent('processor.string-to-time@1')]
 final class StringToTimePreProcessor implements PreProcessorInterface, ConfigurableInterface
