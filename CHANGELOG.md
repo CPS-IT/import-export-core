@@ -4,6 +4,85 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.8.0 - 2026-12-04
+
+Breaking changes and their migration are described in
+[UPGRADE.md](UPGRADE.md#080).
+
+### Added
+
+* Component identifiers such as `processor.set-values@1`, `source.database@1`
+  or `target.database@1`, in addition to class names. `ComponentRole`,
+  `ComponentIdentifier`, and in `ComponentRegistry` the methods `replace()`,
+  `deprecate()`, `identifierOf()` and the option `allowClassNames`
+  ([#132](https://github.com/CPS-IT/import-export-core/issues/132))
+* `component` is accepted as synonym of `class` in component configurations
+  ([#132](https://github.com/CPS-IT/import-export-core/issues/132))
+* `DataTargetDBAL`: options `mode` (`upsert`, default, or `update-only`) and
+  `targetIdField`. In mode `update-only`, only the existing row with the
+  target ID is updated; records without target ID or without a row are
+  skipped with a notice or a warning and get no ID mapping ([#132](https://github.com/CPS-IT/import-export-core/issues/132))
+* The attribute `#[AsComponent]`, the DI tag `import_export.component` and
+  `ComponentPass`, which registers the identifiers when a Symfony container is
+  built; duplicate identifiers fail when the container is built.
+  `CoreServices` defines the services of the core (components not shared,
+  placeholders for the ID map and the queue repository that throw when
+  used), `ContainerFactory` builds a container for standalone use ([#133](https://github.com/CPS-IT/import-export-core/issues/133))
+* JSON schemas (draft 2020-12) for the options of the core components in
+  `Resources/Schema/`: a base and a closed schema per identifier, shared
+  definitions in `common.v1.json` ([#134](https://github.com/CPS-IT/import-export-core/issues/134))
+* Optional validation of component configurations against the schemas when
+  tasks are created (`CoreServices::enableConfigurationValidation()`, requires
+  `opis/json-schema`); schemas of other packages can be registered in
+  `Schema\ComponentSchemaRegistry` ([#136](https://github.com/CPS-IT/import-export-core/issues/136))
+* The event `TaskFailed`, dispatched when an exception ends a task, including
+  a failing finisher, before the exception is passed on ([#167](https://github.com/CPS-IT/import-export-core/issues/167))
+* `Queue\ClaimReleasingQueueRepositoryInterface` (`releaseClaimed()`) and
+  `Persistence\BatchCompletableSourceInterface` (`completeBatch()`),
+  implemented by the in-memory and DBAL queue repositories and by
+  `DataSourceQueue` ([#172](https://github.com/CPS-IT/import-export-core/issues/172))
+* The documentation is published on
+  <https://cps-it.github.io/import-export-core/>; the API reference moves to
+  `/api/` ([#188](https://github.com/CPS-IT/import-export-core/issues/188))
+
+### Changed
+
+* `ComponentRegistry::register()` throws if a name is already registered for
+  another class, instead of overwriting it; use `replace()` ([#132](https://github.com/CPS-IT/import-export-core/issues/132))
+* Require `symfony/dependency-injection` `^7.2 || ^8.0` ([#133](https://github.com/CPS-IT/import-export-core/issues/133)) and
+  `symfony/expression-language` 6.2 or newer, needed for the operator `??`
+  ([#153](https://github.com/CPS-IT/import-export-core/issues/153))
+* Only records that the target wrote are counted as persisted:
+  `persist()` returning `false` counts the record as skipped, without ID
+  mapping and not collected in the result. `DataTargetDBAL::persist()`
+  returns `true` for updated rows as well ([#144](https://github.com/CPS-IT/import-export-core/issues/144))
+* The options in the configuration reference and on the component pages are
+  generated from the JSON schemas; the class docblocks no longer list options
+  ([#135](https://github.com/CPS-IT/import-export-core/issues/135))
+* `StringToTimePreProcessor`: a date that converts to the timestamp 0 gives
+  `0` instead of `null` ([#147](https://github.com/CPS-IT/import-export-core/issues/147))
+* `DataTransferProcessor` no longer calls `fail()` on a target after
+  `persistAll()` or on a source after `complete()` returned; a failing
+  finisher no longer leads to `fail()` calls ([#166](https://github.com/CPS-IT/import-export-core/issues/166))
+* A legacy finisher returning `false` fails the task
+  (`LegacyFinisherFailedException`, 1794800004); the messages of a failing
+  finisher are kept in the result ([#168](https://github.com/CPS-IT/import-export-core/issues/168))
+* `DataSourceCSV`: with `strict: true`, duplicate column names in the header
+  row end the task with a `ParseException` (1795200505) ([#169](https://github.com/CPS-IT/import-export-core/issues/169))
+* `ImplodeArrayPreProcessor` drops nested arrays and joins only the other
+  values instead of the text `Array`; warning 1796169600 stays ([#170](https://github.com/CPS-IT/import-export-core/issues/170))
+* `RelationListPreProcessor` rejects a `where` condition on `localField` (in
+  any letter case) when the task is created; warning 1794700031 is removed
+  ([#171](https://github.com/CPS-IT/import-export-core/issues/171))
+* `DataSourceQueue`: when a task fails, items claimed but not read are
+  released, only the items of the failed batch are marked as failed, and the
+  items of batches a batch aware target wrote are finished ([#172](https://github.com/CPS-IT/import-export-core/issues/172))
+
+### Fixed
+
+* The component overview said that no core target implements
+  `DisableableInterface`; `DataTargetDBAL` does (mode `update-only`)
+
 ## 0.7.2 - 2026-12-03
 
 ### Fixed
