@@ -266,6 +266,26 @@ row that is skipped (`fields` with `header: true`) is not checked.
 `strict: true`; rows with a wrong number of values are then skipped and
 reported as error 1795200501 as well.
 
+### `ImplodeArrayPreProcessor` drops nested arrays
+
+Issue: [#170](https://github.com/CPS-IT/import-export-core/issues/170)
+
+**Affects**: tasks with `ImplodeArrayPreProcessor`
+(`processor.implode-array@1`) whose fields hold nested arrays, and
+configurations or targets that rely on the text `Array` in the joined
+string.
+
+**Change**: nested arrays are dropped and only the other values are joined.
+`['a', ['b'], 'c']` becomes `a,c`; before it became `a,Array,c`. A field
+that holds only nested arrays becomes `''`. Warning 1796169600 is still
+logged with the field name; its text is now `Field "<field>" holds a nested
+array, which is dropped. Only the other values are joined.`
+
+**Migration**: none needed if the text `Array` was not wanted. To keep the
+values of a nested array, flatten the field before this pre-processor, e.g.
+with a pre-processor of the application. Code that compares the text of
+message 1796169600 has to be updated; compare its ID instead.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port

@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:cpsit:import-export:component:processor.implode-array@1.base",
     "title": "Join list",
-    "description": "Joins the values of an array field to a string, e.g. a list read from XML (class `CPSIT\\ImportExportCore\\Processor\\ImplodeArrayPreProcessor`). With `child`, the array in that key of the field is joined; a string in that key replaces the field. Keys are dropped. Fields that are missing or contain no array (or no `child`) are kept. A nested array is joined as the text `Array` and reported as warning 1796169600.",
+    "description": "Joins the values of an array field to a string, e.g. a list read from XML (class `CPSIT\\ImportExportCore\\Processor\\ImplodeArrayPreProcessor`). With `child`, the array in that key of the field is joined; a string in that key replaces the field. Keys are dropped. Fields that are missing or contain no array (or no `child`) are kept. Nested arrays are dropped and only the other values are joined; this is reported as warning 1796169600.",
     "type": "object",
     "required": [
         "fields"
