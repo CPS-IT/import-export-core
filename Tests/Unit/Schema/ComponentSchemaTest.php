@@ -55,14 +55,17 @@ class ComponentSchemaTest extends TestCase
     /**
      * Keywords of JSON Schema 2020-12 used in the schemas. Anything else,
      * e.g. a misspelled keyword, is ignored by validators and the
-     * meta-schema, so it is rejected here.
+     * meta-schema, so it is rejected here. `dependentSchemas` is not used:
+     * together with `unevaluatedProperties` of the closed schemas, Ajv
+     * reports every option as unevaluated when the dependent schema does not
+     * apply (#203); `if`/`then` expresses the same.
      */
     private const array KEYWORDS = [
         '$schema', '$id', '$ref', '$defs', '$comment',
         'title', 'description', 'default', 'examples',
         'type', 'enum', 'const',
         'properties', 'additionalProperties', 'unevaluatedProperties', 'propertyNames', 'required',
-        'minProperties', 'maxProperties', 'dependentSchemas',
+        'minProperties', 'maxProperties',
         'items', 'contains', 'minItems', 'maxItems', 'uniqueItems',
         'minLength', 'maxLength', 'pattern',
         'minimum', 'maximum',
@@ -72,7 +75,7 @@ class ComponentSchemaTest extends TestCase
     /**
      * Keywords whose value is a map of names to schemas
      */
-    private const array SCHEMA_MAPS = ['properties', '$defs', 'dependentSchemas'];
+    private const array SCHEMA_MAPS = ['properties', '$defs'];
 
     /**
      * Keywords whose value is not a schema

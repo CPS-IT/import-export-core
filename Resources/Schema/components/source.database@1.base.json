@@ -64,15 +64,22 @@
             "description": "Records per query with `cursorField`; without `cursorField` it has no effect."
         }
     },
-    "dependentSchemas": {
-        "cursorField": {
-            "properties": {
-                "orderBy": {
-                    "maxProperties": 0
+    "allOf": [
+        {
+            "if": {
+                "required": [
+                    "cursorField"
+                ]
+            },
+            "then": {
+                "properties": {
+                    "orderBy": {
+                        "maxProperties": 0
+                    }
                 }
             }
         }
-    },
+    ],
     "$defs": {
         "condition": {
             "description": "One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.",
