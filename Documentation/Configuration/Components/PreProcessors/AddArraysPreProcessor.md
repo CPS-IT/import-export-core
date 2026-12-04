@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\AddArraysPreProcessor`
 
+Identifier: `processor.add-arrays@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Appends the values of array fields to a target field. The source fields are
@@ -44,7 +46,7 @@ An invalid configuration throws an `InvalidConfigurationException` (code
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\AddArraysPreProcessor
+    component: processor.add-arrays@1
     config:
       targetField: tags
       fields: keywords, topics
@@ -69,31 +71,31 @@ import:
   tasks:
     products:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/products.xml
           element: product
           lists: [mainCategory, extraCategory]
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\AddArraysPreProcessor
+          component: processor.add-arrays@1
           config:
             targetField: categories
             fields: [mainCategory, extraCategory]
         20:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: remove
                 fields: [mainCategory, extraCategory]
         30:
-          class: CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor
+          component: processor.implode-array@1
           config:
             fields:
               categories:
                 wrap: ','
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: products
           key: [sku]

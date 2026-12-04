@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Dbal;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
@@ -49,6 +50,7 @@ use Doctrine\DBAL\Query\QueryBuilder;
  *   be one of `fields`, if fields are given.
  * - `pageSize` (int, default 1000): records per query with `cursorField`
  */
+#[AsComponent('source.database@1')]
 class DataSourceDBAL implements DataSourceInterface, ConfigurableInterface, ResumableSourceInterface
 {
     use ConfigurableTrait;

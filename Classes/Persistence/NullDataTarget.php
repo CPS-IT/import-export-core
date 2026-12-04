@@ -15,12 +15,15 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Persistence;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
+
 /**
  * Data target that does not write anything, e.g. for tasks whose finishers
  * use the result, or to try a configuration.
  *
  * Configuration: none.
  */
+#[AsComponent('target.null@1')]
 final class NullDataTarget implements DataTargetInterface
 {
     public function persist(array|object $object, ?array $configuration = null): bool

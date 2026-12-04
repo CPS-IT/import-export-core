@@ -71,6 +71,8 @@ class ConfigurationReferenceGeneratorTest extends TestCase
 
                 `CPSIT\ImportExportCore\Tests\Unit\Build\Documentation\Fixtures\Sub\SourceWithoutOptions`
 
+                Identifier: `source.acme.nothing@1` (deprecated)
+
                 Reads nothing.
 
                 Configuration:
@@ -84,6 +86,8 @@ class ConfigurationReferenceGeneratorTest extends TestCase
                 ### ValidPreProcessor
 
                 `CPSIT\ImportExportCore\Tests\Unit\Build\Documentation\Fixtures\ValidPreProcessor`
+
+                Identifiers: `processor.acme.valid@1` (deprecated, use `processor.acme.valid@2`), `processor.acme.valid@2`
 
                 Sets a value.
 

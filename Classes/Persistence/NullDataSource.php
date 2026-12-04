@@ -15,6 +15,8 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Persistence;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
+
 /**
  * Data source without records, e.g. for tasks that only run initializers or
  * finishers. Note that finishers run, but the target's `persistAll()` is not
@@ -22,6 +24,7 @@ namespace CPSIT\ImportExportCore\Persistence;
  *
  * Configuration: none.
  */
+#[AsComponent('source.null@1')]
 final class NullDataSource implements DataSourceInterface
 {
     /**

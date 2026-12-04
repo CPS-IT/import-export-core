@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -27,6 +28,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *
  * - `values` (map of field => scalar or null, required, not empty): the values
  */
+#[AsComponent('processor.set-values@1')]
 final class SetValuesPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

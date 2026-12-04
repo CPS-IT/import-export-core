@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Persistence\DataSourceQueue`
 
+Identifier: `source.queue@1`
+
 Role: data source (key `source` in the task)
 
 Reads records from a queue. Together with
@@ -73,7 +75,7 @@ Processes up to 10 records of the queue `news` per run:
 
 ```yaml
 source:
-  class: CPSIT\ImportExportCore\Persistence\DataSourceQueue
+  component: source.queue@1
   config:
     identifier: news
 ```
@@ -91,31 +93,31 @@ import:
     collect:
       label: Collect news
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: tx_news
           cursorField: uid
       target:
-        class: CPSIT\ImportExportCore\Persistence\DataTargetQueue
+        component: target.queue@1
         config:
           identifier: news
           allowUpdate: true
     process:
       label: Process news
       source:
-        class: CPSIT\ImportExportCore\Persistence\DataSourceQueue
+        component: source.queue@1
         config:
           identifier: news
           limit: 200
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+          component: processor.set-values@1
           config:
             values:
               pid: 12
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: tx_news
           key: [uid]

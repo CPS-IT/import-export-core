@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\File\DataTargetCSV`
 
+Identifier: `target.csv@1`
+
 Role: data target (key `target` in the task)
 
 Writes records into a CSV file, one row per record. Rows end with a line
@@ -76,7 +78,7 @@ header row:
 
 ```yaml
 target:
-  class: CPSIT\ImportExportCore\File\DataTargetCSV
+  component: target.csv@1
   config:
     file: var/export/contacts.csv
 ```
@@ -94,7 +96,7 @@ export:
     newsCsv:
       label: News as CSV
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           table: tx_news
           fields: [uid, title, datetime, hidden]
@@ -104,23 +106,23 @@ export:
             datetime: DESC
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Dbal\RelationListPreProcessor
+          component: processor.relation-list@1
           config:
             table: tx_news_category_mm
             targetField: categories
         20:
-          class: CPSIT\ImportExportCore\Processor\EvaluateExpressionsPreProcessor
+          component: processor.evaluate-expressions@1
           config:
             fields:
               date: "date('Y-m-d', record['datetime'])"
         30:
-          class: CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor
+          component: processor.implode-array@1
           config:
             fields:
               categories:
                 wrap: '|'
       target:
-        class: CPSIT\ImportExportCore\File\DataTargetCSV
+        component: target.csv@1
         config:
           file: var/export/news.csv
           fields: [uid, title, date, categories]

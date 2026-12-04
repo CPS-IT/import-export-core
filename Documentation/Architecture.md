@@ -101,12 +101,15 @@ tasks from configuration. Components are built by one
 `ComponentRegistry` (component identifier such as `processor.acme.prefix@1`,
 short name or fully qualified class name, optional default class per role)
 and creates the object with an `InstantiatorInterface`: `Instantiator` uses
-`new`, `ContainerInstantiator` gets a clone from a PSR-11 container. The
-components of the core get identifiers with
-[#133](https://github.com/CPS-IT/import-export-core/issues/133); until then,
-only identifiers registered by the application work. The extension registers
-its components and defaults in the registry
-([#23](https://github.com/CPS-IT/import-export-core/issues/23)).
+`new`, `ContainerInstantiator` gets a clone from a PSR-11 container.
+Components declare their identifiers with `Attribute\AsComponent`; in a
+Symfony container, `DependencyInjection\ComponentPass` registers them in the
+registry and fails on duplicate identifiers while the container is built
+([#133](https://github.com/CPS-IT/import-export-core/issues/133)).
+`DependencyInjection\CoreServices` defines the services of the core, and
+`DependencyInjection\ContainerFactory` builds a container for applications
+without an own one. The extension registers its components and defaults in
+the registry ([#23](https://github.com/CPS-IT/import-export-core/issues/23)).
 
 Components implement the pipeline contracts in `Pipeline\`: they return
 values and receive their configuration once, when they are created.

@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\State\Component;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\LoggingInterface;
@@ -40,6 +41,7 @@ use CPSIT\ImportExportCore\State\IdMapInterface;
  *   no mapping: `fail` throws an exception, `keep` keeps the source ID,
  *   `empty` removes it. `keep` and `empty` log a warning.
  */
+#[AsComponent('processor.resolve-reference@1')]
 final class ResolveReferencePreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait;

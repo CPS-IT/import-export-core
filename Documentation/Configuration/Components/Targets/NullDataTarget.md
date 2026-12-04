@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Persistence\NullDataTarget`
 
+Identifier: `target.null@1`
+
 Role: data target (key `target` in the task)
 
 A data target that does not write anything. Records that reach the target
@@ -30,7 +32,7 @@ None. The target ignores `config`.
 
 ```yaml
 target:
-  class: CPSIT\ImportExportCore\Persistence\NullDataTarget
+  component: target.null@1
 ```
 
 ## Complex example
@@ -45,18 +47,18 @@ import:
     articlesDryRun:
       label: Check articles
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/articles.csv
           recordNumberField: row
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor
+          component: processor.validate-xml@1
           config:
             fields: content
             identifier: row
       target:
-        class: CPSIT\ImportExportCore\Persistence\NullDataTarget
+        component: target.null@1
 ```
 
 See the generated [reference](../../Components.md#nulldatatarget).

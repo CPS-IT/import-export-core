@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor`
 
+Identifier: `processor.implode-array@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Joins the values of an array field to a string, e.g. a list read from XML.
@@ -60,7 +62,7 @@ Other option names are not allowed. An invalid configuration throws an
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor
+    component: processor.implode-array@1
     config:
       fields:
         tags: {}
@@ -81,13 +83,13 @@ import:
   tasks:
     books:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/books.xml
           element: book
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor
+          component: processor.implode-array@1
           config:
             fields:
               authors:
@@ -96,7 +98,7 @@ import:
               keywords:
                 child: keyword
       target:
-        class: CPSIT\ImportExportCore\File\DataTargetCSV
+        component: target.csv@1
         config:
           file: var/export/books.csv
           fields: [isbn, title, authors, keywords]

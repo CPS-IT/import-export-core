@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Persistence\NullDataSource`
 
+Identifier: `source.null@1`
+
 Role: data source (key `source` in the task)
 
 A data source without records. Every task needs a source; this one lets a
@@ -30,7 +32,7 @@ None. The source does not read `config`; options given there are ignored.
 
 ```yaml
 source:
-  class: CPSIT\ImportExportCore\Persistence\NullDataSource
+  component: source.null@1
 ```
 
 ## Complex example
@@ -44,12 +46,12 @@ import:
     validateCatalog:
       label: Validate catalog
       source:
-        class: CPSIT\ImportExportCore\Persistence\NullDataSource
+        component: source.null@1
       target:
-        class: CPSIT\ImportExportCore\Persistence\NullDataTarget
+        component: target.null@1
       finishers:
         10:
-          class: CPSIT\ImportExportCore\File\ValidateXMLFinisher
+          component: finisher.validate-xml@1
           config:
             file: var/import/catalog.xml
             schema:
@@ -57,12 +59,12 @@ import:
     importCatalog:
       label: Import catalog
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/catalog.xml
           element: product
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: products
           key: [sku]

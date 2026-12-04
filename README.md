@@ -22,6 +22,7 @@ version may contain breaking changes.
 
 * PHP 8.3 or newer
 * `symfony/expression-language` 6.2 or newer (7.x from 7.2, or 8)
+* `symfony/dependency-injection` 7 (from 7.2) or 8
 * `symfony/yaml` 6, 7 (from 7.2) or 8
 * `psr/container` 1.1 or 2
 * `psr/event-dispatcher` 1
@@ -79,9 +80,37 @@ Several files can be combined with `ConfigurationHandler::addConfiguration()`;
 values of later files replace those of earlier ones.
 
 Build a set and its tasks from the configuration. Components are given by
-fully qualified class name, or by an identifier (e.g. `processor.acme.map@1`)
-or short name registered for their role (see
-[Writing components](Documentation/Developer/Components.md#identifiers-and-short-names)):
+an identifier (e.g. `processor.set-values@1`), a short name registered for
+their role, or a fully qualified class name (see
+[Writing components](Documentation/Developer/Components.md#identifiers-and-short-names)).
+
+`ContainerFactory` builds a Symfony container with the services of the core.
+Its registry knows the identifiers of the core components and of all
+autoconfigured services with `#[AsComponent]`, and components get their
+dependencies from the container:
+
+```php
+use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
+use CPSIT\ImportExportCore\Factory\TransferSetFactory;
+use CPSIT\ImportExportCore\State\IdMapInterface;
+use CPSIT\ImportExportCore\State\InMemoryIdMap;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+
+$container = ContainerFactory::create(static function (ContainerBuilder $container): void {
+    // own components and services, e.g. a ConnectionProviderInterface
+    $container->register(MapFields::class)
+        ->setAutowired(true)->setAutoconfigured(true)->setShared(false)->setPublic(true);
+    $container->register(InMemoryIdMap::class);
+    $container->setAlias(IdMapInterface::class, InMemoryIdMap::class)->setPublic(true);
+});
+$setFactory = $container->get(TransferSetFactory::class);
+```
+
+The container does not choose an ID map or a queue repository: until the
+application registers `IdMapInterface` and `QueueRepositoryInterface`,
+placeholders throw when they are used.
+
+Without a container, register names in the registry yourself:
 
 ```php
 use CPSIT\ImportExportCore\Factory\ComponentFactory;
@@ -104,22 +133,32 @@ $set = $setFactory->create(
 ```
 
 Process the tasks of the set in batches of 500 records, without keeping the
-converted records in memory:
+converted records in memory. The processor writes the ID map that components
+such as `processor.resolve-reference@1` read, so both must use the same ID
+map (`$container->get(DataTransferProcessor::class)` returns a processor
+wired that way, with the default batch size):
 
 ```php
 use CPSIT\ImportExportCore\Domain\Model\Dto\TaskDemand;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\Service\DemandProcessor;
+use CPSIT\ImportExportCore\State\IdMapInterface;
 
 $demand = new TaskDemand();
 $demand->setTasks($set->getTasks());
-$processor = new DataTransferProcessor(batchSize: 500, collectRecords: false, eventDispatcher: $dispatcher);
+$processor = new DataTransferProcessor(
+    batchSize: 500,
+    collectRecords: false,
+    eventDispatcher: $dispatcher,
+    idMap: $container->get(IdMapInterface::class),
+);
 $result = (new DemandProcessor($processor))->process($demand);
 echo $result->getStatistics()->getPersisted() . ' records persisted' . PHP_EOL;
 ```
 
 `ComponentFactory` creates components with `new` by default. Pass a
-`ContainerInstantiator` to get them from a PSR-11 container.
+`ContainerInstantiator` to get them from a PSR-11 container; the container of
+`ContainerFactory` does that.
 
 ## Development
 

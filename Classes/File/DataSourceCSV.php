@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\File;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Exception\MissingResourceException;
@@ -78,6 +79,7 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  *   first row after the header) as this field, e.g. as source ID for the ID
  *   map
  */
+#[AsComponent('source.csv@1')]
 class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, ResumableSourceInterface, LoggingInterface
 {
     /**

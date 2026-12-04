@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Persistence;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
@@ -40,6 +41,7 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  * - `identifier` (string, required): the queue
  * - `limit` (int, default 10): items per run
  */
+#[AsComponent('source.queue@1')]
 class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, FailureAwareInterface
 {
     use ConfigurableTrait;

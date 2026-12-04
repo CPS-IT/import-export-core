@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Dbal\RelationListPreProcessor`
 
+Identifier: `processor.relation-list@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Sets the IDs related to a record, read from a relation (MM) table, e.g. the
@@ -79,7 +81,7 @@ configuration stays valid, so existing tasks keep working.
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Dbal\RelationListPreProcessor
+    component: processor.relation-list@1
     config:
       table: tx_events_speaker_mm
       targetField: speakers
@@ -107,14 +109,14 @@ import:
   tasks:
     events:
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: tx_events
           cursorField: uid
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Dbal\RelationListPreProcessor
+          component: processor.relation-list@1
           config:
             connection: legacy
             table: sys_category_record_mm
@@ -128,14 +130,14 @@ import:
               fieldname: [categories, category]
             separator: ','
         20:
-          class: CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor
+          component: processor.resolve-reference@1
           config:
             field: categories
             namespace: categories
             separator: ','
             onMissing: empty
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: tx_events
 ```

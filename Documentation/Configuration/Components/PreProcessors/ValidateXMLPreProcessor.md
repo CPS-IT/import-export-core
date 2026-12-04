@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor`
 
+Identifier: `processor.validate-xml@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Checks that fields of a record hold well-formed XML and, with `schema`, that
@@ -75,7 +77,7 @@ Checks that `bodytext` holds well-formed XML:
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor
+    component: processor.validate-xml@1
     config:
       fields: bodytext
 ```
@@ -99,26 +101,26 @@ import:
   tasks:
     orders:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/orders.csv
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor
+          component: processor.validate-xml@1
           config:
             fields: [payload, metadata]
             identifier: orderId
             schema:
               file: config/schema/order.xsd
         20:
-          class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+          component: processor.set-values@1
           config:
             values:
               status: imported
             disable:
               expression: "record['xmlValidationFailed'] ?? false"
       target:
-        class: CPSIT\ImportExportCore\File\DataTargetCSV
+        component: target.csv@1
         config:
           file: var/export/orders.csv
           fields: [orderId, status]

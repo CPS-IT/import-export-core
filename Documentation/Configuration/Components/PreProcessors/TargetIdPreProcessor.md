@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor`
 
+Identifier: `processor.target-id@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Sets the target ID of a record that was written in an earlier run, so the
@@ -71,18 +73,18 @@ import:
         namespace: pages
         sourceIdField: uid
       source:
-        class: CPSIT\ImportExportCore\Dbal\DataSourceDBAL
+        component: source.database@1
         config:
           connection: legacy
           table: pages
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+          component: processor.target-id@1
           config:
             namespace: pages
             sourceIdField: uid
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: pages
           key: [uid]
@@ -110,31 +112,31 @@ import:
         sourceIdField: email
         targetIdField: uid
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/contacts.csv
           delimiter: ';'
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor
+          component: processor.target-id@1
           config:
             namespace: contacts
             sourceIdField: email
             targetIdField: uid
         20:
-          class: CPSIT\ImportExportCore\Processor\SetValuesPreProcessor
+          component: processor.set-values@1
           config:
             values:
               pid: 12
       filters:
         10:
-          class: CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter
+          component: filter.unchanged@1
           config:
             namespace: contacts
             sourceIdField: email
             targetIdField: uid
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: contacts
           key: [uid]

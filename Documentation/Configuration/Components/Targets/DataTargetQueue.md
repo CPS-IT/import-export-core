@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Persistence\DataTargetQueue`
 
+Identifier: `target.queue@1`
+
 Role: data target (key `target` in the task)
 
 Writes records into a queue. Another task reads them with
@@ -67,11 +69,11 @@ import:
   tasks:
     enqueueContacts:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/contacts.csv
       target:
-        class: CPSIT\ImportExportCore\Persistence\DataTargetQueue
+        component: target.queue@1
         config:
           identifier: contacts
 ```
@@ -89,31 +91,31 @@ import:
     enqueueProducts:
       label: Read products
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/products.xml
           element: product
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: remove
                 fields: ['@attributes', description]
       target:
-        class: CPSIT\ImportExportCore\Persistence\DataTargetQueue
+        component: target.queue@1
         config:
           identifier: products
           allowUpdate: true
     importProducts:
       label: Write products
       source:
-        class: CPSIT\ImportExportCore\Persistence\DataSourceQueue
+        component: source.queue@1
         config:
           identifier: products
           limit: 500
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: products
           key: [sku]

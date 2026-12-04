@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\File;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
@@ -56,6 +57,7 @@ use CPSIT\ImportExportCore\Resource\PathResolverInterface;
  * - `bom` (bool, default false): starts the file with a UTF-8 byte order
  *   mark, e.g. for spreadsheet applications
  */
+#[AsComponent('target.csv@1')]
 class DataTargetCSV implements DataTargetInterface, ConfigurableInterface, EmptyRunAwareInterface
 {
     /**

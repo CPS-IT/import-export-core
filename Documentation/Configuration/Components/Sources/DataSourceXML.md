@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\File\DataSourceXML`
 
+Identifier: `source.xml@1`
+
 Role: data source (key `source` in the task)
 
 Reads records from an XML file, one record per element. The record elements
@@ -92,7 +94,7 @@ Reads every `product` element of the file:
 
 ```yaml
 source:
-  class: CPSIT\ImportExportCore\File\DataSourceXML
+  component: source.xml@1
   config:
     file: var/import/catalog.xml
     element: product
@@ -121,7 +123,7 @@ import:
         namespace: feed
         sourceIdField: id
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/partner-feed.xml
           expression: '/atom:feed/atom:entry[not(atom:category/@term = "internal")]'
@@ -131,7 +133,7 @@ import:
           recordNumberField: position
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor
+          component: processor.implode-array@1
           config:
             fields:
               title:
@@ -139,13 +141,13 @@ import:
               content:
                 child: '@value'
         20:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: remove
                 fields: [link, category, author]
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: feed_entries
           key: [id]

@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Persistence;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
@@ -29,6 +30,7 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  * - `allowUpdate` (bool, default false): records already in the queue are set
  *   back to new
  */
+#[AsComponent('target.queue@1')]
 class DataTargetQueue implements DataTargetInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

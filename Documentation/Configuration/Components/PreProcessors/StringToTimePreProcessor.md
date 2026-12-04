@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\StringToTimePreProcessor`
 
+Identifier: `processor.string-to-time@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Converts date strings to Unix timestamps with PHP's `strtotime()`. Dates
@@ -54,7 +56,7 @@ An invalid configuration throws an `InvalidConfigurationException` (code
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\StringToTimePreProcessor
+    component: processor.string-to-time@1
     config:
       fields: starttime, endtime
 ```
@@ -74,19 +76,19 @@ import:
   tasks:
     events:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/events.xml
           element: event
           lists: [dates]
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\StringToTimePreProcessor
+          component: processor.string-to-time@1
           config:
             fields: [starttime, endtime]
             multipleRowFields: [dates]
         20:
-          class: CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor
+          component: processor.value-rules@1
           config:
             rules:
               - rule: remove
@@ -95,7 +97,7 @@ import:
                   field: starttime
                   empty: true
       target:
-        class: CPSIT\ImportExportCore\File\DataTargetCSV
+        component: target.csv@1
         config:
           file: var/export/events.csv
           fields: [event_id, starttime, endtime, dates]

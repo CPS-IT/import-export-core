@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\File;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Exception\MissingResourceException;
@@ -68,6 +69,7 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * - `recordNumberField` (string): adds the number of the record (1 for the
  *   first) as this field, e.g. as source ID for the ID map
  */
+#[AsComponent('source.xml@1')]
 class DataSourceXML implements DataSourceInterface, ConfigurableInterface, ResumableSourceInterface
 {
     /**

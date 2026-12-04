@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor`
 
+Identifier: `processor.xml-mapper@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Marks fields of a record for writing as XML: as attribute, as text or CDATA
@@ -67,7 +69,7 @@ Maps can be nested. Every map must have at least one entry.
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor
+    component: processor.xml-mapper@1
     config:
       fields:
         uid: '@attribute'
@@ -99,14 +101,14 @@ export:
   tasks:
     news:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceXML
+        component: source.xml@1
         config:
           file: var/import/news.xml
           element: news
           lists: [authors]
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor
+          component: processor.xml-mapper@1
           config:
             fields:
               uid: '@attribute'
@@ -121,7 +123,7 @@ export:
                   id: '@attribute'
                   name: '@value'
       target:
-        class: CPSIT\ImportExportCore\Persistence\NullDataTarget
+        component: target.null@1
 ```
 
 `NullDataTarget` stands for an XML target of the application.

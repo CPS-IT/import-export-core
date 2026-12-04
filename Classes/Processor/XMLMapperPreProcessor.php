@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -48,6 +49,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *     `children: {field: rule}` applies the rules to every array in the
  *     field, e.g. to every element of a list
  */
+#[AsComponent('processor.xml-mapper@1')]
 final class XMLMapperPreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

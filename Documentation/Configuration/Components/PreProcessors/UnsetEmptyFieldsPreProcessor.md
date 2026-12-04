@@ -2,6 +2,8 @@
 
 `CPSIT\ImportExportCore\Processor\UnsetEmptyFieldsPreProcessor`
 
+Identifier: `processor.unset-empty@1`
+
 Role: pre-processor (key `preProcessors` in the task)
 
 Removes fields whose value is empty in the sense of PHP's `empty()`:
@@ -41,7 +43,7 @@ An invalid configuration throws an `InvalidConfigurationException` (code
 ```yaml
 preProcessors:
   10:
-    class: CPSIT\ImportExportCore\Processor\UnsetEmptyFieldsPreProcessor
+    component: processor.unset-empty@1
     config:
       fields: teaser, image
 ```
@@ -59,13 +61,13 @@ import:
   tasks:
     contacts:
       source:
-        class: CPSIT\ImportExportCore\File\DataSourceCSV
+        component: source.csv@1
         config:
           file: var/import/contacts.csv
           delimiter: ';'
       preProcessors:
         10:
-          class: CPSIT\ImportExportCore\Processor\CleanPreProcessor
+          component: processor.clean@1
           config:
             fields:
               phone:
@@ -73,11 +75,11 @@ import:
               company:
                 trim: true
         20:
-          class: CPSIT\ImportExportCore\Processor\UnsetEmptyFieldsPreProcessor
+          component: processor.unset-empty@1
           config:
             fields: [phone, company, street, city]
       target:
-        class: CPSIT\ImportExportCore\Dbal\DataTargetDBAL
+        component: target.database@1
         config:
           table: contacts
           key: [email]

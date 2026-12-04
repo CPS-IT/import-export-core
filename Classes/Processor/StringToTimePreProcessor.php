@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Processor;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -32,6 +33,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * - `multipleRowFields` (list or comma-separated string): fields holding a
  *   list of child rows; the fields in `fields` are converted in each child row
  */
+#[AsComponent('processor.string-to-time@1')]
 final class StringToTimePreProcessor implements PreProcessorInterface, ConfigurableInterface
 {
     use ConfigurableTrait;

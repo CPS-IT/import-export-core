@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Dbal;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\LoggingInterface;
@@ -46,6 +47,7 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * - `separator` (string): if set, the IDs are joined to a string; otherwise
  *   the field receives a list
  */
+#[AsComponent('processor.relation-list@1')]
 final class RelationListPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait {
