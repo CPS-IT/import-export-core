@@ -3,13 +3,65 @@
 site_name: Import & Export core library
 site_url: https://cps-it.github.io/import-export-core/
 repo_url: https://github.com/CPS-IT/import-export-core
-edit_uri: blob/main/Documentation/
+edit_uri: edit/main/Documentation/
 docs_dir: Documentation
 site_dir: .build/site
 use_directory_urls: false
 strict: true
 theme:
   name: mkdocs
+markdown_extensions:
+  # Nested lists with an indent of two spaces, as on GitHub
+  - mdx_truly_sane_lists
+# New pages must be added here; pages missing from the navigation fail the
+# build (validation.omitted_files).
+nav:
+  - Overview: README.md
+  - Architecture: Architecture.md
+  - Configuration:
+      - Tasks and sets: Configuration/README.md
+      - Components by role: Configuration/Components/README.md
+      - Data sources:
+          - Configuration/Components/Sources/DataSourceCSV.md
+          - Configuration/Components/Sources/DataSourceDBAL.md
+          - Configuration/Components/Sources/DataSourceQueue.md
+          - Configuration/Components/Sources/DataSourceXML.md
+          - Configuration/Components/Sources/NullDataSource.md
+      - Filters:
+          - Configuration/Components/Filters/UnchangedRecordFilter.md
+      - Pre-processors:
+          - Configuration/Components/PreProcessors/AddArraysPreProcessor.md
+          - Configuration/Components/PreProcessors/CleanPreProcessor.md
+          - Configuration/Components/PreProcessors/EvaluateExpressionsPreProcessor.md
+          - Configuration/Components/PreProcessors/ImplodeArrayPreProcessor.md
+          - Configuration/Components/PreProcessors/RelationListPreProcessor.md
+          - Configuration/Components/PreProcessors/ResolveReferencePreProcessor.md
+          - Configuration/Components/PreProcessors/SetValuesPreProcessor.md
+          - Configuration/Components/PreProcessors/StringToTimePreProcessor.md
+          - Configuration/Components/PreProcessors/TargetIdPreProcessor.md
+          - Configuration/Components/PreProcessors/UnsetEmptyFieldsPreProcessor.md
+          - Configuration/Components/PreProcessors/ValidateXMLPreProcessor.md
+          - Configuration/Components/PreProcessors/ValueRulesPreProcessor.md
+          - Configuration/Components/PreProcessors/XMLMapperPreProcessor.md
+      - Data targets:
+          - Configuration/Components/Targets/DataTargetCSV.md
+          - Configuration/Components/Targets/DataTargetDBAL.md
+          - Configuration/Components/Targets/DataTargetQueue.md
+          - Configuration/Components/Targets/NullDataTarget.md
+      - Finishers:
+          - Configuration/Components/Finishers/ValidateXMLFinisher.md
+      - Options of all components: Configuration/Components.md
+      - JSON schemas: Configuration/Schemas.md
+  - Developer:
+      - Processing tasks: Developer/Processing.md
+      - Writing components: Developer/Components.md
+      - Conditions and expressions: Developer/Conditions.md
+      - Sources, targets and queue: Developer/Persistence.md
+      - ID map, checkpoints, incremental mode: Developer/State.md
+      - Legacy and deprecations: Developer/Legacy.md
+  - Decisions:
+      - 1. Documentation: Decisions/0001-documentation.md
+  - API reference: https://cps-it.github.io/import-export-core/api/
 validation:
   omitted_files: warn
   absolute_links: info

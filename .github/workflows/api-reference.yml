@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: api-reference-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a running deployment on main
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
