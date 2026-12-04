@@ -145,6 +145,9 @@ or a second block of the same identifier. Facts about an option normally
 belong in the schema, not next to the block; notes on the behaviour may
 stay next to it, and the page explains the behaviour and gives examples.
 
+A new page must also be added to `nav` in `mkdocs.yml`; otherwise the
+build of the [documentation site](../README.md#site) fails.
+
 `composer lint` fails if a component has no `#[AsComponent]` attribute or no
 schema, if its docblock still has a `Configuration` section (a line starting
 with `Configuration` and ending with `:`, or `Configuration: none.`), if
