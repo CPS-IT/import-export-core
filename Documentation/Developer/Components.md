@@ -82,22 +82,26 @@ keys for that reason. See [Conditions](Conditions.md).
 
 ## Documenting options
 
-The class docblock starts with a summary. The options follow under the line
-`Configuration:` as a list, one item per option: name, type and `required` or
-the default in parentheses, then the description. Continuation lines and
-nested items are indented by two spaces. A component without options has the
-line `Configuration: none.` (see
-[decision 1](../Decisions/0001-documentation.md#docblock-convention)).
+The options of a component are described by a JSON schema per component
+identifier, `<identifier>.base.json` with a closed `<identifier>.json` (see
+[JSON schemas of the components](../Configuration/Schemas.md)): type,
+`required`, `default`, `enum` and a `description` per option, and `examples`
+of the whole `config` map. The class docblock describes the behaviour: what
+the component does, messages, exceptions and requirements. It has no list
+of options (see
+[decision 1](../Decisions/0001-documentation.md#amendment-options-from-the-schemas)).
 
 The reference [Configuration/Components.md](../Configuration/Components.md)
-is generated from these docblocks for the components of the core:
+is generated for the components of the core from their schemas (options and
+examples) and docblocks (behaviour):
 
 ```bash
 composer docs:reference
 ```
 
-`composer lint` fails if a component has no configuration section, if the
-section does not follow the convention, or if the reference is not current.
+`composer lint` fails if a component has no `#[AsComponent]` attribute or no
+schema, if its docblock still has a `Configuration:` section, or if the
+reference is not current.
 
 ## Dependencies
 

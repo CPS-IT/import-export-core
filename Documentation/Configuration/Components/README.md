@@ -5,9 +5,10 @@ explains what the component does and when to use it, lists its options and
 gives a simple and a complex example.
 
 The options are also listed in the reference
-[Components.md](../Components.md), which is generated from the class
-docblocks. If a page and the reference differ, the reference and the code
-are right; please report the difference.
+[Components.md](../Components.md), which is generated from the JSON
+schemas of the components and their class docblocks. If a page and the
+reference differ, the reference and the code are right; please report the
+difference.
 
 The options of each component are also described by a JSON schema, see
 [JSON schemas of the components](../Schemas.md).
