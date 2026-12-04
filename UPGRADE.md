@@ -398,9 +398,8 @@ Remove conditions that check for message 1794700031, e.g.
 Issue: [#172](https://github.com/CPS-IT/import-export-core/issues/172)
 
 **Affects**: applications that process `DataSourceQueue` tasks and rely on
-the status of the queue items after a failed run, subclasses of
-`DataSourceQueue` (the protected property `$claimed` holds only the items
-not read yet; the items read are in `$read`), and implementations of
+the status of the queue items after a failed run, applications that register
+their own queue repository in a container, and implementations of
 `QueueRepositoryInterface` of other packages.
 
 **Change**: before, `DataSourceQueue::fail()` marked all items claimed in
@@ -421,8 +420,15 @@ of batches a batch aware target had already written. Now:
   `DbalQueueRepository` implement it. With other repositories, these items
   are marked as failed as before.
 
+`completeBatch()` is not called for records read in advance with
+`buildQueue()` or passed with `withQueue()`, nor in runs that skip records
+for a checkpoint; then all items read are marked as failed as before.
 `QueueRepositoryInterface` and `ClaimAwareQueueRepositoryInterface` are
-unchanged.
+unchanged. The protected property `DataSourceQueue::$claimed` keeps its
+meaning (claimed items not finished yet). Only items claimed by
+`getRecords()` of `DataSourceQueue` are released; a subclass that claims
+items in its own `getRecords()` and adds them to `$claimed` keeps the
+behaviour of 0.7: its items are marked as failed.
 
 **Migration**:
 
@@ -435,6 +441,11 @@ unchanged.
   the claim token of the given item, and return whether it was changed.
 * Sources of other packages can implement `BatchCompletableSourceInterface`
   to learn which records a batch aware target wrote.
+* Containers built with `CoreServices` alias
+  `ClaimReleasingQueueRepositoryInterface` to the placeholder
+  `UnconfiguredQueueRepository`. An application that aliases
+  `QueueRepositoryInterface` to its own repository should alias this
+  interface to it as well.
 
 ## 0.7.1
 

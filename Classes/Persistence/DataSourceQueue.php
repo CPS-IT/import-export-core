@@ -32,17 +32,27 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  * processor reads only as many as it needs for the current batch).
  *
  * * After each batch that a target implementing `BatchAwareInterface` wrote
- *   (`completeBatch()`), the items of that batch are marked as finished.
+ *   (`completeBatch()`), the items of that batch are marked as finished. If
+ *   recording the ID mappings after `flushBatch()` fails, the written batch
+ *   is marked as failed: enqueuing it again with `requeue` writes the records
+ *   again. Records read in advance (`buildQueue()`) and runs that skip
+ *   records for a checkpoint get no `completeBatch()`.
  * * After the task (`complete()`), all remaining claimed items are marked as
  *   finished.
  * * If the task fails (`fail()`), the items that were read and not finished
  *   are marked as failed: the batch that failed, or with a target that is not
  *   batch aware, all items read in the run. They have to be enqueued again
  *   with `requeue` to be processed again. Items that were claimed but not
- *   read yet are released: they are set back to new, without claim token,
- *   and the next run claims them again. Releasing needs a repository
+ *   read yet are released first: they are set back to new, without claim
+ *   token, and the next run claims them again. Releasing needs a repository
  *   implementing `ClaimReleasingQueueRepositoryInterface`; with other
- *   repositories, these items are marked as failed as well.
+ *   repositories, these items are marked as failed as well. If releasing or
+ *   failing an item throws, the exception is passed on and the remaining
+ *   items stay in processing until they are released.
+ *
+ * Only items claimed by `getRecords()` of this class are released. Items that
+ * a subclass adds to `$claimed` itself are treated as read: they are marked
+ * as failed if the task fails, as before 0.8.
  *
  * If the repository implements `ClaimAwareQueueRepositoryInterface`, only
  * items still in processing with the claim of the run are marked as finished,
@@ -62,19 +72,20 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
     public const int DEFAULT_LIMIT = 10;
 
     /**
-     * Claimed items whose records were not read yet, in the order claimed
+     * Claimed items not finished, failed or released yet, in the order
+     * claimed
      *
-     * @var array<string, QueueItem>
+     * @var array<array-key, QueueItem>
      */
     protected array $claimed = [];
 
     /**
-     * Claimed items whose records were read and that are not finished yet, in
-     * the order read
+     * Keys in `$claimed` of the items claimed by `getRecords()` whose records
+     * were not returned yet
      *
-     * @var array<string, QueueItem>
+     * @var array<array-key, true>
      */
-    protected array $read = [];
+    private array $unread = [];
 
     public function __construct(protected readonly QueueRepositoryInterface $repository)
     {
@@ -108,33 +119,39 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
         }
 
         $items = $this->repository->claim($queue, $limit);
+        $keys = [];
         foreach ($items as $item) {
-            $this->claimed[$this->key($item)] = $item;
+            $this->claimed[] = $item;
+            $key = array_key_last($this->claimed);
+            $keys[] = $key;
+            $this->unread[$key] = true;
         }
-        foreach ($items as $item) {
-            $key = $this->key($item);
-            if (!isset($this->claimed[$key])) {
+        foreach ($keys as $key) {
+            if (!isset($this->unread[$key], $this->claimed[$key])) {
                 // released or failed in the meantime
                 continue;
             }
-            unset($this->claimed[$key]);
-            $this->read[$key] = $item;
-            yield $item->data;
+            unset($this->unread[$key]);
+            yield $this->claimed[$key]->data;
         }
     }
 
     /**
-     * Marks the first `$recordCount` items read and not finished yet as
-     * finished.
+     * Marks the first `$recordCount` items that were read and are not finished
+     * yet as finished.
      */
     public function completeBatch(int $recordCount, ResultInterface $result): void
     {
-        foreach ($this->read as $key => $item) {
-            if ($recordCount-- < 1) {
+        foreach ($this->claimed as $key => $item) {
+            if ($recordCount < 1) {
                 break;
             }
+            if (isset($this->unread[$key])) {
+                continue;
+            }
+            --$recordCount;
             $this->completeItem($item);
-            unset($this->read[$key]);
+            unset($this->claimed[$key]);
         }
     }
 
@@ -143,32 +160,39 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
      */
     public function complete(ResultInterface $result): void
     {
-        foreach ([...$this->read, ...$this->claimed] as $key => $item) {
+        foreach ($this->claimed as $key => $item) {
             $this->completeItem($item);
-            unset($this->read[$key], $this->claimed[$key]);
+            unset($this->claimed[$key], $this->unread[$key]);
         }
+        $this->claimed = [];
+        $this->unread = [];
     }
 
     /**
-     * Marks the items read and not finished yet as failed and releases the
-     * items not read yet (marks them as failed if the repository cannot
-     * release single items).
+     * Releases the items not read yet (marks them as failed if the repository
+     * cannot release single items), then marks the other claimed items as
+     * failed. Releasing comes first, so that items not read are not left in
+     * processing if failing an item throws, e.g. because the connection is
+     * gone.
      */
     public function fail(\Throwable $error): void
     {
-        $read = $this->read;
         $claimed = $this->claimed;
-        $this->read = [];
+        $unread = $this->unread;
         $this->claimed = [];
-        foreach ($read as $item) {
-            $this->failItem($item);
-        }
-        foreach ($claimed as $item) {
-            if ($this->repository instanceof ClaimReleasingQueueRepositoryInterface) {
+        $this->unread = [];
+        $read = [];
+        foreach ($claimed as $key => $item) {
+            if (!isset($unread[$key])) {
+                $read[] = $item;
+            } elseif ($this->repository instanceof ClaimReleasingQueueRepositoryInterface) {
                 $this->repository->releaseClaimed($item);
             } else {
                 $this->failItem($item);
             }
+        }
+        foreach ($read as $item) {
+            $this->failItem($item);
         }
     }
 
@@ -188,10 +212,5 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
         } else {
             $this->repository->fail($item);
         }
-    }
-
-    private function key(QueueItem $item): string
-    {
-        return $item->queue . "\0" . $item->id;
     }
 }

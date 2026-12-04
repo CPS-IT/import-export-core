@@ -24,7 +24,10 @@ During and after the task:
 
 * If the target writes each batch on its own (it implements
   `BatchAwareInterface`, e.g. `target.database@1`), the items of a batch are
-  marked as finished after the batch was written.
+  marked as finished after the batch was written. If the task has `idMap`
+  and recording the mappings of a written batch fails, that batch is marked
+  as failed; enqueued again, its records are written again. This does not
+  apply to records read in advance for a set.
 * If the task completed, all remaining claimed items are marked as
   finished: after `persistAll()` of the target, before the finishers. This
   includes items whose records were skipped by a filter.
@@ -38,7 +41,8 @@ During and after the task:
   claims them again. This needs a repository implementing
   `ClaimReleasingQueueRepositoryInterface`, e.g. `DbalQueueRepository` or
   `InMemoryQueueRepository`; with other repositories, they are marked as
-  failed too.
+  failed too. The items not read are released before the others are marked
+  as failed.
 * If the repository implements `ClaimAwareQueueRepositoryInterface`, e.g.
   `DbalQueueRepository`, only items still in processing with the claim of
   this run are marked as finished, failed or released. Items released and claimed

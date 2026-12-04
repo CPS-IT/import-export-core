@@ -19,16 +19,29 @@ use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 
 /**
  * Data sources implementing this interface are told when a batch of their
- * records was written: the processor calls `completeBatch()` after
- * `flushBatch()` of a target implementing `BatchAwareInterface` (and after
- * the ID mappings of the batch were recorded), with the number of records of
- * the batch. These are the next `$recordCount` records the source returned
- * and that were not part of an earlier batch, including records skipped by a
- * filter or by the target.
+ * records was written.
  *
- * It is not called for targets that are not batch aware, since they may hold
- * the records until `persistAll()`. `CompletableSourceInterface::complete()`
- * is still called once after `persistAll()`.
+ * `DataTransferProcessor` calls `completeBatch()` after each batch, after
+ * `flushBatch()` of the target, the ID mappings of the batch and the event
+ * `BatchProcessed`, and before the checkpoint is saved. `$recordCount` is the
+ * number of records of the batch: the next `$recordCount` records that
+ * `getRecords()` returned in this run and that were not part of an earlier
+ * batch, including records skipped by a filter, by a disabled target or
+ * because `persist()` returned `false`.
+ *
+ * To keep this count exact, it is called only if all of the following hold:
+ *
+ * * the target implements `BatchAwareInterface` (other targets may hold the
+ *   records until `persistAll()`);
+ * * the records were read from the source during the run, not passed with
+ *   `withQueue()` or read in advance with `buildQueue()`;
+ * * the run skips no records for a checkpoint (a resumed run of a source
+ *   that is not resumable reads records of the earlier run again and drops
+ *   them before the first batch).
+ *
+ * If a batch fails, including the ID mappings after `flushBatch()`, it is
+ * not called for that batch. `CompletableSourceInterface::complete()` is
+ * still called once after `persistAll()`.
  */
 interface BatchCompletableSourceInterface
 {

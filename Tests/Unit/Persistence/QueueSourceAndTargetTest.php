@@ -15,9 +15,13 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Tests\Unit\Persistence;
 
+use CPSIT\ImportExportCore\Component\DisableableInterface;
+use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
+use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
+use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetQueue;
 use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
 use CPSIT\ImportExportCore\Pipeline\TaskContext;
@@ -29,6 +33,7 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ArraySource;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\InMemoryTarget;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingFilter;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ToObjectConverter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -598,5 +603,219 @@ class QueueSourceAndTargetTest extends TestCase
 
         self::assertSame(2, $this->repository->count('news', QueueItemStatus::Finished));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Failed));
+    }
+
+    /**
+     * A batch aware target that does not write some records, reports itself
+     * as disabled for others, and fails at a record or when flushing a batch.
+     *
+     * @param list<int> $notWritten
+     * @param list<int> $disabled
+     */
+    private static function batchTarget(array $notWritten = [], array $disabled = [], int $failAtId = 0, int $failAtFlush = 0): DataTargetInterface&BatchAwareInterface
+    {
+        return new class($notWritten, $disabled, $failAtId, $failAtFlush) implements DataTargetInterface, BatchAwareInterface, DisableableInterface {
+            private int $flushes = 0;
+
+            /**
+             * @param list<int> $notWritten
+             * @param list<int> $disabled
+             */
+            public function __construct(
+                private readonly array $notWritten,
+                private readonly array $disabled,
+                private readonly int $failAtId,
+                private readonly int $failAtFlush,
+            ) {
+            }
+
+            public function isDisabled(array $configuration, array $record = [], ?ResultInterface $result = null): bool
+            {
+                return \in_array($record['id'] ?? null, $this->disabled, true);
+            }
+
+            public function persist(array|object $object, ?array $configuration = null): bool
+            {
+                $id = \is_array($object) ? $object['id'] : null;
+                if ($id === $this->failAtId) {
+                    throw new \RuntimeException('Persisting failed', 1794500172);
+                }
+
+                return !\in_array($id, $this->notWritten, true);
+            }
+
+            public function persistAll(mixed $result = null, ?array $configuration = null): bool
+            {
+                return true;
+            }
+
+            public function flushBatch(ResultInterface $result): void
+            {
+                if (++$this->flushes === $this->failAtFlush) {
+                    throw new \RuntimeException('Flushing failed', 1794500173);
+                }
+            }
+        };
+    }
+
+    /**
+     * Runs a task reading the queue "news" with ids 1 to 6 (limit 6) in
+     * batches of 2.
+     */
+    private function runBatchedTask(DataTargetInterface $target, ?RejectingFilter $filter = null): ?\Throwable
+    {
+        for ($id = 1; $id <= 6; ++$id) {
+            $this->repository->enqueue('news', ['id' => $id]);
+        }
+        $task = new TransferTask();
+        $task->setIdentifier('drain');
+        $source = new DataSourceQueue($this->repository);
+        $source->setConfiguration(['identifier' => 'news', 'limit' => 6]);
+        $task->setSource($source);
+        $task->setTarget($target);
+        if ($filter !== null) {
+            $task->setFilters([$filter]);
+        }
+        try {
+            (new DataTransferProcessor(2))->process($task);
+        } catch (\RuntimeException $exception) {
+            return $exception;
+        }
+
+        return null;
+    }
+
+    /**
+     * Records skipped by a filter, by a disabled target or because persist()
+     * returned false still belong to their batch.
+     */
+    public function testSkippedRecordsAtBatchBoundaryBelongToTheirBatch(): void
+    {
+        $filter = new RejectingFilter();
+        $filter->rejectedIds = [2];
+        $error = $this->runBatchedTask(self::batchTarget(notWritten: [3], disabled: [4], failAtId: 6), $filter);
+
+        self::assertInstanceOf(\RuntimeException::class, $error);
+        self::assertSame(1794500172, $error->getCode());
+        // batches [1, 2] and [3, 4] are finished, [5, 6] failed
+        self::assertSame(4, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::New));
+    }
+
+    public function testFailureInFlushBatchFailsThatBatchAndReleasesUnreadItems(): void
+    {
+        $error = $this->runBatchedTask(self::batchTarget(failAtFlush: 2));
+
+        self::assertInstanceOf(\RuntimeException::class, $error);
+        self::assertSame(1794500173, $error->getCode());
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+        self::assertSame(
+            [['id' => 5], ['id' => 6]],
+            array_map(static fn (QueueItem $item): array => $item->data, $this->repository->claim('news', 10))
+        );
+    }
+
+    /**
+     * Subclasses that claim items in their own getRecords() as in 0.7 (push
+     * into `$claimed`, yield) keep the 0.7 behaviour: all their items are
+     * marked as failed, none is released.
+     */
+    public function testItemsClaimedBySubclassAreFailedNotReleased(): void
+    {
+        for ($id = 1; $id <= 3; ++$id) {
+            $this->repository->enqueue('news', ['id' => $id]);
+        }
+        $subject = new class($this->repository) extends DataSourceQueue {
+            public function getRecords(array $configuration): iterable
+            {
+                $items = $this->repository->claim('news', 3);
+                array_push($this->claimed, ...$items);
+                foreach ($items as $item) {
+                    yield $item->data;
+                }
+            }
+        };
+        $records = $subject->getRecords([]);
+        self::assertInstanceOf(\Generator::class, $records);
+        self::assertSame(['id' => 1], $records->current());
+
+        $subject->fail(new \RuntimeException('Task failed'));
+
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::New));
+    }
+
+    public function testUnreadItemsAreReleasedEvenIfFailingThrows(): void
+    {
+        $this->repository->enqueue('news', ['id' => 1]);
+        $this->repository->enqueue('news', ['id' => 2]);
+        $repository = new class($this->repository) implements \CPSIT\ImportExportCore\Queue\ClaimReleasingQueueRepositoryInterface {
+            public function __construct(private readonly InMemoryQueueRepository $inner)
+            {
+            }
+
+            public function claim(string $queue, int $limit): array
+            {
+                return $this->inner->claim($queue, $limit);
+            }
+
+            public function complete(QueueItem $item): void
+            {
+                $this->inner->complete($item);
+            }
+
+            public function completeClaimed(QueueItem $item): bool
+            {
+                return $this->inner->completeClaimed($item);
+            }
+
+            public function fail(QueueItem $item): void
+            {
+                throw new \RuntimeException('Database gone');
+            }
+
+            public function failClaimed(QueueItem $item): bool
+            {
+                throw new \RuntimeException('Database gone');
+            }
+
+            public function releaseClaimed(QueueItem $item): bool
+            {
+                return $this->inner->releaseClaimed($item);
+            }
+
+            public function enqueue(string $queue, array $data, bool $requeue = false): bool
+            {
+                return $this->inner->enqueue($queue, $data, $requeue);
+            }
+
+            public function release(string $queue): int
+            {
+                return $this->inner->release($queue);
+            }
+
+            public function count(string $queue, QueueItemStatus $status): int
+            {
+                return $this->inner->count($queue, $status);
+            }
+        };
+        $subject = new DataSourceQueue($repository);
+        $records = $subject->getRecords(['identifier' => 'news', 'limit' => 2]);
+        self::assertInstanceOf(\Generator::class, $records);
+        $records->current();
+
+        try {
+            $subject->fail(new \RuntimeException('Task failed'));
+            self::fail('The exception of failClaimed() should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('Database gone', $exception->getMessage());
+        }
+
+        self::assertSame(1, $this->repository->count('news', QueueItemStatus::New));
+        self::assertSame(1, $this->repository->count('news', QueueItemStatus::Processing));
     }
 }

@@ -267,17 +267,27 @@ was returned to the processor (records are returned one by one, and the
 processor reads only as many as it needs for the current batch).
 
 * After each batch that a target implementing `BatchAwareInterface` wrote
-  (`completeBatch()`), the items of that batch are marked as finished.
+  (`completeBatch()`), the items of that batch are marked as finished. If
+  recording the ID mappings after `flushBatch()` fails, the written batch
+  is marked as failed: enqueuing it again with `requeue` writes the records
+  again. Records read in advance (`buildQueue()`) and runs that skip
+  records for a checkpoint get no `completeBatch()`.
 * After the task (`complete()`), all remaining claimed items are marked as
   finished.
 * If the task fails (`fail()`), the items that were read and not finished
   are marked as failed: the batch that failed, or with a target that is not
   batch aware, all items read in the run. They have to be enqueued again
   with `requeue` to be processed again. Items that were claimed but not
-  read yet are released: they are set back to new, without claim token,
-  and the next run claims them again. Releasing needs a repository
+  read yet are released first: they are set back to new, without claim
+  token, and the next run claims them again. Releasing needs a repository
   implementing `ClaimReleasingQueueRepositoryInterface`; with other
-  repositories, these items are marked as failed as well.
+  repositories, these items are marked as failed as well. If releasing or
+  failing an item throws, the exception is passed on and the remaining
+  items stay in processing until they are released.
+
+Only items claimed by `getRecords()` of this class are released. Items that
+a subclass adds to `$claimed` itself are treated as read: they are marked
+as failed if the task fails, as before 0.8.
 
 If the repository implements `ClaimAwareQueueRepositoryInterface`, only
 items still in processing with the claim of the run are marked as finished,

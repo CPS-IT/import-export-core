@@ -356,7 +356,9 @@ services of the core to a `ContainerBuilder`:
   empty `ConnectionRegistry` as `ConnectionProviderInterface`, and
   placeholders for `IdMapInterface` (`UnconfiguredIdMap`) and
   `QueueRepositoryInterface`/`ClaimAwareQueueRepositoryInterface`/
-  `ClaimReleasingQueueRepositoryInterface` (`UnconfiguredQueueRepository`). The container compiles without them, but
+  `ClaimReleasingQueueRepositoryInterface` (`UnconfiguredQueueRepository`).
+  An application that registers its own queue repository should alias all
+  three interfaces to it. The container compiles without them, but
   using one throws an `InvalidConfigurationException`, e.g. "No
   IdMapInterface configured; register an implementation in the container".
   The core does not choose an ID map or a queue for the application;
