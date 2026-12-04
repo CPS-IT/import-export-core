@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:acme:component:processor.acme.label@1",
+    "title": "Label",
+    "type": "object",
+    "properties": {
+        "label": {"$ref": "urn:acme:common#/$defs/label"}
+    },
+    "required": ["label"],
+    "unevaluatedProperties": false
+}
