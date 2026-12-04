@@ -37,8 +37,33 @@ If `complete()` throws, only the source gets `fail()`. Before, both got
 `persistAll()` or `complete()`, e.g. to react to a failed finisher, have to
 do this elsewhere, e.g. in a finisher or a listener. Implementations that
 only act on what is still open, such as `DataTargetDBAL` and
-`DataSourceQueue`, need no change. Subclasses that override
-`notifyFailure()` have to add the new parameters to their signature.
+`DataSourceQueue`, need no change.
+
+Subclasses that override `notifyFailure()` have to add the new parameters to
+their signature: an override with the old signature (three parameters) is
+incompatible and causes a fatal error when the class is loaded.
+
+`notifyFailure()` is now called in `run()`, no longer in `process()`.
+Subclasses that replace `run()` without calling the parent no longer get
+`notifyFailure()` called. Either call `transfer()` for the part up to
+`complete()`, or catch exceptions yourself and call `notifyFailure()` with
+the commit flags:
+
+```php
+protected function run(TransferTaskInterface $task, DataTargetInterface $target, ResultInterface $result): ResultInterface
+{
+    $targetCommitted = false;
+    $sourceCommitted = false;
+    try {
+        [$key, $context, $recordCount] = $this->transfer($task, $target, $result, $targetCommitted, $sourceCommitted);
+    } catch (\Throwable $error) {
+        $this->notifyFailure($task, $error, $result, $targetCommitted, $sourceCommitted);
+
+        throw $error;
+    }
+    // finishers, checkpoint, events
+}
+```
 
 ### `ComponentRegistry::register()` no longer overwrites a name
 

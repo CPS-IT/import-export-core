@@ -19,9 +19,11 @@ use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Event\TaskFinished;
+use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
+use CPSIT\ImportExportCore\Persistence\EmptyRunAwareInterface;
 use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
 use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
@@ -386,5 +388,157 @@ class DataTransferProcessorFailureTest extends TestCase
         (new DataTransferProcessor())->process($this->createTask($this->createSource(), $this->createTarget()));
 
         self::assertSame(['target persistAll', 'source complete'], $this->log);
+    }
+
+    /**
+     * A source without `complete()` counts as committed together with the
+     * target: it is not told if a finisher fails.
+     */
+    public function testDoesNotNotifyNonCompletableSourceIfFinisherFails(): void
+    {
+        $error = new \RuntimeException('Finisher broken');
+        $source = new class($this->log) implements DataSourceInterface, FailureAwareInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log)
+            {
+            }
+
+            public function getRecords(array $configuration): iterable
+            {
+                yield ['id' => 1];
+            }
+
+            public function fail(\Throwable $error): void
+            {
+                $this->log[] = 'source fail: ' . $error->getMessage();
+            }
+        };
+        $task = $this->createTask($source, $this->createTarget());
+        $task->setFinishers([$this->failingFinisher($error)]);
+
+        try {
+            (new DataTransferProcessor())->process($task);
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(['target persistAll'], $this->log);
+    }
+
+    /**
+     * `persistEmptyRun()` did not return: the target did not commit, and both
+     * are told.
+     */
+    public function testNotifiesSourceAndTargetIfPersistEmptyRunFails(): void
+    {
+        $error = new \RuntimeException('Empty run broken');
+        $source = new class($this->log) implements DataSourceInterface, FailureAwareInterface, CompletableSourceInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log)
+            {
+            }
+
+            public function getRecords(array $configuration): iterable
+            {
+                return [];
+            }
+
+            public function complete(ResultInterface $result): void
+            {
+                $this->log[] = 'source complete';
+            }
+
+            public function fail(\Throwable $error): void
+            {
+                $this->log[] = 'source fail: ' . $error->getMessage();
+            }
+        };
+        $target = new class($this->log, $error) implements DataTargetInterface, EmptyRunAwareInterface, FailureAwareInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log, private readonly \Throwable $error)
+            {
+            }
+
+            public function persist(array|object $object, ?array $configuration = null): bool
+            {
+                return true;
+            }
+
+            public function persistAll(mixed $result = null, ?array $configuration = null): void
+            {
+                $this->log[] = 'target persistAll';
+            }
+
+            public function persistEmptyRun(ResultInterface $result, ?array $configuration = null): void
+            {
+                throw $this->error;
+            }
+
+            public function fail(\Throwable $error): void
+            {
+                $this->log[] = 'target fail: ' . $error->getMessage();
+            }
+        };
+
+        try {
+            (new DataTransferProcessor())->process($this->createTask($source, $target));
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(['target fail: Empty run broken', 'source fail: Empty run broken'], $this->log);
+    }
+
+    /**
+     * `flushBatch()` threw: nothing committed in this batch, both are told.
+     */
+    public function testNotifiesSourceAndTargetIfFlushBatchFails(): void
+    {
+        $error = new \RuntimeException('Flush broken');
+        $target = new class($this->log, $error) implements DataTargetInterface, BatchAwareInterface, FailureAwareInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log, private readonly \Throwable $error)
+            {
+            }
+
+            public function persist(array|object $object, ?array $configuration = null): bool
+            {
+                return true;
+            }
+
+            public function flushBatch(ResultInterface $result): void
+            {
+                throw $this->error;
+            }
+
+            public function persistAll(mixed $result = null, ?array $configuration = null): void
+            {
+                $this->log[] = 'target persistAll';
+            }
+
+            public function fail(\Throwable $error): void
+            {
+                $this->log[] = 'target fail: ' . $error->getMessage();
+            }
+        };
+
+        try {
+            (new DataTransferProcessor())->process($this->createTask($this->createSource(), $target));
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(['target fail: Flush broken', 'source fail: Flush broken'], $this->log);
     }
 }

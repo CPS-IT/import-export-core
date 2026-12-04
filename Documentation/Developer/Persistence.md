@@ -52,10 +52,13 @@ when a task fails:
 public function fail(\Throwable $error): void;
 ```
 
-If an exception ends a task after it started (in an initializer, while
-reading or writing records, in `persistAll()` or `complete()`), the processor
-calls `fail()` with this exception, first on the target, then on the source,
-and passes the exception on. This is the same order as `persistAll()` before
+If an exception ends a task (while preparing it, e.g. reading the checkpoint
+or opening the source, in an initializer, while reading or writing records,
+or in `persistAll()`), the processor calls `fail()` with this exception,
+first on the target, then on the source, and passes the exception on. If
+`complete()` of the source throws, only the source is told, see below. The
+checks of `process()` before that (no target, ID map settings without
+`IdentifyingTargetInterface`) tell neither. This is the same order as `persistAll()` before
 `complete()`: the target rolls back its transaction before the source updates
 its own state, which may use the same connection. Use it to undo or mark what
 the run left open, e.g. to roll back a transaction. Initializers and
