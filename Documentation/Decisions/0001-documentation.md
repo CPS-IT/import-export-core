@@ -94,7 +94,8 @@ under the line `Configuration:`, as a Markdown list:
 ## Consequences
 
 * Existing docblocks are converted to the convention.
-* New components need a configuration section, or CI fails.
+* New components need a JSON schema with their options (see the
+  [amendment](#amendment-options-from-the-schemas)), or CI fails.
 * GitHub Pages must be enabled for the repository (source: GitHub Actions).
 * The guides are written one by one; the index lists missing pages.
 
@@ -116,6 +117,9 @@ docblocks as well would mean two descriptions that drift apart.
   section. The generator takes its summary as the text of the component.
 * `composer lint:docs` fails if a component has no `#[AsComponent]`
   attribute or no base schema for its identifier, if a docblock still has a
-  `Configuration:` section, or if the reference is not current.
+  `Configuration` section, or if the reference is not current.
+* Keywords the generator does not render (listed in
+  [Writing components](../Developer/Components.md#documenting-options)) must
+  be stated in the description of the option.
 * The hand-written pages in `Documentation/Configuration/Components/` are not
   generated yet; they still have their own tables of options.
