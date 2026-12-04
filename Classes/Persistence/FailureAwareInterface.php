@@ -21,7 +21,11 @@ namespace CPSIT\ImportExportCore\Persistence;
  *
  * The processor calls `fail()` on the target and then on the source of a task
  * when an exception ends the task, after the task started and before the
- * exception is passed on. `complete()` and `persistAll()` are not called then.
+ * exception is passed on. `fail()` is only called on a component that did not
+ * commit: not on a target after `persistAll()` (or `persistEmptyRun()`)
+ * returned, and not on a source after `complete()` returned. If a finisher
+ * throws, neither is called. `fail()` is never called after `complete()` or
+ * `persistAll()` of the same component returned.
  * Exceptions thrown by `fail()` are added to the result as error messages
  * (`DataTransferProcessor::ERROR_FAIL_THREW`) only; the original exception is
  * passed on.

@@ -181,11 +181,11 @@ class DataTransferProcessorFailureTest extends TestCase
     }
 
     /**
-     * Target and source are told as for other exceptions. The checkpoint is
-     * cleared, since all records were written, and `TaskFinished` is not
-     * dispatched.
+     * Target and source committed before the finishers ran and are not told.
+     * The checkpoint is cleared, since all records were written, and
+     * `TaskFinished` is not dispatched.
      */
-    public function testNotifiesSourceAndTargetAndClearsCheckpointIfFinisherFails(): void
+    public function testDoesNotNotifyCommittedSourceAndTargetAndClearsCheckpointIfFinisherFails(): void
     {
         $error = new \RuntimeException('Finisher broken');
         $task = $this->createTask($this->createSource(), $this->createTarget());
@@ -213,19 +213,16 @@ class DataTransferProcessorFailureTest extends TestCase
             self::assertSame($error, $exception);
         }
 
-        self::assertSame(
-            ['target persistAll', 'source complete', 'target fail: Finisher broken', 'source fail: Finisher broken'],
-            $this->log
-        );
+        self::assertSame(['target persistAll', 'source complete'], $this->log);
         self::assertTrue($checkpoints->get('task')->isInitial());
         self::assertSame([], array_filter($dispatcher->events, static fn (object $event): bool => $event instanceof TaskFinished));
     }
 
     /**
-     * The target committed, but the source did not complete: both are told,
-     * as for other exceptions.
+     * The target committed, but the source did not complete: only the source
+     * is told.
      */
-    public function testNotifiesSourceAndTargetIfCompleteFails(): void
+    public function testNotifiesOnlySourceIfCompleteFails(): void
     {
         $error = new \RuntimeException('Complete broken');
         $source = new class($this->log, $error) implements DataSourceInterface, FailureAwareInterface, CompletableSourceInterface {
@@ -262,7 +259,7 @@ class DataTransferProcessorFailureTest extends TestCase
             self::assertSame($error, $exception);
         }
 
-        self::assertSame(['target persistAll', 'target fail: Complete broken', 'source fail: Complete broken'], $this->log);
+        self::assertSame(['target persistAll', 'source fail: Complete broken'], $this->log);
         // The source did not complete: the checkpoint is kept.
         self::assertFalse($checkpoints->get('task')->isInitial());
     }
@@ -296,13 +293,51 @@ class DataTransferProcessorFailureTest extends TestCase
             self::assertSame($error, $exception);
         }
 
-        self::assertSame(
-            ['target persistAll', 'source complete', 'target fail: Finisher broken', 'source fail: Finisher broken'],
-            $this->log
-        );
+        self::assertSame(['target persistAll', 'source complete'], $this->log);
         self::assertTrue($result->hasMessageWithId(DataTransferProcessor::ERROR_CHECKPOINT_CLEAR_THREW));
         $messages = array_map(static fn ($message): string => $message->getMessage(), $result->getMessages());
         self::assertStringContainsString('LogicException: Store unavailable', implode("\n", $messages));
+    }
+
+    /**
+     * `persistAll()` did not return: the target did not commit, and both are
+     * told.
+     */
+    public function testNotifiesSourceAndTargetIfPersistAllFails(): void
+    {
+        $error = new \RuntimeException('Commit broken');
+        $target = new class($this->log, $error) implements DataTargetInterface, FailureAwareInterface {
+            /**
+             * @param list<string> $log
+             */
+            public function __construct(private array &$log, private readonly \Throwable $error)
+            {
+            }
+
+            public function persist(array|object $object, ?array $configuration = null): bool
+            {
+                return true;
+            }
+
+            public function persistAll(mixed $result = null, ?array $configuration = null): void
+            {
+                throw $this->error;
+            }
+
+            public function fail(\Throwable $error): void
+            {
+                $this->log[] = 'target fail: ' . $error->getMessage();
+            }
+        };
+
+        try {
+            (new DataTransferProcessor())->process($this->createTask($this->createSource(), $target));
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(['target fail: Commit broken', 'source fail: Commit broken'], $this->log);
     }
 
     public function testNotifiesSourceAndTargetOnError(): void

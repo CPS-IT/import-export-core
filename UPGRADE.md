@@ -15,6 +15,31 @@ Each entry contains:
 
 ## Unreleased
 
+### `fail()` is not called on a target or source that committed
+
+Issue: [#166](https://github.com/CPS-IT/import-export-core/issues/166)
+
+**Affects**: data targets and sources implementing
+`Persistence\FailureAwareInterface`, and subclasses of
+`DataTransferProcessor` that override `notifyFailure()` or `run()`.
+
+**Change**: `DataTransferProcessor` calls `fail()` only on a component that
+did not commit yet. The target committed once `persistAll()` (or
+`persistEmptyRun()`) returned, the source once `complete()` returned. If a
+finisher throws, neither target nor source gets `fail()`; only the exception
+of the finisher is passed on (and the checkpoint is cleared, as since 0.7.2).
+If `complete()` throws, only the source gets `fail()`. Before, both got
+`fail()` in these cases. `notifyFailure()` has two new optional parameters
+(`$targetCommitted`, `$sourceCommitted`), and the part of `run()` up to
+`complete()` moved to the new method `transfer()`.
+
+**Migration**: targets and sources that relied on `fail()` after
+`persistAll()` or `complete()`, e.g. to react to a failed finisher, have to
+do this elsewhere, e.g. in a finisher or a listener. Implementations that
+only act on what is still open, such as `DataTargetDBAL` and
+`DataSourceQueue`, need no change. Subclasses that override
+`notifyFailure()` have to add the new parameters to their signature.
+
 ### `ComponentRegistry::register()` no longer overwrites a name
 
 Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)

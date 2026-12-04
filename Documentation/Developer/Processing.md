@@ -85,8 +85,9 @@ For each task:
 If a finisher throws an exception, the checkpoint is cleared as well, since
 all records were written: the next run starts from the beginning, as after a
 completed run, and writes the records again. Targets that only insert (e.g.
-`DataTargetDBAL` without `key`) write them a second time. The exception is
-passed on and `TaskFinished` is not dispatched, see
+`DataTargetDBAL` without `key`) write them a second time. Target and source
+committed in step 5 and do not get `fail()`. The exception is passed on and
+`TaskFinished` is not dispatched, see
 [Failed tasks](Persistence.md#failed-tasks).
 
 A record that a filter does not accept, that a disabled target skips, or
