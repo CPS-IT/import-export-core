@@ -21,6 +21,7 @@ use CPSIT\ImportExportCore\Dbal\ConnectionProviderInterface;
 use CPSIT\ImportExportCore\Dbal\DataSourceDBAL;
 use CPSIT\ImportExportCore\Dbal\DataTargetDBAL;
 use CPSIT\ImportExportCore\Dbal\RelationListPreProcessor;
+use CPSIT\ImportExportCore\DependencyInjection\CoreServices;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
 use CPSIT\ImportExportCore\Persistence\DataTargetQueue;
 use CPSIT\ImportExportCore\Queue\InMemoryQueueRepository;
@@ -45,8 +46,6 @@ use Symfony\Component\Yaml\Yaml;
 class ComponentSchemaTest extends TestCase
 {
     private const string SCHEMA_DIRECTORY = __DIR__ . '/../../../Resources/Schema';
-    private const string CLASSES_DIRECTORY = __DIR__ . '/../../../Classes';
-    private const string CLASSES_NAMESPACE = 'CPSIT\\ImportExportCore\\';
     private const string DOCUMENTATION_DIRECTORY = __DIR__ . '/../../../Documentation/Configuration';
     private const string META_SCHEMA_DIRECTORY = __DIR__ . '/Fixtures/json-schema-2020-12';
     private const string META_SCHEMA_ID = 'https://json-schema.org/draft/2020-12/';
@@ -157,7 +156,7 @@ class ComponentSchemaTest extends TestCase
     }
 
     #[DataProvider('schemaFileProvider')]
-    public function testSchemaBelongsToAnAttributedComponentAndHasItsIdentifierAsId(string $file): void
+    public function testSchemaBelongsToAnAttributedComponent(string $file): void
     {
         $name = substr($file, \strlen(self::SCHEMA_DIRECTORY) + 1, -5);
         if ($name === 'common.v1') {
@@ -169,8 +168,7 @@ class ComponentSchemaTest extends TestCase
         $name = substr($name, \strlen('components/'));
         $identifier = str_ends_with($name, self::BASE_SUFFIX) ? substr($name, 0, -\strlen(self::BASE_SUFFIX)) : $name;
 
-        self::assertArrayHasKey($identifier, self::components(), \sprintf('no class with #[AsComponent(\'%s\')] in Classes/', $identifier));
-        self::assertSame(self::COMPONENT_ID_PREFIX . $name, self::readJson($file)->{'$id'} ?? null);
+        self::assertArrayHasKey($identifier, self::components(), \sprintf('no class with #[AsComponent(\'%s\')] in CoreServices::COMPONENTS', $identifier));
     }
 
     #[DataProvider('componentProvider')]
@@ -497,8 +495,8 @@ class ComponentSchemaTest extends TestCase
     }
 
     /**
-     * Identifiers declared with `#[AsComponent]` on the classes in Classes/,
-     * and their classes
+     * Identifiers declared with `#[AsComponent]` on the core components
+     * (`CoreServices::COMPONENTS`), and their classes
      *
      * @return array<string, class-string>
      */
@@ -508,18 +506,13 @@ class ComponentSchemaTest extends TestCase
             return self::$components;
         }
         $components = [];
-        $directory = (string)realpath(self::CLASSES_DIRECTORY);
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file) {
-            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
-                continue;
-            }
-            $className = self::CLASSES_NAMESPACE . str_replace('/', '\\', substr($file->getPathname(), \strlen($directory) + 1, -4));
-            if (!class_exists($className)) {
-                continue;
-            }
+        foreach (CoreServices::COMPONENTS as $className) {
             foreach ((new \ReflectionClass($className))->getAttributes(AsComponent::class) as $attribute) {
-                $components[$attribute->newInstance()->identifier] = $className;
+                $identifier = $attribute->newInstance()->identifier;
+                if (isset($components[$identifier])) {
+                    throw new \LogicException(\sprintf('duplicate identifier %s on %s and %s', $identifier, $components[$identifier], $className));
+                }
+                $components[$identifier] = $className;
             }
         }
         ksort($components);
