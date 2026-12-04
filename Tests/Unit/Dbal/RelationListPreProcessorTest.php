@@ -112,6 +112,7 @@ class RelationListPreProcessorTest extends TestCase
         yield 'invalid sort field' => [['table' => 'mm', 'targetField' => 'genre', 'sortField' => 'x;']];
         yield 'invalid where' => [['table' => 'mm', 'targetField' => 'genre', 'where' => ['a b' => 1]]];
         yield 'condition on default local field' => [['table' => 'mm', 'targetField' => 'genre', 'where' => ['uid_local' => 1]]];
+        yield 'condition on local field in other letter case' => [['table' => 'mm', 'targetField' => 'genre', 'where' => ['UID_LOCAL' => 1]]];
         yield 'condition on local field' => [['table' => 'mm', 'targetField' => 'genre', 'localField' => 'uid_foreign', 'where' => ['fieldname' => 'genre', 'uid_foreign' => null]]];
         yield 'empty separator' => [['table' => 'mm', 'targetField' => 'genre', 'separator' => '']];
         yield 'empty connection' => [['table' => 'mm', 'targetField' => 'genre', 'connection' => '']];

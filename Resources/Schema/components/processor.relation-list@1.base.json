@@ -43,7 +43,7 @@
         },
         "where": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/where",
-            "description": "Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is not allowed, since `localField` is compared with the ID of the record."
+            "description": "Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` (in any letter case) is not allowed, since `localField` is compared with the ID of the record."
         },
         "separator": {
             "type": "string",

@@ -56,7 +56,7 @@ them to the target IDs.
 - `localField` (string, default `uid_local`): Column of the relation table referring to the record. Letters, digits and `_`, not starting with a digit.
 - `foreignField` (string, default `uid_foreign`): Column of the relation table with the related ID. Letters, digits and `_`, not starting with a digit.
 - `sortField` (string, default `sorting`): Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`. Letters, digits and `_`, not starting with a digit.
-- `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is not allowed, since `localField` is compared with the ID of the record.
+- `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` (in any letter case) is not allowed, since `localField` is compared with the ID of the record.
 - `separator` (string, not empty): If set, the IDs are joined to a string; otherwise the field receives a list.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 

@@ -18,6 +18,8 @@ namespace CPSIT\ImportExportCore\Dbal;
 use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
+use CPSIT\ImportExportCore\LoggingInterface;
+use CPSIT\ImportExportCore\LoggingTrait;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
@@ -27,12 +29,14 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *
  * Runs one query per record. A record without ID gets an empty list (or '').
  * `localField` is compared with the ID of the record, so a configuration with
- * a condition on `localField` in `where` is not valid.
+ * a condition on `localField` in `where` is not valid; column names are
+ * compared case-insensitively.
  */
 #[AsComponent('processor.relation-list@1')]
-final class RelationListPreProcessor implements PreProcessorInterface, ConfigurableInterface
+final class RelationListPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
 {
     use ConfigurableTrait;
+    use LoggingTrait;
 
     public function __construct(private readonly ConnectionProviderInterface $connectionProvider)
     {
@@ -60,8 +64,11 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
         if (!\is_array($where) || !Conditions::isValid($where)) {
             return false;
         }
-        if (\array_key_exists($configuration['localField'] ?? 'uid_local', $where)) {
-            return false;
+        $localField = (string)($configuration['localField'] ?? 'uid_local');
+        foreach (array_keys($where) as $column) {
+            if (strcasecmp((string)$column, $localField) === 0) {
+                return false;
+            }
         }
 
         return !isset($configuration['separator']) || (\is_string($configuration['separator']) && $configuration['separator'] !== '');
