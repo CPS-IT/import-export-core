@@ -15,6 +15,93 @@ Each entry contains:
 
 ## Unreleased
 
+### `fail()` is not called on a target or source that committed
+
+Issue: [#166](https://github.com/CPS-IT/import-export-core/issues/166)
+
+**Affects**: data targets and sources implementing
+`Persistence\FailureAwareInterface`, and subclasses of
+`DataTransferProcessor` that override `notifyFailure()` or `run()`.
+
+**Change**: `DataTransferProcessor` calls `fail()` only on a component that
+did not commit yet. The target committed once `persistAll()` (or
+`persistEmptyRun()`) returned, the source once `complete()` returned. If a
+finisher throws, neither target nor source gets `fail()`; only the exception
+of the finisher is passed on (and the checkpoint is cleared, as since 0.7.2).
+If `complete()` throws, only the source gets `fail()`. Before, both got
+`fail()` in these cases. `notifyFailure()` has two new optional parameters
+(`$targetCommitted`, `$sourceCommitted`), and the part of `run()` up to
+`complete()` moved to the new method `transfer()`.
+
+**Migration**: targets and sources that relied on `fail()` after
+`persistAll()` or `complete()`, e.g. to react to a failed finisher, have to
+do this elsewhere, e.g. in a finisher or a listener. Implementations that
+only act on what is still open, such as `DataTargetDBAL` and
+`DataSourceQueue`, need no change.
+
+Subclasses that override `notifyFailure()` have to add the new parameters to
+their signature: an override with the old signature (three parameters) is
+incompatible and causes a fatal error when the class is loaded.
+
+`notifyFailure()` is now called in `run()`, no longer in `process()`.
+Subclasses that replace `run()` without calling the parent no longer get
+`notifyFailure()` called. Either call `transfer()` for the part up to
+`complete()`, or catch exceptions yourself and call `notifyFailure()` with
+the commit flags:
+
+```php
+protected function run(TransferTaskInterface $task, DataTargetInterface $target, ResultInterface $result): ResultInterface
+{
+    $targetCommitted = false;
+    $sourceCommitted = false;
+    try {
+        [$key, $context, $recordCount] = $this->transfer($task, $target, $result, $targetCommitted, $sourceCommitted);
+    } catch (\Throwable $error) {
+        $this->notifyFailure($task, $error, $result, $targetCommitted, $sourceCommitted);
+
+        throw $error;
+    }
+    // finishers, checkpoint, events
+}
+```
+
+### A legacy finisher returning `false` fails the task
+
+Issue: [#168](https://github.com/CPS-IT/import-export-core/issues/168)
+
+**Affects**: finishers implementing the deprecated
+`Component\Finisher\FinisherInterface` whose `process()` returns `false`.
+
+**Change**: `LegacyFinisherAdapter` throws an
+`Exception\LegacyFinisherFailedException`
+(`LegacyFinisherFailedException::CODE`, 1794800004) if `process()` returns
+`false`. The task fails as if the finisher had thrown: the finishers after it
+do not run, the checkpoint is cleared, `TaskFinished` is not dispatched and
+the exception is passed on to the caller. Before, the bool was ignored and
+the task succeeded. Messages logged by a finisher are now added to the
+result also if it fails.
+
+**Migration**: return `true` from finishers that should not fail the task,
+e.g. if `false` only meant "nothing to do". Better, migrate the finisher to
+`Pipeline\FinisherInterface` (see `Documentation/Developer/Legacy.md`) and
+throw an exception to fail the task:
+
+```php
+// before
+public function process(array $configuration, array &$records, array|object &$result): bool
+{
+    return $this->notify();
+}
+
+// now: false fails the task; return true if it should not
+public function process(array $configuration, array &$records, array|object &$result): bool
+{
+    $this->notify();
+
+    return true;
+}
+```
+
 ### `ComponentRegistry::register()` no longer overwrites a name
 
 Issue: [#132](https://github.com/CPS-IT/import-export-core/issues/132)

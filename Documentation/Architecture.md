@@ -44,8 +44,9 @@ The orchestration is `Service\DataTransferProcessor`
 (`TransferProcessorInterface`). It processes one task; `Service\DemandProcessor`
 processes all tasks of a demand with a shared result. Records are read lazily
 and processed in batches; batch aware targets are flushed after each batch,
-and PSR-14 events (`TaskStarted`, `BatchProcessed`, `TaskFinished`) allow
-progress reports and throttling. The result keeps counters
+and PSR-14 events (`TaskStarted`, `BatchProcessed`, `TaskFinished`,
+`TaskFailed`) allow progress reports, throttling and reacting to failed
+tasks. The result keeps counters
 (`TransferStatistics`); collecting the converted records can be switched off.
 Staged transfers use a queue (`Queue\`): `DataTargetQueue` writes records
 into a `QueueRepositoryInterface`, `DataSourceQueue` reads and claims them and
@@ -137,7 +138,7 @@ are not released yet and come with 0.8.0.
 | `Dbal\`                | `DataSourceDBAL`, `DataTargetDBAL`, `RelationListPreProcessor`, connections, structured query filters; DBAL implementations of the queue and state stores, schema installer |
 | `DependencyInjection\` | `ComponentPass`, `CoreServices`, `ContainerFactory` |
 | `Domain\Model\`        | `TransferTask`, `TransferSet`, `TaskResult`, `TransferStatistics`, `DataStream`; `Dto\TaskDemand`, the input of `DemandProcessor` |
-| `Event\`               | `TaskStarted`, `BatchProcessed`, `TaskFinished` |
+| `Event\`               | `TaskStarted`, `BatchProcessed`, `TaskFinished`, `TaskFailed` |
 | `Exception\`           | `ImportExportExceptionInterface` and exceptions |
 | `Expression\`          | `ExpressionEvaluator` (Symfony ExpressionLanguage) |
 | `Factory\`             | `ComponentFactory`, `ComponentRegistry`, `ComponentIdentifier`, `ComponentRole`, instantiators, task and set factories |

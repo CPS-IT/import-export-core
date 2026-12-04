@@ -30,7 +30,7 @@ interface FinisherInterface extends ComponentInterface
      * @param array<string, mixed> $configuration
      * @param array<mixed> $records Array with prepared records
      * @param array<mixed>|object $result Array with result records
-     * @return bool
+     * @return bool `false` fails the task (`Exception\LegacyFinisherFailedException`)
      */
     public function process(array $configuration, array &$records, array|object &$result): bool;
 

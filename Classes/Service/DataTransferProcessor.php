@@ -25,6 +25,7 @@ use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTaskInterface;
 use CPSIT\ImportExportCore\Event\BatchProcessed;
 use CPSIT\ImportExportCore\Event\NullEventDispatcher;
+use CPSIT\ImportExportCore\Event\TaskFailed;
 use CPSIT\ImportExportCore\Event\TaskFinished;
 use CPSIT\ImportExportCore\Event\TaskStarted;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
@@ -97,11 +98,22 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * `sourceIdField` and `targetIdField`).
  *
  * If an exception ends a task, the target and then the source get `fail()` if
- * they implement `FailureAwareInterface`, before the exception is passed on.
- * If a finisher throws, the checkpoint is cleared first, since all records
- * were written; `TaskFinished` is not dispatched then. An exception thrown
- * while clearing it is added to the result as error message, and the
+ * they implement `FailureAwareInterface` and did not commit yet, before the
+ * exception is passed on. The target committed once `persistAll()` (or
+ * `persistEmptyRun()`) returned, the source once `complete()` returned: if
+ * `complete()` throws, only the source gets `fail()`; if a finisher throws,
+ * neither does. If a finisher throws, the checkpoint is cleared, since all
+ * records were written; `TaskFinished` is not dispatched then. An exception
+ * thrown while clearing it is added to the result as error message, and the
  * exception of the finisher is passed on.
+ *
+ * Every exception that ends a task, also one of a finisher or of the
+ * validation before the task starts, dispatches `TaskFailed` before it is
+ * passed on, after `fail()` and the checkpoint were handled. An exception
+ * thrown while dispatching it is added to the result as error message, and
+ * the exception that ended the task is passed on. An exception of a listener
+ * of `TaskFinished` also ends the task, so `TaskFailed` follows
+ * `TaskFinished` then. Exceptions of buildQueue() dispatch no `TaskFailed`.
  */
 class DataTransferProcessor implements TransferProcessorInterface
 {
@@ -117,6 +129,12 @@ class DataTransferProcessor implements TransferProcessorInterface
      * exception.
      */
     public const int ERROR_CHECKPOINT_CLEAR_THREW = 1794800002;
+
+    /**
+     * Message ID: dispatching `TaskFailed` threw an exception, e.g. in a
+     * listener.
+     */
+    public const int ERROR_TASK_FAILED_DISPATCH_THREW = 1794800003;
 
     /**
      * Records read in advance, by task key
@@ -171,25 +189,49 @@ class DataTransferProcessor implements TransferProcessorInterface
     public function process(TransferTaskInterface $task, ?ResultInterface $result = null): ResultInterface
     {
         $result ??= new TaskResult();
-        $target = $this->getTarget($task);
-        $idMapSettings = $task->getIdMapSettings();
-        if ($idMapSettings->isEnabled() && !$target instanceof IdentifyingTargetInterface) {
-            throw new InvalidConfigurationException(
-                \sprintf(
-                    'Task "%s" has ID map settings, but its target does not implement %s.',
-                    $this->getTaskKey($task),
-                    IdentifyingTargetInterface::class
-                ),
-                1794600031
-            );
-        }
-
         try {
+            $target = $this->getTarget($task);
+            $idMapSettings = $task->getIdMapSettings();
+            if ($idMapSettings->isEnabled() && !$target instanceof IdentifyingTargetInterface) {
+                throw new InvalidConfigurationException(
+                    \sprintf(
+                        'Task "%s" has ID map settings, but its target does not implement %s.',
+                        $this->getTaskKey($task),
+                        IdentifyingTargetInterface::class
+                    ),
+                    1794600031
+                );
+            }
+
             return $this->run($task, $target, $result);
         } catch (\Throwable $error) {
-            $this->notifyFailure($task, $error, $result);
+            $this->dispatchTaskFailed($task, $error, $result);
 
             throw $error;
+        }
+    }
+
+    /**
+     * Dispatches `TaskFailed`. An exception thrown while dispatching, e.g. by
+     * a listener, is added to the result as error message, so that it does
+     * not replace the exception that ended the task.
+     */
+    protected function dispatchTaskFailed(TransferTaskInterface $task, \Throwable $error, ResultInterface $result): void
+    {
+        try {
+            $this->eventDispatcher->dispatch(new TaskFailed($task, $this->getTaskKey($task), $result, $error));
+        } catch (\Throwable $dispatchError) {
+            $result->addMessages([new Message(
+                \sprintf(
+                    'Dispatching %s threw %s: %s',
+                    TaskFailed::class,
+                    $dispatchError::class,
+                    $dispatchError->getMessage()
+                ),
+                'Failure handling',
+                Message::SEVERITY_ERROR,
+                self::ERROR_TASK_FAILED_DISPATCH_THREW
+            )]);
         }
     }
 
@@ -199,11 +241,24 @@ class DataTransferProcessor implements TransferProcessorInterface
      * transaction before the source updates its own state, which may use the
      * same connection. An exception thrown by `fail()` is added to the result
      * as error message, so that it does not replace the exception that ended
-     * the task, and the other component is still told.
+     * the task, and the other component is still told. A target or source
+     * that already committed is not told.
      */
-    protected function notifyFailure(TransferTaskInterface $task, \Throwable $error, ResultInterface $result): void
-    {
-        foreach ([$task->getTarget(), $task->getSource()] as $component) {
+    protected function notifyFailure(
+        TransferTaskInterface $task,
+        \Throwable $error,
+        ResultInterface $result,
+        bool $targetCommitted = false,
+        bool $sourceCommitted = false
+    ): void {
+        $components = [];
+        if (!$targetCommitted) {
+            $components[] = $task->getTarget();
+        }
+        if (!$sourceCommitted) {
+            $components[] = $task->getSource();
+        }
+        foreach ($components as $component) {
             if (!$component instanceof FailureAwareInterface) {
                 continue;
             }
@@ -228,6 +283,45 @@ class DataTransferProcessor implements TransferProcessorInterface
 
     protected function run(TransferTaskInterface $task, DataTargetInterface $target, ResultInterface $result): ResultInterface
     {
+        $targetCommitted = false;
+        $sourceCommitted = false;
+        try {
+            [$key, $context, $recordCount] = $this->transfer($task, $target, $result, $targetCommitted, $sourceCommitted);
+        } catch (\Throwable $error) {
+            $this->notifyFailure($task, $error, $result, $targetCommitted, $sourceCommitted);
+
+            throw $error;
+        }
+
+        try {
+            $this->processFinishers($task, $context);
+        } catch (\Throwable $error) {
+            // Target and source committed and are not told. All records were
+            // written: a resumed run would skip them.
+            $this->clearCheckpointAfterFinisherFailure($key, $result);
+
+            throw $error;
+        }
+        $this->checkpointStore->clear($key);
+        $this->eventDispatcher->dispatch(new TaskFinished($task, $key, $recordCount, $result));
+
+        return $result;
+    }
+
+    /**
+     * Reads, processes and writes the records of a task, up to `persistAll()`
+     * of the target and `complete()` of the source. `$targetCommitted` and
+     * `$sourceCommitted` are set once these returned.
+     *
+     * @return array{string, TaskContext, int} task key, context and number of records read
+     */
+    protected function transfer(
+        TransferTaskInterface $task,
+        DataTargetInterface $target,
+        ResultInterface $result,
+        bool &$targetCommitted,
+        bool &$sourceCommitted
+    ): array {
         $key = $this->getTaskKey($task);
         $source = $task->getSource();
         $useCheckpoint = $this->usesCheckpoint($source);
@@ -283,24 +377,15 @@ class DataTransferProcessor implements TransferProcessorInterface
         } elseif ($target instanceof EmptyRunAwareInterface && !$context->isResumed()) {
             $target->persistEmptyRun($result, $this->getTargetConfiguration($target));
         }
+        $targetCommitted = true;
         $this->gatherSourceAndTargetMessages($task, $result);
 
         if ($source instanceof CompletableSourceInterface) {
             $source->complete($result);
         }
+        $sourceCommitted = true;
 
-        try {
-            $this->processFinishers($task, $context);
-        } catch (\Throwable $error) {
-            // All records were written: a resumed run would skip them.
-            $this->clearCheckpointAfterFinisherFailure($key, $result);
-
-            throw $error;
-        }
-        $this->checkpointStore->clear($key);
-        $this->eventDispatcher->dispatch(new TaskFinished($task, $key, $recordCount, $result));
-
-        return $result;
+        return [$key, $context, $recordCount];
     }
 
     /**
@@ -650,13 +735,20 @@ class DataTransferProcessor implements TransferProcessorInterface
         return $convertedRecord;
     }
 
+    /**
+     * Messages of a finisher are gathered also if it throws, e.g. the reason
+     * why a legacy finisher returned `false`.
+     */
     protected function processFinishers(TransferTaskInterface $task, TaskContext $context): void
     {
         foreach ($task->getFinishers() as $finisher) {
-            if (!$this->isDisabled($finisher, [], $context->result)) {
-                $finisher->finish($context);
+            try {
+                if (!$this->isDisabled($finisher, [], $context->result)) {
+                    $finisher->finish($context);
+                }
+            } finally {
+                $this->gatherMessages($finisher, $context->result);
             }
-            $this->gatherMessages($finisher, $context->result);
         }
     }
 

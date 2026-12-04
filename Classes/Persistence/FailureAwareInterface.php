@@ -20,8 +20,16 @@ namespace CPSIT\ImportExportCore\Persistence;
  * roll back a transaction or to mark claimed items as failed.
  *
  * The processor calls `fail()` on the target and then on the source of a task
- * when an exception ends the task, after the task started and before the
- * exception is passed on. `complete()` and `persistAll()` are not called then.
+ * when an exception ends the task, before the exception is passed on. This
+ * includes exceptions before `TaskStarted` is dispatched, e.g. if the task has
+ * no source, or if reading the checkpoint, `resumeFrom()` or `getRecords()`
+ * throws; it does not include the checks of `process()` before that (no
+ * target, ID map settings without `IdentifyingTargetInterface`).
+ * `fail()` is only called on a component that did not
+ * commit: not on a target after `persistAll()` (or `persistEmptyRun()`)
+ * returned, and not on a source after `complete()` returned. If a finisher
+ * throws, neither is called. `fail()` is never called after `complete()` or
+ * `persistAll()` of the same component returned.
  * Exceptions thrown by `fail()` are added to the result as error messages
  * (`DataTransferProcessor::ERROR_FAIL_THREW`) only; the original exception is
  * passed on.

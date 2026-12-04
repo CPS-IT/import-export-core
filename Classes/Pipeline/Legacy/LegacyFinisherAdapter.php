@@ -16,14 +16,16 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Pipeline\Legacy;
 
 use CPSIT\ImportExportCore\Component\Finisher\FinisherInterface as LegacyFinisherInterface;
+use CPSIT\ImportExportCore\Exception\LegacyFinisherFailedException;
 use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
 use CPSIT\ImportExportCore\Pipeline\TaskContext;
 
 /**
  * The adapted finisher receives an empty list of records. Replacing the
- * result has no effect. The bool returned by `process()` is ignored: a
- * finisher returning `false` does not stop or fail the task. To fail the
- * task, the finisher has to throw an exception.
+ * result has no effect. If `process()` returns `false`, the adapter throws a
+ * `LegacyFinisherFailedException` (`LegacyFinisherFailedException::CODE`):
+ * the task fails as if the finisher had thrown, and the finishers after it do
+ * not run.
  *
  * @internal
  * @extends AbstractLegacyAdapter<LegacyFinisherInterface>
@@ -39,6 +41,8 @@ final class LegacyFinisherAdapter extends AbstractLegacyAdapter implements Finis
     {
         $records = [];
         $result = $context->result;
-        $this->component->process($this->component->getConfiguration(), $records, $result);
+        if (!$this->component->process($this->component->getConfiguration(), $records, $result)) {
+            throw LegacyFinisherFailedException::returnedFalse($this->component);
+        }
     }
 }

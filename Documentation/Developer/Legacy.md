@@ -40,8 +40,13 @@ Differences to the behaviour before 0.2.0:
   run resumes. Migrate initializers that reset the target before using a
   checkpoint store, see [State](State.md#checkpoints).
 * Finishers receive an empty list of records and the result of the task.
-  The bool returned by `process()` is ignored: returning `false` does not
-  stop or fail the task. Throw an exception to fail it.
+  If `process()` returns `false`, the adapter throws a
+  `Exception\LegacyFinisherFailedException` (code 1794800004,
+  `LegacyFinisherFailedException::CODE`): the task fails as if the finisher
+  had thrown, the finishers after it do not run, the checkpoint is cleared
+  and `TaskFailed` is dispatched, see
+  [Failed tasks](Persistence.md#failed-tasks). Messages the finisher logged
+  are kept in the result. Before 0.8.0, the bool was ignored.
 * Changes of post-processors to `$record` are discarded; changes to
   `$convertedRecord` are kept.
 

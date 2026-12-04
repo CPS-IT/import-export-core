@@ -19,7 +19,10 @@ use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Domain\Model\TransferTaskInterface;
 
 /**
- * Dispatched after the finishers of a task ran.
+ * Dispatched after the finishers of a task ran and its checkpoint was
+ * cleared, only if the task succeeded up to this point. A failed task
+ * dispatches `TaskFailed` instead. If a listener of this event throws, the
+ * exception ends the task, and `TaskFailed` is dispatched after this event.
  */
 final readonly class TaskFinished
 {

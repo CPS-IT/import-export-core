@@ -52,22 +52,37 @@ when a task fails:
 public function fail(\Throwable $error): void;
 ```
 
-If an exception ends a task after it started (in an initializer, while
-reading or writing records, in `persistAll()`, `complete()` or a finisher),
-the processor calls `fail()` with this exception, first on the target, then
-on the source, and passes the exception on. This is the same order as
-`persistAll()` before `complete()`: the target rolls back its transaction
-before the source updates its own state, which may use the same connection.
-Use it to undo or mark what the run left open, e.g. to roll back a
-transaction. Initializers and finishers are not told. `fail()` may be called
-after `complete()` or `persistAll()` if a finisher fails, so it should only
-act on what is still open. The checkpoint of the task is cleared in that case,
-since all records were written: the next run starts from the beginning, as
-after a completed run, and writes the records again. Targets that only insert
+If an exception ends a task (while preparing it, e.g. reading the checkpoint
+or opening the source, in an initializer, while reading or writing records,
+or in `persistAll()`), the processor calls `fail()` with this exception,
+first on the target, then on the source, and passes the exception on. If
+`complete()` of the source throws, only the source is told, see below. The
+checks of `process()` before that (no target, ID map settings without
+`IdentifyingTargetInterface`) tell neither. This is the same order as `persistAll()` before
+`complete()`: the target rolls back its transaction before the source updates
+its own state, which may use the same connection. Use it to undo or mark what
+the run left open, e.g. to roll back a transaction. Initializers and
+finishers are not told.
+
+`fail()` is only called on a component that did not commit yet. The target
+committed once `persistAll()` (or `persistEmptyRun()`, or neither if no
+records were read) returned, the source once `complete()` returned (or, for
+sources that do not implement `CompletableSourceInterface`, at the same
+point). If `complete()` throws, only the source gets `fail()`. If a finisher
+throws, neither gets `fail()`: `fail()` is never called after `persistAll()`
+or `complete()` of the same component returned.
+
+If a finisher throws, the checkpoint of the task is cleared, since all
+records were written: the next run starts from the beginning, as after a
+completed run, and writes the records again. Targets that only insert
 (e.g. `DataTargetDBAL` without `key`) write them a second time. If clearing
 the checkpoint throws, the exception is added to the result as an error
 message (`DataTransferProcessor::ERROR_CHECKPOINT_CLEAR_THREW`), and the
 exception of the finisher is passed on.
+
+In all cases, `TaskFailed` is dispatched after `fail()` and the checkpoint
+were handled, before the exception is passed on, see
+[Events](Processing.md#events).
 
 If `fail()` throws, the exception is added to the result as an error message
 (`DataTransferProcessor::ERROR_FAIL_THREW`), the other component is still
@@ -239,8 +254,9 @@ token (`QueueItem::$claimToken`), and `completeClaimed($item)` and
 in processing with that token. They return whether the item was changed.
 
 `DataSourceQueue` claims the items it reads and marks them finished in
-`complete()`. If a task fails, it marks all of them as failed in `fail()`,
-also items not read yet and items of batches the target already committed.
+`complete()`. If a task fails before `complete()` returned, it marks all of
+them as failed in `fail()`, also items not read yet and items of batches the
+target already committed. If a finisher fails, the items stay finished.
 If the repository implements `ClaimAwareQueueRepositoryInterface`, both
 change only items still claimed by the run: items released and claimed again
 by another run, or finished or failed in the meantime, are not changed, and

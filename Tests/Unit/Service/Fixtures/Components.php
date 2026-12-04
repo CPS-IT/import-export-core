@@ -225,6 +225,23 @@ final class RecordingFinisher extends AbstractTestComponent implements FinisherI
 }
 
 /**
+ * Logs an error and returns false.
+ */
+final class FalseReturningFinisher extends AbstractTestComponent implements FinisherInterface, LoggingInterface
+{
+    use LoggingTrait;
+
+    public function process(array $configuration, array &$records, array|object &$result): bool
+    {
+        ++$this->calls;
+        $this->log[] = 'false finisher';
+        $this->logMessage('Report', 'Report could not be sent', Message::SEVERITY_ERROR, 1794800901);
+
+        return false;
+    }
+}
+
+/**
  * Tries to replace the result with an array.
  */
 final class ReplacingFinisher extends AbstractTestComponent implements FinisherInterface
