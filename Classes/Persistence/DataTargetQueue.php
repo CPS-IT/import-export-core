@@ -22,7 +22,9 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
 
 /**
  * Writes records into a queue. Records that are already in the queue (same
- * checksum) are skipped, or set back to new with `allowUpdate`.
+ * checksum) are skipped, or set back to new with `allowUpdate`. Skipped
+ * records are counted as skipped in the statistics of the result, not as
+ * persisted.
  *
  * Configuration:
  *
@@ -55,7 +57,9 @@ class DataTargetQueue implements DataTargetInterface, ConfigurableInterface
     }
 
     /**
-     * @return bool whether the record was added or set back to new
+     * @return bool whether the record was added or set back to new; `false`
+     *              for a record already in the queue without `allowUpdate`,
+     *              which the processor counts as skipped
      */
     public function persist(array|object $object, ?array $configuration = null): bool
     {

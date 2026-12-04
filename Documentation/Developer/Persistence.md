@@ -24,7 +24,12 @@ Optional interfaces:
 
 * `persist(array|object $object, ?array $configuration = null)` is called for
   each record. The configuration is that of the target, or null if it is not
-  configurable.
+  configurable. Return `false` if the record was not written, e.g. because it
+  is already in the target: the processor counts it as skipped instead of
+  persisted, does not collect it in the result and records no ID mapping for
+  it. Any other return value, including `true`, `null` and no return value,
+  means that the record was written (or will be, on `flushBatch()` or
+  `persistAll()`).
 * `persistAll(mixed $result = null, ?array $configuration = null)` is called
   once after the last batch, if records were read.
 
@@ -33,7 +38,7 @@ Optional interfaces:
 | Interface | Purpose |
 |---|---|
 | `BatchAwareInterface` | `flushBatch($result)` is called after each batch, e.g. to write buffered records and commit a transaction. Checkpoints are saved only for batch aware targets, because only they are known to have written the batch. |
-| `IdentifyingTargetInterface` | `getTargetId($record)` returns the ID of a written record. Required for tasks with `idMap`, see [State](State.md#id-map). The processor asks after `flushBatch()` for batch aware targets, after `persist()` for others. |
+| `IdentifyingTargetInterface` | `getTargetId($record)` returns the ID of a written record. Required for tasks with `idMap`, see [State](State.md#id-map). The processor asks after `flushBatch()` for batch aware targets, after `persist()` for others, and not for records for which `persist()` returned `false`. |
 | `Component\DisableableInterface` | `isDisabled($configuration, $record, $result)`: the target skips the record. |
 | `EmptyRunAwareInterface` | `persistEmptyRun($result, $configuration)` is called instead of `persistAll()` if the source returned no records, e.g. to replace the output of the previous run. Not called when a run resumed from a checkpoint. `DataTargetCSV` implements it. |
 | `FailureAwareInterface` | `fail($error)` is called if the task fails, see [Failed tasks](#failed-tasks). |

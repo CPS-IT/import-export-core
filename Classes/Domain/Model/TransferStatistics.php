@@ -55,7 +55,8 @@ final class TransferStatistics
     }
 
     /**
-     * Records passed to data targets
+     * Records written by data targets: passed to `persist()`, which did not
+     * return `false`
      */
     public function getPersisted(): int
     {
@@ -63,7 +64,9 @@ final class TransferStatistics
     }
 
     /**
-     * Records not persisted because the data target was disabled for them
+     * Records read but not persisted: rejected by a filter, skipped by a
+     * disabled data target, or not written by the data target (`persist()`
+     * returned `false`, e.g. a duplicate in a queue)
      */
     public function getSkipped(): int
     {

@@ -64,8 +64,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * `EmptyRunAwareInterface` get `persistEmptyRun()` instead, unless the run
  * resumed from a checkpoint.
  *
- * Converted records are collected in the result unless `$collectRecords` is
- * false; the counters of the result are kept in any case. Memory usage is
+ * Converted records that the target wrote are collected in the result unless
+ * `$collectRecords` is false; the counters of the result are kept in any case. Memory usage is
  * bounded by the batch size only if records are not collected and the source
  * yields records lazily.
  *
@@ -84,11 +84,16 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * Filters run first, on the record as read from the source; records they do
  * not accept are skipped. Filters implementing `ProcessedRecordFilterInterface`
- * run after the pre-processors instead. If the task has ID map settings, the
- * target must implement `IdentifyingTargetInterface`: after the records were
- * written (after `flushBatch()` for batch aware targets, after `persist()` for
- * others), the mapping from source ID to target ID is recorded with the
- * checksum of the pre-processed record (`IdMapping::recordChecksum()`, without
+ * run after the pre-processors instead. A record is counted as persisted
+ * only if the target wrote it: if `persist()` returns `false`, or a
+ * `DisableableInterface` target is disabled for the record, it is counted as
+ * skipped, is not collected in the result and gets no ID mapping.
+ *
+ * If the task has ID map settings, the target must implement
+ * `IdentifyingTargetInterface`: after the records were written (after
+ * `flushBatch()` for batch aware targets, after `persist()` for others), the
+ * mapping from source ID to target ID is recorded with the checksum of the
+ * pre-processed record (`IdMapping::recordChecksum()`, without
  * `sourceIdField` and `targetIdField`).
  *
  * If an exception ends a task, the target and then the source get `fail()` if
@@ -376,7 +381,13 @@ class DataTransferProcessor implements TransferProcessorInterface
                 continue;
             }
 
-            $target->persist($convertedRecord, $targetConfiguration);
+            // Only `false` means that the target did not write the record, e.g.
+            // a duplicate in a queue. Other values, including `null` of targets
+            // that return nothing, mean that it was written.
+            if ($target->persist($convertedRecord, $targetConfiguration) === false) {
+                $statistics->countSkipped();
+                continue;
+            }
             $statistics->countPersisted();
             if ($recordsToMap && \is_array($sourceRecord) && (\is_array($convertedRecord) || \is_object($convertedRecord))) {
                 $processedRecord = \is_array($record) ? $record : $sourceRecord;

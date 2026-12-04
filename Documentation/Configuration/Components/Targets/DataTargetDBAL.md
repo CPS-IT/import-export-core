@@ -81,7 +81,7 @@ Errors while records are written:
 | `UnexpectedValueException` | 1794700026 | The record is empty. |
 | `UnexpectedValueException` | 1794700027 | A value is not a scalar or `null`, e.g. a list. |
 | `LogicException` | 1794700028 | The task has `idMap`, but the target got no ID for a record, e.g. with `idField: ''`. |
-| `LogicException` | 1794700024 | The ID of a record was requested that the target did not write in the current batch, e.g. in mode `update-only` when a converter or post-processor changed the target ID to one without row. |
+| `LogicException` | 1794700024 | `getTargetId()` was called for a record that the target did not write in the current batch, e.g. one for which `persist()` returned `false`. `DataTransferProcessor` does not ask for such records; only code that calls `getTargetId()` itself can get this exception. |
 
 Errors of the database, e.g. a missing column, are passed on as exceptions
 of Doctrine DBAL.
@@ -118,8 +118,8 @@ processed again in the next run, e.g. after the missing row was written by
 another task. The check uses the record after the pre-processors, so
 converters and post-processors should not change the target ID. If they do,
 `persist()` looks up the row again; a record whose row then does not exist is
-not written either, and with `idMap` the task fails with the
-`LogicException` 1794700024.
+not written either: `persist()` returns `false`, and the record is counted
+as skipped and gets no entry in the ID map as well.
 
 `targetIdField` lets the target ID be part of the checksum of the ID map of
 the task (it is left out only if it is the `targetIdField` of the `idMap`

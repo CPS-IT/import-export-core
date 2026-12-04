@@ -16,7 +16,7 @@ disabled for the current record (`DataTransferProcessor::isDisabled()`):
 Initializers and finishers are checked with an empty record. Data sources are
 never checked. A data target is checked only if it implements
 `DisableableInterface`; a disabled target skips the record, which is counted
-as skipped.
+as skipped, like a record for which `persist()` returns `false`.
 
 The values of `disable` are described in
 [Configuration](../Configuration/README.md#disabling-components).

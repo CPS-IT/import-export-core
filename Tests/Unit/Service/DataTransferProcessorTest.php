@@ -44,8 +44,11 @@ use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ObjectConverter;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RecordingFinisher;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ReplacingFinisher;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ResultFinisher;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ReturningTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\SetFieldPreProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ToObjectConverter;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\VoidTarget;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
@@ -409,6 +412,64 @@ class DataTransferProcessorTest extends TestCase
 
         self::assertSame([['id' => 1], ['id' => 3]], $target->persisted);
         self::assertSame([['id' => 1], ['id' => 3]], $result->toArray());
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+    }
+
+    public function testCountsRecordsTheTargetDidNotWriteAsSkipped(): void
+    {
+        $task = $this->createTask([['id' => 1], ['id' => 2]]);
+        $task->setTarget(new ReturningTarget(false));
+
+        $result = $this->subject->process($task);
+
+        self::assertSame(2, $result->getStatistics()->getRead());
+        self::assertSame(0, $result->getStatistics()->getPersisted());
+        self::assertSame(2, $result->getStatistics()->getSkipped());
+        self::assertSame([], $result->toArray());
+    }
+
+    /**
+     * Only `false` means that a record was not written. Targets that return
+     * nothing, or another value, count their records as persisted.
+     *
+     * @return array<string, array{mixed}>
+     */
+    public static function writtenReturnValueProvider(): array
+    {
+        return [
+            'true' => [true],
+            'null' => [null],
+            'zero' => [0],
+            'empty string' => [''],
+            'object' => [new \stdClass()],
+        ];
+    }
+
+    #[DataProvider('writtenReturnValueProvider')]
+    public function testCountsRecordsAsPersistedUnlessTargetReturnsFalse(mixed $returnValue): void
+    {
+        $task = $this->createTask([['id' => 1], ['id' => 2]]);
+        $task->setTarget(new ReturningTarget($returnValue));
+
+        $result = $this->subject->process($task);
+
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(0, $result->getStatistics()->getSkipped());
+        self::assertSame([['id' => 1], ['id' => 2]], $result->toArray());
+    }
+
+    public function testCountsRecordsOfTargetWithoutReturnValueAsPersisted(): void
+    {
+        $target = new VoidTarget();
+        $task = $this->createTask([['id' => 1]]);
+        $task->setTarget($target);
+
+        $result = $this->subject->process($task);
+
+        self::assertSame([['id' => 1]], $target->persisted);
+        self::assertSame(1, $result->getStatistics()->getPersisted());
+        self::assertSame(0, $result->getStatistics()->getSkipped());
     }
 
     public function testGathersMessagesOfLoggingComponents(): void

@@ -57,8 +57,9 @@ Errors while records are written:
 | `UnexpectedValueException` | 1794400111 | The record is not an array, e.g. a converter returned an object. |
 | `JsonException` | | The record cannot be encoded as JSON, e.g. a string that is not valid UTF-8. |
 
-A skipped record is counted as persisted in the statistics of the result,
-like a record that was added.
+A skipped record is counted as skipped in the statistics of the result, not
+as persisted, and is not collected in the result. With `allowUpdate`, a
+record set back to new is counted as persisted.
 
 ## Simple example
 

@@ -120,7 +120,7 @@ class DataTargetDBALTest extends TestCase
         $updated = ['import_source' => 'legacy', 'import_id' => '7', 'title' => 'New'];
         $inserted = ['import_source' => 'legacy', 'import_id' => '8', 'title' => 'Added'];
 
-        self::assertFalse($this->subject->persist($updated));
+        self::assertTrue($this->subject->persist($updated));
         self::assertTrue($this->subject->persist($inserted));
         $this->subject->persistAll();
 
@@ -139,7 +139,7 @@ class DataTargetDBALTest extends TestCase
         $updated = ['uid' => '1', 'title' => 'Start'];
         $inserted = ['title' => 'News'];
 
-        self::assertFalse($this->subject->persist($updated));
+        self::assertTrue($this->subject->persist($updated));
         self::assertTrue($this->subject->persist($inserted));
         $this->subject->persistAll();
 
@@ -153,7 +153,7 @@ class DataTargetDBALTest extends TestCase
         $this->connection->insert('pages', ['import_source' => null, 'import_id' => '7', 'title' => 'Old']);
         $this->subject->setConfiguration(['table' => 'pages', 'key' => ['import_source', 'import_id']]);
 
-        self::assertFalse($this->subject->persist(['import_source' => null, 'import_id' => '7', 'title' => 'New']));
+        self::assertTrue($this->subject->persist(['import_source' => null, 'import_id' => '7', 'title' => 'New']));
         self::assertSame(['New'], $this->connection->fetchFirstColumn('SELECT title FROM pages'));
     }
 
@@ -163,7 +163,7 @@ class DataTargetDBALTest extends TestCase
         $this->subject->setConfiguration(['table' => 'pages_mm', 'key' => ['uid_local'], 'idField' => '']);
         $record = ['uid_local' => 1, 'uid_foreign' => 3];
 
-        self::assertFalse($this->subject->persist($record));
+        self::assertTrue($this->subject->persist($record));
         self::assertTrue($this->subject->persist(['uid_local' => 2, 'uid_foreign' => 3]));
         $this->subject->persistAll();
 
@@ -320,7 +320,7 @@ class DataTargetDBALTest extends TestCase
         $record = ['uid' => '1', 'title' => 'Start'];
 
         self::assertFalse($this->subject->isDisabled($this->subject->getConfiguration(), $record));
-        self::assertFalse($this->subject->persist($record));
+        self::assertTrue($this->subject->persist($record));
         $this->subject->flushBatch(new TaskResult());
 
         self::assertSame('1', $this->subject->getTargetId($record));
@@ -352,7 +352,7 @@ class DataTargetDBALTest extends TestCase
         $record = ['target_uid' => '2', 'title' => 'Latest news'];
 
         self::assertFalse($this->subject->isDisabled($this->subject->getConfiguration(), $record));
-        self::assertFalse($this->subject->persist($record));
+        self::assertTrue($this->subject->persist($record));
         $this->subject->flushBatch(new TaskResult());
 
         self::assertSame('2', $this->subject->getTargetId($record));
@@ -386,7 +386,7 @@ class DataTargetDBALTest extends TestCase
         $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only']);
         $record = ['uid' => 1];
 
-        self::assertFalse($this->subject->persist($record));
+        self::assertTrue($this->subject->persist($record));
         $this->subject->persistAll();
 
         self::assertSame('1', $this->subject->getTargetId($record));
@@ -506,7 +506,7 @@ class DataTargetDBALTest extends TestCase
         $missing = ['uid' => 98, 'title' => 'Gone'];
 
         self::assertTrue($this->subject->isDisabled($configuration, $missing));
-        self::assertFalse($this->subject->persist($existing));
+        self::assertTrue($this->subject->persist($existing));
         self::assertFalse($this->subject->persist(['uid' => 99, 'title' => 'Gone too']));
         self::assertFalse($this->subject->persist($missing));
         $this->subject->flushBatch(new TaskResult());

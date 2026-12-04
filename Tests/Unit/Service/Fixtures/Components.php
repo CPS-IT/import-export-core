@@ -484,6 +484,7 @@ final class FailingBatchTarget implements DataTargetInterface, BatchAwareInterfa
 
 /**
  * Target that assigns IDs starting at 100 and keeps the written records.
+ * Records whose field "uid" is in `$skippedIds` are not written.
  */
 final class IdentifyingTarget implements DataTargetInterface, IdentifyingTargetInterface
 {
@@ -492,10 +493,18 @@ final class IdentifyingTarget implements DataTargetInterface, IdentifyingTargetI
      */
     public array $records = [];
 
+    /**
+     * @var list<mixed>
+     */
+    public array $skippedIds = [];
+
     private int $lastId = 99;
 
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        if (\is_array($object) && \in_array($object['uid'] ?? null, $this->skippedIds, true)) {
+            return false;
+        }
         $this->records[(string)++$this->lastId] = $object;
 
         return true;
@@ -519,7 +528,8 @@ final class IdentifyingTarget implements DataTargetInterface, IdentifyingTargetI
 
 /**
  * Batch aware target that assigns IDs (starting at 100) only when the batch is
- * flushed, like an ORM that writes on flush.
+ * flushed, like an ORM that writes on flush. Records whose field "uid" is in
+ * `$skippedIds` are not written.
  */
 final class FlushingIdentifyingTarget implements DataTargetInterface, BatchAwareInterface, IdentifyingTargetInterface
 {
@@ -533,10 +543,18 @@ final class FlushingIdentifyingTarget implements DataTargetInterface, BatchAware
      */
     public array $records = [];
 
+    /**
+     * @var list<mixed>
+     */
+    public array $skippedIds = [];
+
     private int $lastId = 99;
 
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        if (\is_array($object) && \in_array($object['uid'] ?? null, $this->skippedIds, true)) {
+            return false;
+        }
         $this->pending[] = $object;
 
         return true;
@@ -661,5 +679,52 @@ final class EmptyRunTarget implements DataTargetInterface, ConfigurableInterface
         $this->calls[] = 'persistEmptyRun';
         $this->emptyRunResult = $result;
         $this->emptyRunConfiguration = $configuration;
+    }
+}
+
+/**
+ * Target whose `persist()` returns the given value, e.g. `null` like targets
+ * that return nothing.
+ */
+final class ReturningTarget implements DataTargetInterface
+{
+    /**
+     * @var list<array<mixed>|object>
+     */
+    public array $persisted = [];
+
+    public function __construct(private readonly mixed $returnValue)
+    {
+    }
+
+    public function persist(array|object $object, ?array $configuration = null): mixed
+    {
+        $this->persisted[] = $object;
+
+        return $this->returnValue;
+    }
+
+    public function persistAll(mixed $result = null, ?array $configuration = null): void
+    {
+    }
+}
+
+/**
+ * Target whose `persist()` has no return value.
+ */
+final class VoidTarget implements DataTargetInterface
+{
+    /**
+     * @var list<array<mixed>|object>
+     */
+    public array $persisted = [];
+
+    public function persist(array|object $object, ?array $configuration = null): void
+    {
+        $this->persisted[] = $object;
+    }
+
+    public function persistAll(mixed $result = null, ?array $configuration = null): void
+    {
     }
 }
