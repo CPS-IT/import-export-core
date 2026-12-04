@@ -29,7 +29,9 @@ reference generated from the code.
 ## Decision
 
 1. Guides are hand-written Markdown in `Documentation/`, read on GitHub. No
-   site generator.
+   site generator. (Since the
+   [amendment](#amendment-documentation-site), the same Markdown is also
+   published as a site.)
 2. The configuration reference of the components is generated from the
    docblocks of the component classes into Markdown and committed. CI fails if
    the committed reference is not current, or if a component has no
@@ -127,3 +129,23 @@ docblocks as well would mean two descriptions that drift apart.
   that the generator fills from the schema. `composer lint:docs` also fails
   if a page has no block, a block is not current or names an identifier
   without schema.
+
+## Amendment: documentation site
+
+2026-12-04, issue
+[#188](https://github.com/CPS-IT/import-export-core/issues/188)
+
+With the component pages and the generated reference, the documentation is
+large enough that reading it on GitHub only is inconvenient, and it cannot be
+linked next to the API reference.
+
+* The Markdown in `Documentation/` is also built into a site with MkDocs
+  (`mkdocs.yml`, the built-in theme, pinned versions) and published with the
+  API reference on GitHub Pages: the documentation at the root, the API
+  reference under `api/`.
+* The Markdown stays readable on GitHub; it is not changed for the site.
+  Links to files outside `Documentation/` point to GitHub on the site.
+* The site is built in strict mode for every pull request, so broken links
+  and anchors fail CI.
+
+See [Site](../README.md#site).
