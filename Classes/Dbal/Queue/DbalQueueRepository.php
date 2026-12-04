@@ -19,7 +19,7 @@ use CPSIT\ImportExportCore\Dbal\Identifier;
 use CPSIT\ImportExportCore\Dbal\Queries;
 use CPSIT\ImportExportCore\Dbal\Schema\TableDefinition;
 use CPSIT\ImportExportCore\Dbal\Schema\TableProviderInterface;
-use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
+use CPSIT\ImportExportCore\Queue\ClaimReleasingQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueItem;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 use Doctrine\DBAL\ArrayParameterType;
@@ -37,7 +37,7 @@ use Doctrine\DBAL\Types\Types;
  * may return fewer items than requested if another runner claimed some of
  * them in the meantime.
  */
-final class DbalQueueRepository implements ClaimAwareQueueRepositoryInterface, TableProviderInterface
+final class DbalQueueRepository implements ClaimReleasingQueueRepositoryInterface, TableProviderInterface
 {
     public const string DEFAULT_TABLE = 'import_export_queue_item';
 
@@ -176,6 +176,11 @@ final class DbalQueueRepository implements ClaimAwareQueueRepositoryInterface, T
         return $this->setClaimedStatus($item, QueueItemStatus::Finished);
     }
 
+    public function releaseClaimed(QueueItem $item): bool
+    {
+        return $this->updateClaimed($item, QueueItemStatus::New, true);
+    }
+
     public function release(string $queue): int
     {
         return (int)Queries::builder($this->connection)
@@ -228,20 +233,31 @@ final class DbalQueueRepository implements ClaimAwareQueueRepositoryInterface, T
         ];
     }
 
-    /**
-     * The conditions of the update ensure that an item released and claimed
-     * again in the meantime is not changed.
-     */
     private function setClaimedStatus(QueueItem $item, QueueItemStatus $status): bool
+    {
+        return $this->updateClaimed($item, $status, false);
+    }
+
+    /**
+     * Sets the status, and removes the claim token if `$removeClaimToken` is
+     * true. The conditions of the update ensure that an item released and
+     * claimed again in the meantime is not changed.
+     */
+    private function updateClaimed(QueueItem $item, QueueItemStatus $status, bool $removeClaimToken): bool
     {
         if ($item->claimToken === '') {
             return false;
         }
 
-        return Queries::builder($this->connection)
+        $query = Queries::builder($this->connection)
             ->update($this->quote($this->table))
             ->set($this->quote('status'), ':status')
-            ->set($this->quote('updated_at'), ':now')
+            ->set($this->quote('updated_at'), ':now');
+        if ($removeClaimToken) {
+            $query->set($this->quote('claim_token'), "''");
+        }
+
+        return $query
             ->where(
                 $this->quote('id') . ' = :id',
                 $this->quote('queue') . ' = :queue',

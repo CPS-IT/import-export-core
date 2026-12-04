@@ -32,6 +32,7 @@ use CPSIT\ImportExportCore\Factory\TransferTaskFactory;
 use CPSIT\ImportExportCore\Processor\CleanPreProcessor;
 use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
+use CPSIT\ImportExportCore\Queue\ClaimReleasingQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
 use CPSIT\ImportExportCore\Schema\ComponentConfigurationValidatorInterface;
@@ -266,6 +267,7 @@ class CoreServicesTest extends TestCase
     {
         yield 'QueueRepositoryInterface' => [QueueRepositoryInterface::class];
         yield 'ClaimAwareQueueRepositoryInterface' => [ClaimAwareQueueRepositoryInterface::class];
+        yield 'ClaimReleasingQueueRepositoryInterface' => [ClaimReleasingQueueRepositoryInterface::class];
     }
 
     /**

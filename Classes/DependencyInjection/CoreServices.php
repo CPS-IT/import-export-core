@@ -52,6 +52,7 @@ use CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor;
 use CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor;
 use CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
+use CPSIT\ImportExportCore\Queue\ClaimReleasingQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
 use CPSIT\ImportExportCore\Schema\ComponentConfigurationValidatorInterface;
 use CPSIT\ImportExportCore\Schema\ComponentSchemaRegistry;
@@ -85,8 +86,8 @@ use Symfony\Component\DependencyInjection\Reference;
  * * for services that components need, if the container does not define
  *   them: an empty `ConnectionRegistry` as `ConnectionProviderInterface`, and
  *   placeholders for `IdMapInterface` (`UnconfiguredIdMap`) and
- *   `QueueRepositoryInterface`/`ClaimAwareQueueRepositoryInterface`
- *   (`UnconfiguredQueueRepository`) that throw when they are used;
+ *   `QueueRepositoryInterface`/`ClaimAwareQueueRepositoryInterface`/
+ *   `ClaimReleasingQueueRepositoryInterface` (`UnconfiguredQueueRepository`) that throw when they are used;
  * * the autoconfiguration of `#[AsComponent]`, the `CoreComponentTagPass`
  *   (priority 100) and the `ComponentPass` (priority 0).
  *
@@ -164,6 +165,7 @@ final class CoreServices
         self::define($container, UnconfiguredQueueRepository::class, []);
         self::alias($container, QueueRepositoryInterface::class, UnconfiguredQueueRepository::class);
         self::alias($container, ClaimAwareQueueRepositoryInterface::class, UnconfiguredQueueRepository::class);
+        self::alias($container, ClaimReleasingQueueRepositoryInterface::class, UnconfiguredQueueRepository::class);
 
         self::define($container, ExpressionEvaluator::class, [], true);
         self::alias($container, ExpressionEvaluatorInterface::class, ExpressionEvaluator::class);

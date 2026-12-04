@@ -16,19 +16,20 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\DependencyInjection;
 
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
-use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
+use CPSIT\ImportExportCore\Queue\ClaimReleasingQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueItem;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 
 /**
- * Placeholder for `QueueRepositoryInterface` and
- * `ClaimAwareQueueRepositoryInterface` in containers built with
+ * Placeholder for `QueueRepositoryInterface`,
+ * `ClaimAwareQueueRepositoryInterface` and
+ * `ClaimReleasingQueueRepositoryInterface` in containers built with
  * `CoreServices`. Every method throws, so that a missing queue repository is
  * noticed instead of items being kept in memory only.
  *
  * @internal
  */
-final class UnconfiguredQueueRepository implements ClaimAwareQueueRepositoryInterface
+final class UnconfiguredQueueRepository implements ClaimReleasingQueueRepositoryInterface
 {
     public const int EXCEPTION_CODE = 1794230061;
 
@@ -68,6 +69,11 @@ final class UnconfiguredQueueRepository implements ClaimAwareQueueRepositoryInte
     }
 
     public function completeClaimed(QueueItem $item): bool
+    {
+        throw $this->createException();
+    }
+
+    public function releaseClaimed(QueueItem $item): bool
     {
         throw $this->createException();
     }
