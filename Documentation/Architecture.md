@@ -50,9 +50,9 @@ progress reports and throttling. The result keeps counters
 Staged transfers use a queue (`Queue\`): `DataTargetQueue` writes records
 into a `QueueRepositoryInterface`, `DataSourceQueue` reads and claims them and
 marks them finished after the task. The core contains an in-memory repository;
-the extension provides one for its database table. Stream-based data streams
-follow ([#40](https://github.com/CPS-IT/import-export-core/issues/40)). The task and
-set models (`TransferTask`, `TransferSet`) are part of the core.
+the extension provides one for its database table
+([#40](https://github.com/CPS-IT/import-export-core/issues/40)). Data streams
+hold a PSR-7 stream (`Stream\`). The task and set models (`TransferTask`, `TransferSet`) are part of the core.
 
 `Dbal\DataSourceDBAL` and `Dbal\DataTargetDBAL` read from and write to
 database tables via Doctrine DBAL, without TYPO3. They get their connections
@@ -119,77 +119,63 @@ wrapped in adapters (`Pipeline\Legacy\`) by the component factory and by
 ([#26](https://github.com/CPS-IT/import-export-core/issues/26)). Typed task
 and component definitions are planned as a follow-up.
 
-## Current state (0.1.0)
+## Current state (0.7.2)
 
 | Namespace (`CPSIT\ImportExportCore\`) | Content |
 |---------------------------------------|---------|
-| (root)              | `ConfigurableInterface`, `IdentifiableInterface`, `LoggingInterface`, `RenderContentInterface` (removed in 0.2.0) and traits |
-| `Component\`        | `ComponentInterface` and the interfaces for initializers, pre-processors, converters, post-processors, finishers |
-| `Persistence\`      | `DataSourceInterface`, `DataTargetInterface` |
-| `Domain\Model\`     | `TaskResult`, transfer task and set interfaces |
-| `Messaging\`        | `Message`, `MessageContainer` and interfaces |
-| `Configuration\`    | `ConfigurationHandler`, `YamlConfigurationLoader`, `YamlConfigurationProvider` |
-| `Service\`          | `YamlConfigurationParser` |
-| `Exception\`        | `ImportExportExceptionInterface` and exceptions |
+| (root)                 | `ConfigurableInterface`, `IdentifiableInterface`, `LoggingInterface` and traits |
+| `Attribute\`           | `AsComponent`: identifiers of a component class |
+| `Component\`           | `ComponentInterface`, `DisableableInterface`; deprecated component interfaces (see [Legacy](Developer/Legacy.md)) |
+| `Condition\`           | `ConditionEvaluator` for the option `disable` |
+| `Configuration\`       | `ConfigurationHandler`, `YamlConfigurationLoader`, `YamlConfigurationProvider` |
+| `Dbal\`                | `DataSourceDBAL`, `DataTargetDBAL`, `RelationListPreProcessor`, connections, filters; DBAL implementations of the queue and state stores, schema installer |
+| `DependencyInjection\` | `ComponentPass`, `CoreServices`, `ContainerFactory` |
+| `Domain\Model\`        | `TransferTask`, `TransferSet`, `TaskResult`, `TransferStatistics`, `DataStream` |
+| `Event\`               | `TaskStarted`, `BatchProcessed`, `TaskFinished` |
+| `Exception\`           | `ImportExportExceptionInterface` and exceptions |
+| `Expression\`          | `ExpressionEvaluator` (Symfony ExpressionLanguage) |
+| `Factory\`             | `ComponentFactory`, `ComponentRegistry`, `ComponentIdentifier`, `ComponentRole`, instantiators, task and set factories |
+| `File\`                | `DataSourceCSV`, `DataSourceXML`, `DataTargetCSV`, `ValidateXMLFinisher` |
+| `Messaging\`           | `Message`, `MessageContainer` and interfaces |
+| `Persistence\`         | `DataSourceInterface`, `DataTargetInterface` and their optional interfaces; `DataSourceQueue`, `DataTargetQueue` |
+| `Pipeline\`            | the pipeline contracts and `TaskContext`; adapters for deprecated components (`Legacy\`) |
+| `Processor\`           | generic pre-processors |
+| `Queue\`               | `QueueRepositoryInterface`, `InMemoryQueueRepository` |
+| `Resource\`            | resource loaders and path resolution |
+| `Service\`             | `DataTransferProcessor`, `DemandProcessor` |
+| `State\`               | ID map and checkpoint store, `TargetIdPreProcessor` |
+| `Stream\`              | PSR-7 streams |
 
-The 0.1.0 interfaces are largely the contracts of the extension, moved into
-the core. Before the release they were cleaned up (milestone
-[0.1.0](https://github.com/CPS-IT/import-export-core/milestone/1)):
-
-* a neutral configuration schema (`import|export` -> `tasks|sets`) instead of
-  the TypoScript structure `module.tx_t3importexport.settings`; later
-  configuration files replace values of earlier ones
-* no TYPO3 references in code, docblocks or file headers; database-specific
-  exceptions and constants moved to the extension
-* one exception interface (`Exception\ImportExportExceptionInterface`);
-  exceptions extend SPL exceptions
-* native types on the public interfaces; PHPStan level 6
-* fixes in `MessageContainerTrait`, `LoggingTrait` and `TaskResult`
+The components and their options are described in
+[Configuration](Configuration/README.md); the JSON schemas in
+`Resources/Schema/` describe the options of each component. The changes of
+each version are listed in
+[CHANGELOG.md](https://github.com/CPS-IT/import-export-core/blob/main/CHANGELOG.md),
+breaking changes with migration notes in
+[UPGRADE.md](https://github.com/CPS-IT/import-export-core/blob/main/UPGRADE.md).
 
 While the version is `0.x`, a new minor version may change the interfaces.
 
-## Known issues
+## Direction
 
-Found in a review of the core and the TYPO3 13 branch of the extension. The
-design issues are addressed in 0.2.0 (milestone
-[0.2.0](https://github.com/CPS-IT/import-export-core/milestone/2)):
+The planned work is listed in the
+[roadmap](https://github.com/CPS-IT/import-export-core/blob/main/ROADMAP.md):
 
-* The engine was not in the core, so the core could not run an import on its
-  own. Done in 0.2.0
-  ([#22](https://github.com/CPS-IT/import-export-core/issues/22)).
-* Components are instantiated by a hard-coded factory map and
-  `GeneralUtility::makeInstance()`; third parties cannot register component
-  types. Done in 0.2.0 ([#23](https://github.com/CPS-IT/import-export-core/issues/23))
-* Every component inherits a TYPO3 frontend dependency: the extension's
-  `AbstractComponent` evaluates `disabled` conditions with TypoScript. Done in
-  0.2.0: the processor evaluates conditions with a `ConditionEvaluatorInterface`
-  ([#24](https://github.com/CPS-IT/import-export-core/issues/24))
-* There is no abstraction for paths and resources, so file-based sources and
-  targets cannot move into the core. Done in 0.3.0 for the CSV and XML
-  sources and the CSV target ([#25](https://github.com/CPS-IT/import-export-core/issues/25))
-* Components modify arrays by reference and receive their configuration twice
-  (per call and via setter). Done in 0.2.0 ([#26](https://github.com/CPS-IT/import-export-core/issues/26))
-* Messages are collected through traits instead of injected collaborators.
-  ([#27](https://github.com/CPS-IT/import-export-core/issues/27))
-* Task and set models are mutable; `TaskResult` keeps iterator state. ([#28](https://github.com/CPS-IT/import-export-core/issues/28))
+* 0.8.0: components are referenced by a short, versioned identifier such as
+  `processor.set-values@1`, in addition to the class name. JSON schemas
+  describe the configuration of each component; the documentation of the
+  options is generated from them.
+* 0.9.0: components of the extension that need no TYPO3 move into the core:
+  file and XML stream targets, DBAL initializers, a structured lookup and a
+  file storage interface. The extension keeps deprecated adapters.
+* Before 1.0.0: typed task and component definitions
+  ([#47](https://github.com/CPS-IT/import-export-core/issues/47)), immutable
+  task and set definitions
+  ([#28](https://github.com/CPS-IT/import-export-core/issues/28)), and
+  injected collaborators instead of the message traits
+  ([#27](https://github.com/CPS-IT/import-export-core/issues/27)).
 
-## Direction for 0.2.0
-
-* Core interfaces for the result (`ResultInterface`) and the processor
-  (`TransferProcessorInterface`); the processor, task and set models move into
-  the core.
-* A factory and registry layer based on PSR-11, so that component types can be
-  registered by short name, including by third parties.
-* A core `AbstractComponent` with a `ConditionEvaluatorInterface`; the
-  TypoScript evaluator becomes an adapter in the extension. Generic
-  pre-processors and validators move into the core.
-* A path and resource abstraction; CSV and XML sources and targets move into
-  the core. `EXT:` paths are resolved in the extension.
-* New component contracts: return values instead of references, configuration
-  given once, typed definitions. The extension keeps an adapter for components
-  using the old signatures.
-
-Classes that stay in the extension: backend module and commands, database
-access (`DataSourceDB`, `DataTargetDB`, initializers working on tables),
-Extbase repositories and property mapping, FAL (file references, `WriteFile`,
-`MoveFile`), content rendering, translation, cache clearing.
+Classes that stay in the extension: backend module and commands, the TYPO3
+database connections, Extbase repositories and property mapping, the FAL
+implementation of the file storage, content rendering, translation and cache
+clearing.
