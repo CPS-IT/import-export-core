@@ -30,6 +30,7 @@ final class ComponentPageGenerator
 {
     private const BEGIN = '/^<!--\s*generated:options(?:\s+(\S*))?\s*-->\s*$/';
     private const END = '/^<!--\s*\/generated:options\s*-->\s*$/';
+    private const FENCE = '/^ {0,3}(`{3,}|~{3,})/';
 
     public function __construct(
         private readonly SchemaOptionRenderer $schemas,
@@ -40,10 +41,14 @@ final class ComponentPageGenerator
      * The component pages below a directory: all Markdown files except
      * `README.md`, sorted.
      *
+     * @throws \UnexpectedValueException if the directory does not exist
      * @return list<string>
      */
     public function findPages(string $directory): array
     {
+        if (!is_dir($directory)) {
+            throw new \UnexpectedValueException('No directory ' . $directory, 1795500105);
+        }
         $pages = [];
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {
@@ -57,17 +62,33 @@ final class ComponentPageGenerator
     }
 
     /**
-     * The page with its blocks filled.
+     * The page with its blocks filled. Markers must start a line; inside
+     * fenced code blocks they are text.
      *
-     * @throws \UnexpectedValueException if the page has no block, a block is not closed, nested or closed without being opened, or names no or an unknown identifier
+     * @throws \UnexpectedValueException if the page has no block, a block is not closed, nested, closed without being opened or repeated, or names no or an unknown identifier
      */
     public function generate(string $content): string
     {
-        $lines = explode("\n", $content);
         $result = [];
         $identifier = null;
-        $blocks = 0;
-        foreach ($lines as $number => $line) {
+        $start = 0;
+        $fence = null;
+        $identifiers = [];
+        foreach (explode("\n", $content) as $number => $line) {
+            if ($identifier === null && preg_match(self::FENCE, $line, $matches) === 1) {
+                $marker = $matches[1];
+                if ($fence === null) {
+                    $fence = $marker;
+                } elseif ($marker[0] === $fence[0] && \strlen($marker) >= \strlen($fence) && trim(substr($line, (int)strpos($line, $marker) + \strlen($marker))) === '') {
+                    $fence = null;
+                }
+                $result[] = $line;
+                continue;
+            }
+            if ($fence !== null) {
+                $result[] = $line;
+                continue;
+            }
             if (preg_match(self::BEGIN, $line, $matches) === 1) {
                 if ($identifier !== null) {
                     throw $this->error('block in a block', $number);
@@ -79,6 +100,11 @@ final class ComponentPageGenerator
                 if (!$this->schemas->hasSchema($identifier)) {
                     throw $this->error('no schema components/' . $identifier . '.base.json', $number);
                 }
+                if (\in_array($identifier, $identifiers, true)) {
+                    throw $this->error('second block of ' . $identifier, $number);
+                }
+                $identifiers[] = $identifier;
+                $start = $number;
                 $result[] = '<!-- generated:options ' . $identifier . ' -->';
                 continue;
             }
@@ -89,7 +115,6 @@ final class ComponentPageGenerator
                 $options = $this->schemas->renderOptions($identifier);
                 $result = [...$result, '', ...($options === ['none.'] ? ['None.'] : $options), '', '<!-- /generated:options -->'];
                 $identifier = null;
-                $blocks++;
                 continue;
             }
             if ($identifier === null) {
@@ -97,9 +122,9 @@ final class ComponentPageGenerator
             }
         }
         if ($identifier !== null) {
-            throw new \UnexpectedValueException('block of ' . $identifier . ' is not closed', 1795500103);
+            throw $this->error('block of ' . $identifier . ' is not closed', $start);
         }
-        if ($blocks === 0) {
+        if ($identifiers === []) {
             throw new \UnexpectedValueException('no block <!-- generated:options <identifier> -->', 1795500104);
         }
 

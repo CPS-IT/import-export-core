@@ -236,18 +236,18 @@ final class SchemaOptionRenderer
     private function describeConstraints(array $node): array
     {
         $constraints = [];
-        foreach (['Items' => 'items', 'Properties' => 'keys', 'Length' => 'characters'] as $suffix => $unit) {
+        foreach (['Items' => ['item', 'items'], 'Properties' => ['key', 'keys'], 'Length' => ['character', 'characters']] as $suffix => $units) {
             $min = \is_int($node['min' . $suffix] ?? null) && $node['min' . $suffix] > 0 ? $node['min' . $suffix] : null;
             $max = \is_int($node['max' . $suffix] ?? null) ? $node['max' . $suffix] : null;
             if ($min !== null && $min === $max) {
-                $constraints[] = 'exactly ' . $min . ' ' . $unit;
+                $constraints[] = 'exactly ' . $min . ' ' . $units[$min === 1 ? 0 : 1];
                 continue;
             }
             if ($min !== null) {
-                $constraints[] = $min === 1 ? 'not empty' : 'at least ' . $min . ' ' . $unit;
+                $constraints[] = $min === 1 ? 'not empty' : 'at least ' . $min . ' ' . $units[1];
             }
             if ($max !== null) {
-                $constraints[] = 'at most ' . $max . ' ' . $unit;
+                $constraints[] = 'at most ' . $max . ' ' . $units[$max === 1 ? 0 : 1];
             }
         }
         foreach (['minimum', 'maximum'] as $keyword) {

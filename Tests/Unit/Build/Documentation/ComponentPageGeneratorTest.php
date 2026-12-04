@@ -85,6 +85,23 @@ class ComponentPageGeneratorTest extends TestCase
         );
     }
 
+    public function testKeepsMarkersInCodeBlocks(): void
+    {
+        $code = "````markdown\n<!-- generated:options processor.acme.missing@1 -->\n```\n<!-- /generated:options -->\n````\n"
+            . "~~~\n<!-- /generated:options -->\n~~~\n";
+        $block = "<!-- generated:options source.acme.nothing@1 -->\n\nNone.\n\n<!-- /generated:options -->";
+
+        self::assertSame($code . $block, $this->subject->generate($code . $block));
+    }
+
+    public function testRejectsMissingDirectory(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionCode(1795500105);
+
+        $this->subject->findPages(__DIR__ . '/Fixtures/Missing');
+    }
+
     public function testGeneratedPageIsCurrent(): void
     {
         $page = $this->subject->generate("# Valid\n\n<!-- generated:options processor.acme.valid@2 -->\n<!-- /generated:options -->\n");
@@ -101,7 +118,9 @@ class ComponentPageGeneratorTest extends TestCase
             'no block' => ["# Page\n\nText.\n", 'no block <!-- generated:options <identifier> -->'],
             'no identifier' => ["<!-- generated:options -->\n<!-- /generated:options -->\n", 'line 1: block without identifier'],
             'unknown identifier' => ["x\n<!-- generated:options processor.acme.missing@1 -->\n<!-- /generated:options -->\n", 'line 2: no schema components/processor.acme.missing@1.base.json'],
-            'not closed' => ["<!-- generated:options processor.acme.valid@2 -->\nText.\n", 'block of processor.acme.valid@2 is not closed'],
+            'not closed' => ["Text.\n<!-- generated:options processor.acme.valid@2 -->\nText.\n", 'line 2: block of processor.acme.valid@2 is not closed'],
+            'second block' => ["<!-- generated:options processor.acme.valid@2 -->\n<!-- /generated:options -->\n<!-- generated:options processor.acme.valid@2 -->\n<!-- /generated:options -->\n", 'line 3: second block of processor.acme.valid@2'],
+            'only in a code block' => ["```markdown\n<!-- generated:options processor.acme.valid@2 -->\n<!-- /generated:options -->\n```\n", 'no block <!-- generated:options <identifier> -->'],
             'nested' => ["<!-- generated:options processor.acme.valid@2 -->\n<!-- generated:options processor.acme.valid@2 -->\n<!-- /generated:options -->\n", 'line 2: block in a block'],
             'end without begin' => ["Text.\n<!-- /generated:options -->\n", 'line 2: end of a block that was not opened'],
         ];

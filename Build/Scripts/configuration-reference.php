@@ -46,7 +46,13 @@ try {
 }
 
 $pages = new ComponentPageGenerator($schemas);
-foreach ($pages->findPages($root . '/Documentation/Configuration/Components') as $page) {
+try {
+    $pagePaths = $pages->findPages($root . '/Documentation/Configuration/Components');
+} catch (UnexpectedValueException $exception) {
+    $errors[] = $exception->getMessage();
+    $pagePaths = [];
+}
+foreach ($pagePaths as $page) {
     $path = substr($page, strlen($root) + 1);
     try {
         $files[$path] = $pages->generate((string)file_get_contents($page));

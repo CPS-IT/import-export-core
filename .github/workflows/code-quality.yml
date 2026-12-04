@@ -90,7 +90,7 @@ jobs:
           php-version: '8.3'
           tools: composer:v2
 
-      - name: Check that the configuration reference is current
+      - name: Check that the configuration reference and the component pages are current
         run: |
           composer install --no-progress
           composer lint:docs

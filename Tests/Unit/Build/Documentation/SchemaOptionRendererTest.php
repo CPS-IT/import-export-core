@@ -62,6 +62,7 @@ class SchemaOptionRendererTest extends TestCase
                     - string: A leaf.
                     - map: Label => node.
                   - `label` (string, at least 2 characters, at most 40 characters): Label of the tree.
+                  - `code` (string, exactly 1 character)
                   - `children` (string or map): Node for every child.
                 - `disable` (boolean or map): Disables the component.
 

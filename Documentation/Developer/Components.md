@@ -125,8 +125,9 @@ by them must also be stated in the `description` of the option:
 The pages in [Configuration/Components/](../Configuration/Components/README.md)
 are written by hand, except for the list of options: `composer
 docs:reference` fills a block of each page with the options of one
-identifier, rendered as in the reference. The block is marked by two lines,
-and its content is replaced on every run:
+identifier, rendered as in the reference. The block is marked by two lines
+that must each start a line; inside fenced code blocks they are ignored. The
+content between them is replaced on every run:
 
 ```markdown
 ## Options
@@ -137,10 +138,12 @@ and its content is replaced on every run:
 Text written by hand, e.g. about errors.
 ```
 
-A page without such a block, a block without end and a block that names an
-identifier without schema make the command fail. Facts about an option
-belong in the schema, not next to the block; the page explains the
-behaviour and gives examples.
+The command fails if the directory of the pages is missing, or if a page
+has no block, a block without end, an end without block, a block in a
+block, a block without identifier, a block whose identifier has no schema
+or a second block of the same identifier. Facts about an option normally
+belong in the schema, not next to the block; notes on the behaviour may
+stay next to it, and the page explains the behaviour and gives examples.
 
 `composer lint` fails if a component has no `#[AsComponent]` attribute or no
 schema, if its docblock still has a `Configuration` section (a line starting
