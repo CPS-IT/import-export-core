@@ -260,17 +260,32 @@ config:
 
 Identifier: `source.queue@1`
 
-Reads up to `limit` new records from a queue and claims them. After the
-task, the claimed items are marked as finished. If the task fails, all items
-claimed in the run and not finished are marked as failed: also those not
-read yet and those of batches the target already committed. They have to be
-enqueued again with `requeue` to be processed again. If the repository
-implements `ClaimAwareQueueRepositoryInterface`, only items still in
-processing with the claim of the run are marked as finished or failed; items
-released and claimed again, finished or failed in the meantime are left as
-they are, and items that no longer exist are skipped without an exception.
-An item released or enqueued again with `requeue` while the run processes
-it stays new and is processed again by a later run.
+Reads up to `limit` new records from a queue and claims them.
+
+The source keeps track of each claimed item: it is read once its record
+was returned to the processor (records are returned one by one, and the
+processor reads only as many as it needs for the current batch).
+
+* After each batch that a target implementing `BatchAwareInterface` wrote
+  (`completeBatch()`), the items of that batch are marked as finished.
+* After the task (`complete()`), all remaining claimed items are marked as
+  finished.
+* If the task fails (`fail()`), the items that were read and not finished
+  are marked as failed: the batch that failed, or with a target that is not
+  batch aware, all items read in the run. They have to be enqueued again
+  with `requeue` to be processed again. Items that were claimed but not
+  read yet are released: they are set back to new, without claim token,
+  and the next run claims them again. Releasing needs a repository
+  implementing `ClaimReleasingQueueRepositoryInterface`; with other
+  repositories, these items are marked as failed as well.
+
+If the repository implements `ClaimAwareQueueRepositoryInterface`, only
+items still in processing with the claim of the run are marked as finished,
+failed or released; items released and claimed again, finished or failed in
+the meantime are left as they are, and items that no longer exist are
+skipped without an exception. An item released or enqueued again with
+`requeue` while the run processes it stays new and is processed again by a
+later run.
 
 Options (schema `source.queue@1`):
 

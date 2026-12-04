@@ -35,7 +35,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A queue source and a DBAL target on the same connection: if the task fails,
- * the target rolls back its batch and the claimed items end up failed.
+ * the target rolls back its batch, the items of committed batches are
+ * finished, the items of the failed batch are failed and the items not read
+ * yet are released.
  */
 class QueueToDbalFailureTest extends TestCase
 {
@@ -100,6 +102,25 @@ class QueueToDbalFailureTest extends TestCase
         return array_map(intval(...), $this->connection->fetchFirstColumn('SELECT id FROM news ORDER BY id'));
     }
 
+    /**
+     * IDs of the records of the queue items with the status
+     *
+     * @return list<int>
+     */
+    private function idsWithStatus(QueueItemStatus $status): array
+    {
+        $ids = [];
+        foreach ($this->connection->fetchFirstColumn(
+            'SELECT data FROM import_export_queue_item WHERE status = ? ORDER BY id',
+            [$status->value]
+        ) as $data) {
+            $record = json_decode((string)$data, true, 512, JSON_THROW_ON_ERROR);
+            $ids[] = \is_array($record) && \is_int($record['id'] ?? null) ? $record['id'] : -1;
+        }
+
+        return $ids;
+    }
+
     public function testClaimedItemsAreFailedAndOpenBatchIsRolledBack(): void
     {
         try {
@@ -115,7 +136,7 @@ class QueueToDbalFailureTest extends TestCase
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
     }
 
-    public function testCommittedBatchesStayAndAllClaimedItemsAreFailed(): void
+    public function testItemsOfCommittedBatchesAreFinishedAndOfFailedBatchFailed(): void
     {
         try {
             (new DataTransferProcessor(2))->process($this->createTask(4), new TaskResult());
@@ -124,9 +145,36 @@ class QueueToDbalFailureTest extends TestCase
         }
 
         self::assertFalse($this->connection->isTransactionActive());
-        self::assertSame(2, $this->countRows());
-        self::assertSame(4, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame([1, 2], $this->fetchIds());
+        self::assertSame([1, 2], $this->idsWithStatus(QueueItemStatus::Finished));
+        self::assertSame([3, 4], $this->idsWithStatus(QueueItemStatus::Failed));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    public function testItemsNotReadAreReleased(): void
+    {
+        try {
+            (new DataTransferProcessor(2))->process($this->createTask(2), new TaskResult());
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame(0, $this->countRows());
+        self::assertSame([1, 2], $this->idsWithStatus(QueueItemStatus::Failed));
+        self::assertSame([3, 4], $this->idsWithStatus(QueueItemStatus::New));
+        self::assertSame(
+            ['', ''],
+            $this->connection->fetchFirstColumn(
+                'SELECT claim_token FROM import_export_queue_item WHERE status = ? ORDER BY id',
+                [QueueItemStatus::New->value]
+            )
+        );
+
+        $result = (new DataTransferProcessor(2))->process($this->createTask(0), new TaskResult());
+
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame([3, 4], $this->fetchIds());
+        self::assertSame([3, 4], $this->idsWithStatus(QueueItemStatus::Finished));
     }
 
     /**
@@ -147,14 +195,15 @@ class QueueToDbalFailureTest extends TestCase
         } catch (\RuntimeException) {
         }
         self::assertSame(2, $this->countRows());
-        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame([1, 2], $this->idsWithStatus(QueueItemStatus::Finished));
+        self::assertSame([3], $this->idsWithStatus(QueueItemStatus::Failed));
 
         $result = $processor->process($this->createTask(0, 3), new TaskResult());
 
         self::assertSame(3, $result->getStatistics()->getPersisted());
         self::assertSame([1, 2, 4, 5, 6], $this->fetchIds());
-        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Finished));
-        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame([1, 2, 4, 5, 6], $this->idsWithStatus(QueueItemStatus::Finished));
+        self::assertSame([3], $this->idsWithStatus(QueueItemStatus::Failed));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
     }
 
@@ -212,7 +261,7 @@ class QueueToDbalFailureTest extends TestCase
         }
 
         self::assertSame([1, 2, 3], $this->fetchIds());
-        self::assertSame(4, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame([4], $this->idsWithStatus(QueueItemStatus::Failed));
         $checkpoint = $checkpoints->get('drain');
         self::assertSame(2, $checkpoint->batchNumber);
         self::assertSame(2, $checkpoint->recordsProcessed);

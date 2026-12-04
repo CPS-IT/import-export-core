@@ -15,19 +15,33 @@ portion per scheduler run.
 When the records are read, the source claims up to `limit` new items of the
 queue, in the order they were added, and marks them as processing. The
 records are the data of the items, as they were written into the queue.
+They are returned one by one: the processor reads only as many records as it
+needs for the current batch (`batchSize`), so with a `limit` above the batch
+size, the items of later batches are not read yet while a batch is
+processed.
 
-After the task:
+During and after the task:
 
-* If the task completed, all claimed items are marked as finished: after
-  `persistAll()` of the target, before the finishers. This includes items
-  whose records were skipped by a filter.
-* If the task failed, all claimed items not finished yet are marked as
-  failed. This includes items not read yet and items of batches the target
-  already committed. Failed items are processed again only if they are
-  enqueued again with `requeue` (`DataTargetQueue` with `allowUpdate`).
+* If the target writes each batch on its own (it implements
+  `BatchAwareInterface`, e.g. `target.database@1`), the items of a batch are
+  marked as finished after the batch was written.
+* If the task completed, all remaining claimed items are marked as
+  finished: after `persistAll()` of the target, before the finishers. This
+  includes items whose records were skipped by a filter.
+* If the task failed, the items that were read and are not finished are
+  marked as failed: the batch that failed, or all items read in the run if
+  the target does not write batches on its own. Failed items are processed
+  again only if they are enqueued again with `requeue` (`DataTargetQueue`
+  with `allowUpdate`).
+* If the task failed, the items that were claimed but not read yet are
+  released: they are set back to new, without claim, and the next run
+  claims them again. This needs a repository implementing
+  `ClaimReleasingQueueRepositoryInterface`, e.g. `DbalQueueRepository` or
+  `InMemoryQueueRepository`; with other repositories, they are marked as
+  failed too.
 * If the repository implements `ClaimAwareQueueRepositoryInterface`, e.g.
   `DbalQueueRepository`, only items still in processing with the claim of
-  this run are marked as finished or failed. Items released and claimed
+  this run are marked as finished, failed or released. Items released and claimed
   again, finished or failed in the meantime are left as they are, and items
   that no longer exist are skipped. An item released or enqueued again
   while the run processes it stays new and is processed again by a later

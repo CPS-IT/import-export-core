@@ -20,24 +20,40 @@ use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
+use CPSIT\ImportExportCore\Queue\ClaimReleasingQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueItem;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
 
 /**
- * Reads up to `limit` new records from a queue and claims them. After the
- * task, the claimed items are marked as finished. If the task fails, all items
- * claimed in the run and not finished are marked as failed: also those not
- * read yet and those of batches the target already committed. They have to be
- * enqueued again with `requeue` to be processed again. If the repository
- * implements `ClaimAwareQueueRepositoryInterface`, only items still in
- * processing with the claim of the run are marked as finished or failed; items
- * released and claimed again, finished or failed in the meantime are left as
- * they are, and items that no longer exist are skipped without an exception.
- * An item released or enqueued again with `requeue` while the run processes
- * it stays new and is processed again by a later run.
+ * Reads up to `limit` new records from a queue and claims them.
+ *
+ * The source keeps track of each claimed item: it is read once its record
+ * was returned to the processor (records are returned one by one, and the
+ * processor reads only as many as it needs for the current batch).
+ *
+ * * After each batch that a target implementing `BatchAwareInterface` wrote
+ *   (`completeBatch()`), the items of that batch are marked as finished.
+ * * After the task (`complete()`), all remaining claimed items are marked as
+ *   finished.
+ * * If the task fails (`fail()`), the items that were read and not finished
+ *   are marked as failed: the batch that failed, or with a target that is not
+ *   batch aware, all items read in the run. They have to be enqueued again
+ *   with `requeue` to be processed again. Items that were claimed but not
+ *   read yet are released: they are set back to new, without claim token,
+ *   and the next run claims them again. Releasing needs a repository
+ *   implementing `ClaimReleasingQueueRepositoryInterface`; with other
+ *   repositories, these items are marked as failed as well.
+ *
+ * If the repository implements `ClaimAwareQueueRepositoryInterface`, only
+ * items still in processing with the claim of the run are marked as finished,
+ * failed or released; items released and claimed again, finished or failed in
+ * the meantime are left as they are, and items that no longer exist are
+ * skipped without an exception. An item released or enqueued again with
+ * `requeue` while the run processes it stays new and is processed again by a
+ * later run.
  */
 #[AsComponent('source.queue@1')]
-class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, FailureAwareInterface
+class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, BatchCompletableSourceInterface, FailureAwareInterface
 {
     use ConfigurableTrait;
 
@@ -46,11 +62,19 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
     public const int DEFAULT_LIMIT = 10;
 
     /**
-     * Claimed items not finished yet
+     * Claimed items whose records were not read yet, in the order claimed
      *
-     * @var array<int, QueueItem>
+     * @var array<string, QueueItem>
      */
     protected array $claimed = [];
+
+    /**
+     * Claimed items whose records were read and that are not finished yet, in
+     * the order read
+     *
+     * @var array<string, QueueItem>
+     */
+    protected array $read = [];
 
     public function __construct(protected readonly QueueRepositoryInterface $repository)
     {
@@ -70,6 +94,9 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
     }
 
     /**
+     * Claims the items when the first record is requested. An item counts as
+     * read when its record is returned.
+     *
      * @return \Generator<array<mixed>>
      */
     public function getRecords(array $configuration): iterable
@@ -81,35 +108,90 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
         }
 
         $items = $this->repository->claim($queue, $limit);
-        array_push($this->claimed, ...$items);
         foreach ($items as $item) {
+            $this->claimed[$this->key($item)] = $item;
+        }
+        foreach ($items as $item) {
+            $key = $this->key($item);
+            if (!isset($this->claimed[$key])) {
+                // released or failed in the meantime
+                continue;
+            }
+            unset($this->claimed[$key]);
+            $this->read[$key] = $item;
             yield $item->data;
         }
     }
 
-    public function complete(ResultInterface $result): void
+    /**
+     * Marks the first `$recordCount` items read and not finished yet as
+     * finished.
+     */
+    public function completeBatch(int $recordCount, ResultInterface $result): void
     {
-        foreach ($this->claimed as $index => $item) {
-            if ($this->repository instanceof ClaimAwareQueueRepositoryInterface) {
-                $this->repository->completeClaimed($item);
-            } else {
-                $this->repository->complete($item);
+        foreach ($this->read as $key => $item) {
+            if ($recordCount-- < 1) {
+                break;
             }
-            unset($this->claimed[$index]);
+            $this->completeItem($item);
+            unset($this->read[$key]);
         }
-        $this->claimed = [];
     }
 
+    /**
+     * Marks all remaining claimed items as finished.
+     */
+    public function complete(ResultInterface $result): void
+    {
+        foreach ([...$this->read, ...$this->claimed] as $key => $item) {
+            $this->completeItem($item);
+            unset($this->read[$key], $this->claimed[$key]);
+        }
+    }
+
+    /**
+     * Marks the items read and not finished yet as failed and releases the
+     * items not read yet (marks them as failed if the repository cannot
+     * release single items).
+     */
     public function fail(\Throwable $error): void
     {
+        $read = $this->read;
         $claimed = $this->claimed;
+        $this->read = [];
         $this->claimed = [];
+        foreach ($read as $item) {
+            $this->failItem($item);
+        }
         foreach ($claimed as $item) {
-            if ($this->repository instanceof ClaimAwareQueueRepositoryInterface) {
-                $this->repository->failClaimed($item);
+            if ($this->repository instanceof ClaimReleasingQueueRepositoryInterface) {
+                $this->repository->releaseClaimed($item);
             } else {
-                $this->repository->fail($item);
+                $this->failItem($item);
             }
         }
+    }
+
+    protected function completeItem(QueueItem $item): void
+    {
+        if ($this->repository instanceof ClaimAwareQueueRepositoryInterface) {
+            $this->repository->completeClaimed($item);
+        } else {
+            $this->repository->complete($item);
+        }
+    }
+
+    protected function failItem(QueueItem $item): void
+    {
+        if ($this->repository instanceof ClaimAwareQueueRepositoryInterface) {
+            $this->repository->failClaimed($item);
+        } else {
+            $this->repository->fail($item);
+        }
+    }
+
+    private function key(QueueItem $item): string
+    {
+        return $item->queue . "\0" . $item->id;
     }
 }

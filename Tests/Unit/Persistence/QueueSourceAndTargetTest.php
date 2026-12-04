@@ -224,7 +224,7 @@ class QueueSourceAndTargetTest extends TestCase
         self::assertSame(3, $this->repository->count('news', QueueItemStatus::Finished));
     }
 
-    public function testSourceMarksClaimedItemsAsFailed(): void
+    public function testSourceMarksReadItemsAsFailedAndReleasesOthers(): void
     {
         $this->repository->enqueue('news', ['id' => 1]);
         $this->repository->enqueue('news', ['id' => 2]);
@@ -238,10 +238,144 @@ class QueueSourceAndTargetTest extends TestCase
         $subject->fail(new \RuntimeException('Task failed'));
         $subject->complete(new TaskResult());
 
-        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(1, $this->repository->count('news', QueueItemStatus::Failed));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
         self::assertSame(0, $this->repository->count('news', QueueItemStatus::Finished));
-        self::assertSame(1, $this->repository->count('news', QueueItemStatus::New));
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::New));
+        self::assertSame([['id' => 2], ['id' => 3]], array_map(
+            static fn (QueueItem $item): array => $item->data,
+            $this->repository->claim('news', 5)
+        ));
+    }
+
+    public function testSourceMarksItemsNotReadAsFailedIfRepositoryCannotRelease(): void
+    {
+        $this->repository->enqueue('news', ['id' => 1]);
+        $this->repository->enqueue('news', ['id' => 2]);
+        $repository = new class($this->repository) implements ClaimAwareQueueRepositoryInterface {
+            public function __construct(private readonly InMemoryQueueRepository $inner)
+            {
+            }
+
+            public function claim(string $queue, int $limit): array
+            {
+                return $this->inner->claim($queue, $limit);
+            }
+
+            public function complete(QueueItem $item): void
+            {
+                $this->inner->complete($item);
+            }
+
+            public function completeClaimed(QueueItem $item): bool
+            {
+                return $this->inner->completeClaimed($item);
+            }
+
+            public function fail(QueueItem $item): void
+            {
+                $this->inner->fail($item);
+            }
+
+            public function failClaimed(QueueItem $item): bool
+            {
+                return $this->inner->failClaimed($item);
+            }
+
+            public function enqueue(string $queue, array $data, bool $requeue = false): bool
+            {
+                return $this->inner->enqueue($queue, $data, $requeue);
+            }
+
+            public function release(string $queue): int
+            {
+                throw new \LogicException('release() must not be called');
+            }
+
+            public function count(string $queue, QueueItemStatus $status): int
+            {
+                return $this->inner->count($queue, $status);
+            }
+        };
+        $subject = new DataSourceQueue($repository);
+        $records = $subject->getRecords(['identifier' => 'news', 'limit' => 2]);
+        self::assertInstanceOf(\Generator::class, $records);
+        self::assertSame(['id' => 1], $records->current());
+
+        $subject->fail(new \RuntimeException('Task failed'));
+
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    public function testSourceDoesNotReleaseItemsReclaimedByAnotherRun(): void
+    {
+        $this->repository->enqueue('news', ['id' => 1]);
+        $this->repository->enqueue('news', ['id' => 2]);
+        $subject = new DataSourceQueue($this->repository);
+        $records = $subject->getRecords(['identifier' => 'news', 'limit' => 2]);
+        self::assertInstanceOf(\Generator::class, $records);
+        $records->current();
+        $this->repository->release('news');
+        $other = new DataSourceQueue($this->repository);
+        iterator_to_array($other->getRecords(['identifier' => 'news', 'limit' => 2]), false);
+
+        $subject->fail(new \RuntimeException('Task failed'));
+
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    public function testCompleteBatchFinishesTheItemsOfTheBatch(): void
+    {
+        for ($id = 1; $id <= 5; ++$id) {
+            $this->repository->enqueue('news', ['id' => $id]);
+        }
+        $subject = new DataSourceQueue($this->repository);
+        $records = $subject->getRecords(['identifier' => 'news', 'limit' => 5]);
+        self::assertInstanceOf(\Generator::class, $records);
+        $records->current();
+        $records->next();
+
+        $subject->completeBatch(2, new TaskResult());
+        $records->next();
+        $records->next();
+        $subject->completeBatch(5, new TaskResult());
+        $records->next();
+        $subject->fail(new \RuntimeException('Task failed'));
+
+        self::assertSame(4, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertSame(1, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    /**
+     * Records read in advance (`buildQueue()`) all count as read: they are
+     * marked as failed if the task fails, not released.
+     */
+    public function testItemsReadInAdvanceAreFailedIfTaskFails(): void
+    {
+        for ($id = 1; $id <= 4; ++$id) {
+            $this->repository->enqueue('news', ['id' => $id]);
+        }
+        $task = new TransferTask();
+        $task->setIdentifier('drain');
+        $source = new DataSourceQueue($this->repository);
+        $source->setConfiguration(['identifier' => 'news']);
+        $task->setSource($source);
+        $target = new DataTargetQueue($this->repository);
+        $target->setConfiguration(['identifier' => 'other']);
+        $task->setTarget($target);
+        $task->setConverters([new ToObjectConverter()]);
+        $processor = new DataTransferProcessor(1);
+        $processor->withQueue(['drain' => iterator_to_array($source->getRecords(['identifier' => 'news']), false)]);
+
+        try {
+            $processor->process($task);
+            self::fail('Expected exception');
+        } catch (\UnexpectedValueException) {
+        }
+
+        self::assertSame(4, $this->repository->count('news', QueueItemStatus::Failed));
     }
 
     public function testSourceDoesNotFailItemsReclaimedByAnotherRun(): void

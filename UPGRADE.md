@@ -393,6 +393,49 @@ effect. To restrict the rows by the record, use `idField` and `localField`.
 Remove conditions that check for message 1794700031, e.g.
 `hasMessage: '1794700031'`.
 
+### Failed queue tasks release the items they did not read
+
+Issue: [#172](https://github.com/CPS-IT/import-export-core/issues/172)
+
+**Affects**: applications that process `DataSourceQueue` tasks and rely on
+the status of the queue items after a failed run, subclasses of
+`DataSourceQueue` (the protected property `$claimed` holds only the items
+not read yet; the items read are in `$read`), and implementations of
+`QueueRepositoryInterface` of other packages.
+
+**Change**: before, `DataSourceQueue::fail()` marked all items claimed in
+the run and not finished as failed, including items not read yet and items
+of batches a batch aware target had already written. Now:
+
+* After each batch that a batch aware target wrote (e.g. `DataTargetDBAL`),
+  the processor calls the new
+  `Persistence\BatchCompletableSourceInterface::completeBatch()`, and
+  `DataSourceQueue` marks the items of that batch as finished.
+* `fail()` marks only the items read and not finished as failed: the batch
+  that failed, or all items read in the run if the target is not batch
+  aware.
+* Items claimed but not read yet are released (set back to new, without
+  claim token) and are claimed by the next run. This needs a repository
+  implementing the new `Queue\ClaimReleasingQueueRepositoryInterface`
+  (`releaseClaimed($item)`); `InMemoryQueueRepository` and
+  `DbalQueueRepository` implement it. With other repositories, these items
+  are marked as failed as before.
+
+`QueueRepositoryInterface` and `ClaimAwareQueueRepositoryInterface` are
+unchanged.
+
+**Migration**:
+
+* No action is needed to get the new behaviour with the repositories of the
+  core. Items that a run did not read are no longer marked as failed, so
+  they do not have to be enqueued again with `requeue`.
+* Repositories of other packages can implement
+  `ClaimReleasingQueueRepositoryInterface` to release items: set the item
+  back to new and remove its claim token only while it is in processing with
+  the claim token of the given item, and return whether it was changed.
+* Sources of other packages can implement `BatchCompletableSourceInterface`
+  to learn which records a batch aware target wrote.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port

@@ -33,6 +33,7 @@ use CPSIT\ImportExportCore\IdentifiableInterface;
 use CPSIT\ImportExportCore\LoggingInterface;
 use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
+use CPSIT\ImportExportCore\Persistence\BatchCompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
@@ -95,7 +96,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * `flushBatch()` for batch aware targets, after `persist()` for others), the
  * mapping from source ID to target ID is recorded with the checksum of the
  * pre-processed record (`IdMapping::recordChecksum()`, without
- * `sourceIdField` and `targetIdField`).
+ * `sourceIdField` and `targetIdField`). After that, sources implementing
+ * `BatchCompletableSourceInterface` get `completeBatch()` with the number of
+ * records of the batch, if the target is batch aware.
  *
  * If an exception ends a task, the target and then the source get `fail()` if
  * they implement `FailureAwareInterface` and did not commit yet, before the
@@ -493,6 +496,10 @@ class DataTransferProcessor implements TransferProcessorInterface
                 foreach ($written as [$sourceRecord, $processedRecord, $persistedRecord]) {
                     $this->recordMapping($sourceRecord, $processedRecord, $persistedRecord, $target, $idMapSettings, $key);
                 }
+            }
+            $source = $task->getSource();
+            if ($source instanceof BatchCompletableSourceInterface) {
+                $source->completeBatch(\count($batch), $result);
             }
         }
         $statistics->countBatch();
