@@ -428,7 +428,10 @@ unchanged. The protected property `DataSourceQueue::$claimed` keeps its
 meaning (claimed items not finished yet). Only items claimed by
 `getRecords()` of `DataSourceQueue` are released; a subclass that claims
 items in its own `getRecords()` and adds them to `$claimed` keeps the
-behaviour of 0.7: its items are marked as failed.
+behaviour of 0.7: its items are marked as failed. Such a subclass gets
+`completeBatch()` too, which marks the first claimed items as finished, one
+per record of the batch; it must yield one record per claimed item, in the
+order of `$claimed`, or override `completeBatch()`.
 
 **Migration**:
 
