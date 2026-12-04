@@ -1,0 +1,19 @@
+# Documentation site, published on GitHub Pages together with the API
+# reference (see .github/workflows/api-reference.yml and CONTRIBUTING.md).
+site_name: Import & Export core library
+site_url: https://cps-it.github.io/import-export-core/
+repo_url: https://github.com/CPS-IT/import-export-core
+edit_uri: blob/main/Documentation/
+docs_dir: Documentation
+site_dir: .build/site
+use_directory_urls: false
+strict: true
+theme:
+  name: mkdocs
+validation:
+  omitted_files: warn
+  absolute_links: info
+  unrecognized_links: warn
+  anchors: warn
+hooks:
+  - Build/MkDocs/hooks.py
