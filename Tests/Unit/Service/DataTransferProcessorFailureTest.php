@@ -18,7 +18,9 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Service;
 use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
+use CPSIT\ImportExportCore\Event\TaskFailed;
 use CPSIT\ImportExportCore\Event\TaskFinished;
+use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
@@ -32,6 +34,7 @@ use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Checkpoint;
 use CPSIT\ImportExportCore\State\CheckpointStoreInterface;
 use CPSIT\ImportExportCore\State\InMemoryCheckpointStore;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RecordingEventDispatcher;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
@@ -540,5 +543,136 @@ class DataTransferProcessorFailureTest extends TestCase
         }
 
         self::assertSame(['target fail: Flush broken', 'source fail: Flush broken'], $this->log);
+    }
+
+    public function testDispatchesTaskFailedAfterFailAndBeforeExceptionIsPassedOn(): void
+    {
+        $error = new \RuntimeException('Record broken');
+        $task = $this->createTask($this->createSource(), $this->createTarget());
+        $task->setPreProcessors([$this->failingPreProcessor($error)]);
+        $dispatcher = new RecordingEventDispatcher($this->log);
+        $result = new TaskResult();
+
+        try {
+            (new DataTransferProcessor(eventDispatcher: $dispatcher))->process($task, $result);
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(
+            ['event:TaskStarted', 'target fail: Record broken', 'source fail: Record broken', 'event:TaskFailed'],
+            $this->log
+        );
+        $event = $dispatcher->events[1];
+        self::assertInstanceOf(TaskFailed::class, $event);
+        self::assertSame($task, $event->task);
+        self::assertSame('task', $event->taskKey);
+        self::assertSame($result, $event->result);
+        self::assertSame($error, $event->exception);
+    }
+
+    /**
+     * `TaskFailed` is dispatched after the checkpoint was cleared, and
+     * `TaskFinished` is not dispatched.
+     */
+    public function testDispatchesTaskFailedIfFinisherFails(): void
+    {
+        $error = new \RuntimeException('Finisher broken');
+        $task = $this->createTask($this->createSource(), $this->createTarget());
+        $task->setFinishers([$this->failingFinisher($error)]);
+        $checkpoints = new InMemoryCheckpointStore();
+        $checkpoints->save(new Checkpoint('task', 1, 0));
+        $checkpointCleared = null;
+        $dispatcher = new class($checkpoints, $checkpointCleared) implements EventDispatcherInterface {
+            /**
+             * @var list<string>
+             */
+            public array $events = [];
+
+            public function __construct(private readonly InMemoryCheckpointStore $checkpoints, private ?bool &$checkpointCleared)
+            {
+            }
+
+            public function dispatch(object $event): object
+            {
+                $this->events[] = (new \ReflectionClass($event))->getShortName();
+                if ($event instanceof TaskFailed) {
+                    $this->checkpointCleared = $this->checkpoints->get('task')->isInitial();
+                }
+
+                return $event;
+            }
+        };
+
+        try {
+            (new DataTransferProcessor(eventDispatcher: $dispatcher, checkpointStore: $checkpoints))->process($task);
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertSame(['TaskStarted', 'BatchProcessed', 'TaskFailed'], $dispatcher->events);
+        self::assertTrue($checkpointCleared);
+    }
+
+    /**
+     * A task that fails before it started dispatches `TaskFailed`, but no
+     * `TaskStarted`.
+     */
+    public function testDispatchesTaskFailedIfTaskHasNoTarget(): void
+    {
+        $task = new TransferTask();
+        $task->setIdentifier('task');
+        $task->setSource($this->createSource());
+        $dispatcher = new RecordingEventDispatcher();
+
+        try {
+            (new DataTransferProcessor(eventDispatcher: $dispatcher))->process($task);
+            self::fail('The exception should be passed on.');
+        } catch (InvalidConfigurationException $exception) {
+            self::assertSame(1794160002, $exception->getCode());
+        }
+
+        self::assertSame(['event:TaskFailed'], $dispatcher->log);
+        self::assertSame([], $this->log);
+    }
+
+    public function testExceptionOfTaskFailedListenerDoesNotHideOriginalException(): void
+    {
+        $error = new \RuntimeException('Record broken');
+        $task = $this->createTask($this->createSource(), $this->createTarget());
+        $task->setPreProcessors([$this->failingPreProcessor($error)]);
+        $dispatcher = new class implements EventDispatcherInterface {
+            public function dispatch(object $event): object
+            {
+                if ($event instanceof TaskFailed) {
+                    throw new \LogicException('Listener broken');
+                }
+
+                return $event;
+            }
+        };
+        $result = new TaskResult();
+
+        try {
+            (new DataTransferProcessor(eventDispatcher: $dispatcher))->process($task, $result);
+            self::fail('The exception should be passed on.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($error, $exception);
+        }
+
+        self::assertTrue($result->hasMessageWithId(DataTransferProcessor::ERROR_TASK_FAILED_DISPATCH_THREW));
+        $messages = array_map(static fn ($message): string => $message->getMessage(), $result->getMessages());
+        self::assertStringContainsString('LogicException: Listener broken', implode("\n", $messages));
+    }
+
+    public function testDoesNotDispatchTaskFailedOnSuccess(): void
+    {
+        $dispatcher = new RecordingEventDispatcher();
+
+        (new DataTransferProcessor(eventDispatcher: $dispatcher))->process($this->createTask($this->createSource(), $this->createTarget()));
+
+        self::assertSame(['event:TaskStarted', 'event:BatchProcessed', 'event:TaskFinished'], $dispatcher->log);
     }
 }

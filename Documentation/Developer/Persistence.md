@@ -80,6 +80,10 @@ the checkpoint throws, the exception is added to the result as an error
 message (`DataTransferProcessor::ERROR_CHECKPOINT_CLEAR_THREW`), and the
 exception of the finisher is passed on.
 
+In all cases, `TaskFailed` is dispatched after `fail()` and the checkpoint
+were handled, before the exception is passed on, see
+[Events](Processing.md#events).
+
 If `fail()` throws, the exception is added to the result as an error message
 (`DataTransferProcessor::ERROR_FAIL_THREW`), the other component is still
 told, and the exception that ended the task is passed on. The exception of

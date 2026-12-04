@@ -86,8 +86,8 @@ If a finisher throws an exception, the checkpoint is cleared as well, since
 all records were written: the next run starts from the beginning, as after a
 completed run, and writes the records again. Targets that only insert (e.g.
 `DataTargetDBAL` without `key`) write them a second time. Target and source
-committed in step 5 and do not get `fail()`. The exception is passed on and
-`TaskFinished` is not dispatched, see
+committed in step 5 and do not get `fail()`. `TaskFailed` is dispatched, the
+exception is passed on and `TaskFinished` is not dispatched, see
 [Failed tasks](Persistence.md#failed-tasks).
 
 A record that a filter does not accept, that a disabled target skips, or
@@ -122,8 +122,21 @@ through the PSR-14 dispatcher given to its constructor:
 |---|---|---|
 | `TaskStarted` | before the initializers | `task`, `taskKey` |
 | `BatchProcessed` | after a batch was persisted and flushed | `task`, `taskKey`, `batchNumber` (from 1 per task), `recordCount`, `result` |
-| `TaskFinished` | after the finishers | `task`, `taskKey`, `recordCount` (records read), `result` |
+| `TaskFinished` | after the finishers, if the task succeeded | `task`, `taskKey`, `recordCount` (records read), `result` |
+| `TaskFailed` | when an exception ends the task, before it is passed on | `task`, `taskKey`, `result`, `exception` |
 
 The events are read-only. Listeners can report progress, write logs, or pause
 between batches to limit the load on source and target.
+
+`TaskFailed` is dispatched for every exception that ends a task: in an
+initializer, while reading or writing records, in `persistAll()`,
+`complete()` or a finisher, and also if the task fails before it starts
+(e.g. it has no target; `TaskStarted` was not dispatched then). It is
+dispatched after target and source were told (`fail()`) and the checkpoint
+was handled, so the result contains their error messages. Listeners can send
+notifications, report to monitoring or clean up. A task dispatches either
+`TaskFinished` or `TaskFailed`. If dispatching `TaskFailed` throws, e.g. in a
+listener, the exception is added to the result as an error message
+(`DataTransferProcessor::ERROR_TASK_FAILED_DISPATCH_THREW`, 1794800003), and
+the exception that ended the task is passed on.
 `taskKey` is the task identifier, or `object:<id>` for tasks without one.

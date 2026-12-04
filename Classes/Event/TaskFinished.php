@@ -19,7 +19,8 @@ use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
 use CPSIT\ImportExportCore\Domain\Model\TransferTaskInterface;
 
 /**
- * Dispatched after the finishers of a task ran.
+ * Dispatched after the finishers of a task ran, only if the task succeeded.
+ * A failed task dispatches `TaskFailed` instead.
  */
 final readonly class TaskFinished
 {

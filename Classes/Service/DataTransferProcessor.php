@@ -25,6 +25,7 @@ use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTaskInterface;
 use CPSIT\ImportExportCore\Event\BatchProcessed;
 use CPSIT\ImportExportCore\Event\NullEventDispatcher;
+use CPSIT\ImportExportCore\Event\TaskFailed;
 use CPSIT\ImportExportCore\Event\TaskFinished;
 use CPSIT\ImportExportCore\Event\TaskStarted;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
@@ -105,6 +106,12 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * records were written; `TaskFinished` is not dispatched then. An exception
  * thrown while clearing it is added to the result as error message, and the
  * exception of the finisher is passed on.
+ *
+ * Every exception that ends a task, also one of a finisher or of the
+ * validation before the task starts, dispatches `TaskFailed` before it is
+ * passed on, after `fail()` and the checkpoint were handled. An exception
+ * thrown while dispatching it is added to the result as error message, and
+ * the exception that ended the task is passed on.
  */
 class DataTransferProcessor implements TransferProcessorInterface
 {
@@ -120,6 +127,12 @@ class DataTransferProcessor implements TransferProcessorInterface
      * exception.
      */
     public const int ERROR_CHECKPOINT_CLEAR_THREW = 1794800002;
+
+    /**
+     * Message ID: dispatching `TaskFailed` threw an exception, e.g. in a
+     * listener.
+     */
+    public const int ERROR_TASK_FAILED_DISPATCH_THREW = 1794800003;
 
     /**
      * Records read in advance, by task key
@@ -174,20 +187,50 @@ class DataTransferProcessor implements TransferProcessorInterface
     public function process(TransferTaskInterface $task, ?ResultInterface $result = null): ResultInterface
     {
         $result ??= new TaskResult();
-        $target = $this->getTarget($task);
-        $idMapSettings = $task->getIdMapSettings();
-        if ($idMapSettings->isEnabled() && !$target instanceof IdentifyingTargetInterface) {
-            throw new InvalidConfigurationException(
-                \sprintf(
-                    'Task "%s" has ID map settings, but its target does not implement %s.',
-                    $this->getTaskKey($task),
-                    IdentifyingTargetInterface::class
-                ),
-                1794600031
-            );
-        }
+        try {
+            $target = $this->getTarget($task);
+            $idMapSettings = $task->getIdMapSettings();
+            if ($idMapSettings->isEnabled() && !$target instanceof IdentifyingTargetInterface) {
+                throw new InvalidConfigurationException(
+                    \sprintf(
+                        'Task "%s" has ID map settings, but its target does not implement %s.',
+                        $this->getTaskKey($task),
+                        IdentifyingTargetInterface::class
+                    ),
+                    1794600031
+                );
+            }
 
-        return $this->run($task, $target, $result);
+            return $this->run($task, $target, $result);
+        } catch (\Throwable $error) {
+            $this->dispatchTaskFailed($task, $error, $result);
+
+            throw $error;
+        }
+    }
+
+    /**
+     * Dispatches `TaskFailed`. An exception thrown while dispatching, e.g. by
+     * a listener, is added to the result as error message, so that it does
+     * not replace the exception that ended the task.
+     */
+    protected function dispatchTaskFailed(TransferTaskInterface $task, \Throwable $error, ResultInterface $result): void
+    {
+        try {
+            $this->eventDispatcher->dispatch(new TaskFailed($task, $this->getTaskKey($task), $result, $error));
+        } catch (\Throwable $dispatchError) {
+            $result->addMessages([new Message(
+                \sprintf(
+                    'Dispatching %s threw %s: %s',
+                    TaskFailed::class,
+                    $dispatchError::class,
+                    $dispatchError->getMessage()
+                ),
+                'Failure handling',
+                Message::SEVERITY_ERROR,
+                self::ERROR_TASK_FAILED_DISPATCH_THREW
+            )]);
+        }
     }
 
     /**
