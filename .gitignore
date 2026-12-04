@@ -13,3 +13,6 @@
 .idea
 .vscode
 *.cache
+
+# Python
+__pycache__/

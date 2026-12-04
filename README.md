@@ -170,7 +170,9 @@ composer sca          # PHPStan
 composer docs:reference  # generate the configuration reference from the schemas
 ```
 
-The documentation is listed in [Documentation/README.md](Documentation/README.md).
+The documentation is listed in [Documentation/README.md](Documentation/README.md)
+and published at <https://cps-it.github.io/import-export-core/>, together
+with the [API reference](https://cps-it.github.io/import-export-core/api/).
 See [Documentation/Architecture.md](Documentation/Architecture.md) for the
 structure of the library, [ROADMAP.md](ROADMAP.md) for the planned changes, and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the branching model, the workflow and

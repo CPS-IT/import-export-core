@@ -1,5 +1,9 @@
 # Documentation
 
+The documentation is published at
+<https://cps-it.github.io/import-export-core/>, built from `main` (see
+[Site](#site)).
+
 ## Integrators
 
 People who configure tasks and sets.
@@ -30,8 +34,8 @@ People who write components or use the library in an application.
   and DBAL
 * [ID map, checkpoints and incremental mode](Developer/State.md)
 * [Legacy components and deprecations](Developer/Legacy.md)
-* [API reference](https://cps-it.github.io/import-export-core/), generated with
-  phpDocumentor from `main` (`phpdoc.dist.xml`)
+* [API reference](https://cps-it.github.io/import-export-core/api/), generated
+  with phpDocumentor from `main` (`phpdoc.dist.xml`)
 
 ## Contributors
 
@@ -48,4 +52,35 @@ components (options and examples) and their class docblocks (behaviour), see
 ```bash
 composer docs:reference   # write Components.md and the options on the component pages
 composer lint:docs        # check that they are current; part of composer lint
+```
+
+## Site
+
+The workflow `.github/workflows/api-reference.yml` builds the Markdown in
+`Documentation/` with [MkDocs](https://www.mkdocs.org/) (`mkdocs.yml`,
+pinned versions in `Build/MkDocs/requirements.txt`) and the API reference
+with phpDocumentor. On `main`, both are deployed to GitHub Pages: the
+documentation at the root of the site, the API reference under `api/`. Old
+URLs of the API reference at the root are redirected to `api/`.
+
+* Links between the pages are relative links to the `.md` files, as on
+  GitHub; MkDocs turns them into links to the HTML pages.
+* Links to files or directories outside `Documentation/` (e.g.
+  `../UPGRADE.md`) and to directories without a page point to `main` on
+  GitHub on the site (`Build/MkDocs/hooks.py`). They must point to files
+  tracked by git in the repository.
+* Nested lists are indented by two spaces, as on GitHub.
+* A new page must be added to `nav` in `mkdocs.yml`.
+* The build runs in strict mode, also for pull requests: a link or an anchor
+  that does not exist, or a page missing from `nav`, fails it. Anchors of
+  links to Markdown files outside `Documentation/` are checked against their
+  headings, too.
+
+To build the site locally (Python 3.11 or later):
+
+```bash
+python3 -m venv .build/venv
+.build/venv/bin/pip install -r Build/MkDocs/requirements.txt
+.build/venv/bin/mkdocs build    # writes .build/site
+.build/venv/bin/mkdocs serve    # preview at http://127.0.0.1:8000/
 ```

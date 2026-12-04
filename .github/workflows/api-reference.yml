@@ -1,4 +1,4 @@
-name: API reference
+name: Documentation and API reference
 
 on:
   push:
@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: api-reference-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a running deployment on main
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -21,14 +22,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install MkDocs
+        run: pip install -r Build/MkDocs/requirements.txt
+
+      # Strict mode (mkdocs.yml): broken links and anchors fail the build
+      - name: Build documentation with MkDocs
+        run: mkdocs build
+
       - name: Build API reference with phpDocumentor
         run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/data -w /data phpdoc/phpdoc:3 run
+
+      - name: Add API reference to the site
+        run: cp -R .build/api .build/site/api
 
       - name: Upload pages artifact
         if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .build/api
+          path: .build/site
 
   deploy:
     name: Deploy to GitHub Pages

@@ -85,7 +85,10 @@ under `archive/` (for example `archive/develop`).
    and its behaviour in the class docblock (see
    [decision 1](Documentation/Decisions/0001-documentation.md)); run
    `composer docs:reference` afterwards.
-4. Run tests and linters locally.
+4. Run tests and linters locally. If you changed `Documentation/`, you can
+   also build the documentation site (see
+   [Site](Documentation/README.md#site)); CI builds it for every pull request
+   and fails on broken links.
 5. Open a pull request into the target branch and reference the issue
    (`Closes #12`).
 6. The pull request is merged after the checks have passed and it has been
