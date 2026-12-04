@@ -29,7 +29,8 @@ use Opis\JsonSchema\Exceptions\SchemaException;
  * The configuration is a PHP array, as read from YAML without objects for
  * maps. Lists become JSON arrays, other arrays JSON objects. An empty array
  * can be either: it is validated as an object first, and as a list if the
- * schema rejects an object at its place.
+ * schema rejects an object at its place. If both are rejected, the errors
+ * of the list are reported unless the list has the wrong type.
  *
  * Options at the top level set to null count as not set and are dropped
  * before validation (see Documentation/Configuration/Schemas.md).
@@ -90,35 +91,83 @@ final class JsonSchemaConfigurationValidator implements ComponentConfigurationVa
             return [];
         }
         $this->registerFiles();
+        if (!isset($this->registered[$schemaId])) {
+            throw new InvalidConfigurationException(
+                \sprintf('Schema "%s" of component "%s" is not registered.', $schemaId, $identifier),
+                self::INVALID_SCHEMA_EXCEPTION_CODE
+            );
+        }
 
         $configuration = array_filter($configuration, static fn (mixed $value): bool => $value !== null);
         $emptyArrays = [];
-        $data = $this->toJson($configuration, [], [], $emptyArrays, true);
-        $error = $this->validateData($data, $schemaId, $identifier);
+        $error = $this->validateData($this->toJson($configuration, [], [], $emptyArrays, true), $schemaId, $identifier);
         if ($error === null) {
             return [];
         }
+        $objectErrors = $this->errorsAt($error, $emptyArrays);
+        if ($objectErrors === []) {
+            return $this->violations($error, $schemaId);
+        }
 
-        // Empty arrays rejected as objects are tried as lists.
-        $paths = [];
-        foreach ($this->leafErrors($error) as $leaf) {
-            $path = $leaf->data()->fullPath();
-            if (isset($emptyArrays[$this->pathKey($path)])) {
-                $paths[$this->pathKey($path)] = true;
+        // Empty arrays rejected as maps are tried as lists.
+        $asList = array_fill_keys(array_keys($objectErrors), true);
+        $ignored = [];
+        $retry = $this->validateData($this->toJson($configuration, [], $asList, $ignored, true), $schemaId, $identifier);
+        if ($retry === null) {
+            return [];
+        }
+        // An empty array rejected in both readings is read as a map unless
+        // only its type is wrong as a map, e.g. an empty list where a list
+        // with items is required.
+        $listErrors = $this->errorsAt($retry, $asList);
+        $changed = false;
+        foreach (array_keys($listErrors) as $path) {
+            if (!$this->onlyTypeErrors($objectErrors[$path]) && $this->onlyTypeErrors($listErrors[$path])) {
+                unset($asList[$path]);
+                $changed = true;
             }
         }
-        if ($paths !== []) {
-            $ignored = [];
-            $retry = $this->validateData($this->toJson($configuration, [], $paths, $ignored, true), $schemaId, $identifier);
+        if ($changed) {
+            $retry = $this->validateData($this->toJson($configuration, [], $asList, $ignored, true), $schemaId, $identifier);
             if ($retry === null) {
                 return [];
             }
-            if (!$this->hasErrorAt($retry, $paths)) {
-                $error = $retry;
+        }
+
+        return $this->violations($retry, $schemaId);
+    }
+
+    /**
+     * Leaf errors by the path of their data, for the given paths only
+     *
+     * @param array<string, true> $paths
+     * @return array<string, list<ValidationError>>
+     */
+    private function errorsAt(ValidationError $error, array $paths): array
+    {
+        $errors = [];
+        foreach ($this->leafErrors($error) as $leaf) {
+            $key = $this->pathKey($leaf->data()->fullPath());
+            if (isset($paths[$key])) {
+                $errors[$key][] = $leaf;
             }
         }
 
-        return $this->violations($error, $schemaId);
+        return $errors;
+    }
+
+    /**
+     * @param list<ValidationError> $errors
+     */
+    private function onlyTypeErrors(array $errors): bool
+    {
+        foreach ($errors as $error) {
+            if ($error->keyword() !== 'type') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function validateData(mixed $data, string $schemaId, string $identifier): ?ValidationError
@@ -190,20 +239,6 @@ final class JsonSchemaConfigurationValidator implements ComponentConfigurationVa
     }
 
     /**
-     * @param array<string, true> $paths
-     */
-    private function hasErrorAt(ValidationError $error, array $paths): bool
-    {
-        foreach ($this->leafErrors($error) as $leaf) {
-            if (isset($paths[$this->pathKey($leaf->data()->fullPath())])) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * Unknown options at the top level are reported with their names. If a
      * referenced schema fails, opis/json-schema counts all its options as
      * unevaluated, so options declared by the schema are left out then.
@@ -227,7 +262,11 @@ final class JsonSchemaConfigurationValidator implements ComponentConfigurationVa
                 $unknown = array_values(array_diff($unknown, $this->declaredOptions($schemaId)));
             }
             if ($unknown !== []) {
-                $messages[$path][\sprintf('Unknown option%s: %s', \count($unknown) > 1 ? 's' : '', implode(', ', $unknown))] = true;
+                $messages[$path][\sprintf(
+                    'Unknown option%s: %s',
+                    \count($unknown) > 1 ? 's' : '',
+                    implode(', ', array_map(static fn (string $name): string => '"' . $name . '"', $unknown))
+                )] = true;
             }
         }
         $violations = [];

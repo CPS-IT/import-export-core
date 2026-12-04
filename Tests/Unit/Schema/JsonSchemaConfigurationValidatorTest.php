@@ -76,6 +76,59 @@ class JsonSchemaConfigurationValidatorTest extends TestCase
         self::assertNotSame([], self::validator()->validate($identifier, $data));
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function validConfigurationProvider(): iterable
+    {
+        return ComponentSchemaTest::validConfigurationProvider();
+    }
+
+    #[DataProvider('validConfigurationProvider')]
+    public function testValidConfigurationsAreAcceptedAsArrays(string $identifier, string $configuration): void
+    {
+        $data = json_decode($configuration, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        self::assertSame([], self::validator()->validate($identifier, $data));
+    }
+
+    public function testOnlyEmptyArraysRejectedInBothReadingsAreReported(): void
+    {
+        self::assertEquals(
+            [new ConfigurationViolation('where.uid', 'The data (array) must match the type: string, number, boolean, null; Array should have at least 1 items, 0 found')],
+            self::validator()->validate('source.database@1', ['table' => 'pages', 'fields' => [], 'where' => ['uid' => []]])
+        );
+    }
+
+    public function testEmptyArrayRejectedInBothReadingsIsReportedAsMapIfOnlyTheListHasTheWrongType(): void
+    {
+        self::assertEquals(
+            [new ConfigurationViolation('values', 'Object must have at least 1 properties, 0 found')],
+            self::validator()->validate('processor.set-values@1', ['values' => []])
+        );
+    }
+
+    public function testEmptyOptionNameIsQuoted(): void
+    {
+        self::assertEquals(
+            [new ConfigurationViolation('', 'Unknown option: ""')],
+            self::validator()->validate('processor.set-values@1', ['values' => ['a' => 1], '' => 1])
+        );
+    }
+
+    public function testSchemaIdThatIsNotRegisteredThrows(): void
+    {
+        $schemas = new ComponentSchemaRegistry(false);
+        $schemas->setComponentSchema('processor.acme.label@1', 'urn:acme:component:missing');
+        $subject = new JsonSchemaConfigurationValidator($schemas);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(JsonSchemaConfigurationValidator::INVALID_SCHEMA_EXCEPTION_CODE);
+
+        $subject->validate('processor.acme.label@1', ['label' => 'Pages']);
+    }
+
     public function testEmptyArrayIsAcceptedAsMap(): void
     {
         self::assertSame([], self::validator()->validate('processor.implode-array@1', ['fields' => ['keywords' => []]]));
@@ -112,7 +165,7 @@ class JsonSchemaConfigurationValidatorTest extends TestCase
     public function testUnknownOptionsAreNamed(): void
     {
         self::assertEquals(
-            [new ConfigurationViolation('', 'Unknown options: valuez, label')],
+            [new ConfigurationViolation('', 'Unknown options: "valuez", "label"')],
             self::validator()->validate('processor.set-values@1', ['values' => ['a' => 1], 'valuez' => 2, 'label' => 'x'])
         );
     }
@@ -122,7 +175,7 @@ class JsonSchemaConfigurationValidatorTest extends TestCase
         self::assertEquals(
             [
                 new ConfigurationViolation('limit', 'Number must be greater than or equal to 1'),
-                new ConfigurationViolation('', 'Unknown option: tabel'),
+                new ConfigurationViolation('', 'Unknown option: "tabel"'),
             ],
             self::validator()->validate('source.database@1', ['table' => 'pages', 'limit' => 0, 'tabel' => 'x'])
         );
@@ -166,7 +219,7 @@ class JsonSchemaConfigurationValidatorTest extends TestCase
 
         self::assertSame([], $subject->validate('processor.set-values@1', ['values' => ['a' => 1], 'label' => 'x']));
         self::assertEquals(
-            [new ConfigurationViolation('', 'Unknown option: other')],
+            [new ConfigurationViolation('', 'Unknown option: "other"')],
             $subject->validate('processor.set-values@1', ['values' => ['a' => 1], 'other' => 'x'])
         );
     }

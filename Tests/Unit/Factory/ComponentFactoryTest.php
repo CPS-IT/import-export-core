@@ -22,6 +22,7 @@ use CPSIT\ImportExportCore\Factory\ComponentFactory;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
 use CPSIT\ImportExportCore\Factory\InstantiatorInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
+use CPSIT\ImportExportCore\Persistence\NullDataSource;
 use CPSIT\ImportExportCore\Pipeline;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyPreProcessorAdapter;
 use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
@@ -278,7 +279,7 @@ class ComponentFactoryTest extends TestCase
             self::assertSame(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE, $exception->getCode());
             self::assertSame(
                 'Invalid configuration of component "processor.set-values@1" (class "' . SetValuesPreProcessor::class . '") in task "news": '
-                . 'config.values.a: The data (array) must match the type: string, number, boolean, null. config: Unknown option: valuez.',
+                . 'config.values.a: The data (array) must match the type: string, number, boolean, null. config: Unknown option: "valuez".',
                 $exception->getMessage()
             );
         }
@@ -297,6 +298,52 @@ class ComponentFactoryTest extends TestCase
         $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
 
         $this->createValidatingFactory()->create(Pipeline\PreProcessorInterface::class, ['class' => SetValuesPreProcessor::class, 'config' => []]);
+    }
+
+    public function testComponentNamedByShortNameIsValidatedAgainstTheSchemaOfItsIdentifier(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->register(Pipeline\PreProcessorInterface::class, 'setValues', SetValuesPreProcessor::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+
+        $subject->create(Pipeline\PreProcessorInterface::class, ['class' => 'setValues', 'config' => ['values' => ['a' => 1], 'valuez' => 1]]);
+    }
+
+    public function testDefaultClassIsValidatedAgainstTheSchemaOfItsIdentifier(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->register(DataSourceInterface::class, 'source.null@1', NullDataSource::class);
+        $this->registry->setDefault(DataSourceInterface::class, NullDataSource::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+        $this->expectExceptionMessage('Invalid configuration of component "source.null@1"');
+
+        $subject->create(DataSourceInterface::class, ['config' => ['unknown' => 1]]);
+    }
+
+    public function testReplacementIsValidatedAgainstTheSchemaOfTheReplacedIdentifier(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->replace(Pipeline\PreProcessorInterface::class, 'processor.set-values@1', SetFieldPreProcessor::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+        $this->expectExceptionMessage('Invalid configuration of component "processor.set-values@1" (class "' . SetFieldPreProcessor::class . '")');
+
+        $subject->create(Pipeline\PreProcessorInterface::class, ['component' => 'processor.set-values@1', 'config' => ['field' => 'a']]);
+    }
+
+    public function testReplacedClassNamedByClassNameIsNotValidated(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->replace(Pipeline\PreProcessorInterface::class, 'processor.set-values@1', SetFieldPreProcessor::class);
+
+        $component = $subject->create(Pipeline\PreProcessorInterface::class, ['class' => SetValuesPreProcessor::class, 'config' => ['values' => ['a' => 1], 'valuez' => 1]]);
+
+        self::assertInstanceOf(SetValuesPreProcessor::class, $component);
     }
 
     public function testComponentWithoutIdentifierIsNotValidated(): void

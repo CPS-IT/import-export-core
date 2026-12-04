@@ -227,7 +227,7 @@ class CoreServicesTest extends TestCase
 
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
-        $this->expectExceptionMessage('in task "news": config: Unknown option: valuez.');
+        $this->expectExceptionMessage('in task "news": config: Unknown option: "valuez".');
 
         $taskFactory->create('news', self::taskWithUnknownOption());
     }
