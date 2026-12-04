@@ -5,9 +5,11 @@ The options of each core component are described by a JSON Schema (draft
 contract of the component identifiers: an application, a control plane or
 an editor can check a configuration without loading PHP classes.
 
-The schemas are shipped with the package. The core does not validate
-configurations against them at runtime; the components check their
+The schemas are shipped with the package. The components check their
 configuration themselves (`isConfigurationValid()`) when a task is created.
+An application can also let the core validate the configurations against
+the schemas when tasks are created (see
+[Validation at runtime](#validation-at-runtime)); this is off by default.
 
 ## Files
 
@@ -105,9 +107,125 @@ evaluator of the core (`ConditionEvaluator`): `true`, `1`, `'1'`,
 that uses an evaluator of its own with other forms needs its own copy of the
 schemas that contain `disable`.
 
+## Validation at runtime
+
+With opis/json-schema installed, the component factory can validate the
+`config` map of each component against its schema when a task is created:
+
+```bash
+composer require opis/json-schema
+```
+
+```php
+use CPSIT\ImportExportCore\DependencyInjection\ContainerFactory;
+use CPSIT\ImportExportCore\DependencyInjection\CoreServices;
+
+$container = ContainerFactory::create(CoreServices::enableConfigurationValidation(...));
+```
+
+Applications with an own Symfony container call
+`CoreServices::enableConfigurationValidation($container)` after
+`CoreServices::configure($container)`. Without a container, pass the
+validator to the factory:
+
+```php
+use CPSIT\ImportExportCore\Factory\ComponentFactory;
+use CPSIT\ImportExportCore\Schema\JsonSchemaConfigurationValidator;
+
+$componentFactory = new ComponentFactory($registry, $instantiator, new JsonSchemaConfigurationValidator());
+```
+
+The validation is opt-in. Installing opis/json-schema, e.g. as a dependency
+of another package, does not change the behaviour of an application: the
+closed schemas reject unknown options, which the components themselves
+ignore, so enabling the validation can make existing configurations fail.
+
+A configuration that violates the schema fails the creation of the task
+with an `InvalidConfigurationException`
+(`ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE`, 1796136001). The
+message names the task, the identifier and class of the component, and the
+path of each invalid option:
+
+```text
+Invalid configuration of component "processor.set-values@1" (class "CPSIT\ImportExportCore\Processor\SetValuesPreProcessor") in task "news": config.values.a: The data (array) must match the type: string, number, boolean, null. config: Unknown option: "valuez".
+```
+
+Rules:
+
+* The schema is looked up by identifier. A component named by an
+  identifier in `class` or `component` uses that identifier. A component
+  named by a short name, a class name or not named (the default class of a
+  role) uses the identifier registered for its class
+  (`ComponentIdentifierRegistryInterface::identifierOf()`). If the class is
+  registered under several identifiers, `identifierOf()` prefers one that
+  is not deprecated, then the highest major version.
+* A component that replaces a core component (`replace()`, or
+  `#[AsComponent(..., replace: true)]`) is validated against the schema of
+  the identifier it replaces. If it has more options, register a
+  [wrapper of the base schema](#wrapping-a-base-schema-in-an-application)
+  and map it to the identifier with `setComponentSchema()` (see
+  [Schemas of other components](#schemas-of-other-components)). The
+  replaced core class, named by its class name, is no longer registered
+  under the identifier and is not validated.
+* Components without an identifier, and identifiers without a registered
+  schema, e.g. of third-party components, are not validated. There is no
+  notice for them.
+* Options at the top level of `config` set to `null` count as not set and
+  are dropped before validation (see [Options set to null](#options-set-to-null)).
+  The components named there still reject `null` after the validation.
+* The configuration is a PHP array, so empty maps and empty lists cannot be
+  told apart. An empty array is validated as a map, and as a list where the
+  schema rejects a map. If both are rejected, the errors of the list are
+  reported, unless only the list has the wrong type.
+* The rules of the components that the schemas do not express (see
+  [What the schemas do not check](#what-the-schemas-do-not-check)) are still
+  checked by the components.
+* The schema files are read once and kept by the validator for the run:
+  when the first configuration is validated, or earlier by
+  `setComponentSchema()`.
+
+### Schemas of other components
+
+The validator finds schemas in a `ComponentSchemaRegistry`. It contains the
+schemas of the core; further files are registered by their `$id`:
+
+| Method | Registers |
+|---|---|
+| `addDirectory($directory)` | all `*.json` files in the directory and its subdirectories |
+| `addFile($file)` | one file, e.g. definitions referenced by other schemas |
+| `addComponentSchema($identifier, $file)` | one file as the schema of an identifier |
+| `setComponentSchema($identifier, $id)` | the registered schema with the `$id` as the schema of an identifier |
+
+A file whose `$id` is `urn:cpsit:import-export:component:<identifier>` is
+the schema of that identifier, as for the core. Other packages should use
+`$id`s of their own and map them with `addComponentSchema()` or
+`setComponentSchema()`. A later registration of an `$id` or an identifier
+replaces an earlier one, so an application can replace the schema of a core
+identifier, e.g. with a [wrapper of the base schema](#wrapping-a-base-schema-in-an-application)
+when it replaces the component with a class that has more options.
+
+In the container, add the method calls to the definition of the registry:
+
+```php
+use CPSIT\ImportExportCore\Schema\ComponentSchemaRegistry;
+
+CoreServices::enableConfigurationValidation($container);
+$container->getDefinition(ComponentSchemaRegistry::class)
+    ->addMethodCall('addFile', [__DIR__ . '/../Resources/Schema/common.json'])
+    ->addMethodCall('addComponentSchema', ['processor.acme.prefix@1', __DIR__ . '/../Resources/Schema/processor.acme.prefix@1.json']);
+```
+
+Schemas must be registered before the first validation. An identifier
+mapped to an `$id` that is not registered fails the creation of the task
+with an `InvalidConfigurationException`
+(`JsonSchemaConfigurationValidator::INVALID_SCHEMA_EXCEPTION_CODE`,
+1796136005).
+
 ## Validators
 
-The schemas use `$ref` across files with URN identifiers. A validator has to
+The core uses opis/json-schema for the
+[validation at runtime](#validation-at-runtime). Other validators work as
+well. The schemas use `$ref` across files with URN identifiers. A validator has to
 map these identifiers to the files, e.g. with
 [opis/json-schema](https://opis.io/json-schema/):
 

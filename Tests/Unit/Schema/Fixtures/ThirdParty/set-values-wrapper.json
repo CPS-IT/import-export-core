@@ -1,0 +1,9 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:acme:component:processor.set-values@1",
+    "$ref": "urn:cpsit:import-export:component:processor.set-values@1.base",
+    "properties": {
+        "label": {"type": "string"}
+    },
+    "unevaluatedProperties": false
+}

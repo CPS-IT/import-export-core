@@ -19,20 +19,30 @@ use CPSIT\ImportExportCore\Component\ComponentInterface;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\IdentifiableInterface;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyComponents;
+use CPSIT\ImportExportCore\Schema\ComponentConfigurationValidatorInterface;
 
 /**
  * Components implementing the deprecated counterpart of a pipeline interface
  * are wrapped in an adapter.
+ *
+ * With a configuration validator, the `config` map of a component is
+ * validated against the schema of its identifier before the component is
+ * created. The identifier is the name in `class`/`component` if it is a
+ * valid identifier, otherwise the identifier registered for the class
+ * (`ComponentIdentifierRegistryInterface::identifierOf()`). Components
+ * without identifier or schema are not validated.
  */
 final class ComponentFactory implements ComponentFactoryInterface
 {
     public const int CLASS_AND_COMPONENT_EXCEPTION_CODE = 1794230049;
+    public const int SCHEMA_VIOLATION_EXCEPTION_CODE = 1796136001;
 
     private readonly InstantiatorInterface $instantiator;
 
     public function __construct(
         private readonly ComponentRegistryInterface $registry,
         ?InstantiatorInterface $instantiator = null,
+        private readonly ?ComponentConfigurationValidatorInterface $configurationValidator = null,
     ) {
         $this->instantiator = $instantiator ?? new Instantiator();
     }
@@ -73,6 +83,8 @@ final class ComponentFactory implements ComponentFactoryInterface
             );
         }
 
+        $this->validateConfiguration($interface, $name, $className, $configuration, $context);
+
         $component = $this->instantiator->instantiate($className);
 
         if ($component instanceof IdentifiableInterface && isset($settings['identifier'])) {
@@ -99,6 +111,44 @@ final class ComponentFactory implements ComponentFactoryInterface
         }
 
         return $component;
+    }
+
+    /**
+     * @param class-string<ComponentInterface> $interface
+     * @param array<array-key, mixed> $configuration
+     * @throws InvalidConfigurationException if the configuration violates the schema
+     */
+    private function validateConfiguration(string $interface, ?string $name, string $className, array $configuration, ?string $context): void
+    {
+        if ($this->configurationValidator === null) {
+            return;
+        }
+        $identifier = $name !== null && ComponentIdentifier::isValid($name) ? $name : null;
+        if ($identifier === null && $this->registry instanceof ComponentIdentifierRegistryInterface) {
+            $identifier = $this->registry->identifierOf($interface, $className);
+        }
+        if ($identifier === null || !$this->configurationValidator->hasSchema($identifier)) {
+            return;
+        }
+        $violations = $this->configurationValidator->validate($identifier, $configuration);
+        if ($violations === []) {
+            return;
+        }
+
+        $messages = [];
+        foreach ($violations as $violation) {
+            $messages[] = $violation->describePath() . ': ' . $violation->message;
+        }
+        throw new InvalidConfigurationException(
+            \sprintf(
+                'Invalid configuration of component "%s" (class "%s")%s: %s',
+                $identifier,
+                $className,
+                $this->describe($context),
+                implode(' ', array_map(static fn (string $message): string => rtrim($message, '.') . '.', $messages))
+            ),
+            self::SCHEMA_VIOLATION_EXCEPTION_CODE
+        );
     }
 
     /**

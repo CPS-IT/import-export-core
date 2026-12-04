@@ -22,8 +22,11 @@ use CPSIT\ImportExportCore\Factory\ComponentFactory;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
 use CPSIT\ImportExportCore\Factory\InstantiatorInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
+use CPSIT\ImportExportCore\Persistence\NullDataSource;
 use CPSIT\ImportExportCore\Pipeline;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyPreProcessorAdapter;
+use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
+use CPSIT\ImportExportCore\Schema\JsonSchemaConfigurationValidator;
 use CPSIT\ImportExportCore\Tests\Unit\Factory\Fixtures\IdentifiableSource;
 use CPSIT\ImportExportCore\Tests\Unit\Factory\Fixtures\PlainComponent;
 use CPSIT\ImportExportCore\Tests\Unit\Factory\Fixtures\StrictSource;
@@ -263,5 +266,115 @@ class ComponentFactoryTest extends TestCase
         $this->expectExceptionCode(1794230014);
 
         $subject->create(PreProcessorInterface::class, ['class' => SetFieldPreProcessor::class]);
+    }
+
+    public function testConfigurationIsValidatedAgainstTheSchemaOfTheIdentifier(): void
+    {
+        $subject = $this->createValidatingFactory();
+
+        try {
+            $subject->create(Pipeline\PreProcessorInterface::class, ['component' => 'processor.set-values@1', 'config' => ['values' => ['a' => [1]], 'valuez' => 1]], 'news');
+            self::fail('No exception thrown');
+        } catch (InvalidConfigurationException $exception) {
+            self::assertSame(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE, $exception->getCode());
+            self::assertSame(
+                'Invalid configuration of component "processor.set-values@1" (class "' . SetValuesPreProcessor::class . '") in task "news": '
+                . 'config.values.a: The data (array) must match the type: string, number, boolean, null. config: Unknown option: "valuez".',
+                $exception->getMessage()
+            );
+        }
+    }
+
+    public function testValidConfigurationPassesTheValidation(): void
+    {
+        $component = $this->createValidatingFactory()->create(Pipeline\PreProcessorInterface::class, ['component' => 'processor.set-values@1', 'config' => ['values' => ['a' => 1], 'disable' => null]]);
+
+        self::assertInstanceOf(SetValuesPreProcessor::class, $component);
+    }
+
+    public function testComponentNamedByClassIsValidatedAgainstTheSchemaOfItsIdentifier(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+
+        $this->createValidatingFactory()->create(Pipeline\PreProcessorInterface::class, ['class' => SetValuesPreProcessor::class, 'config' => []]);
+    }
+
+    public function testComponentNamedByShortNameIsValidatedAgainstTheSchemaOfItsIdentifier(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->register(Pipeline\PreProcessorInterface::class, 'setValues', SetValuesPreProcessor::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+
+        $subject->create(Pipeline\PreProcessorInterface::class, ['class' => 'setValues', 'config' => ['values' => ['a' => 1], 'valuez' => 1]]);
+    }
+
+    public function testDefaultClassIsValidatedAgainstTheSchemaOfItsIdentifier(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->register(DataSourceInterface::class, 'source.null@1', NullDataSource::class);
+        $this->registry->setDefault(DataSourceInterface::class, NullDataSource::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+        $this->expectExceptionMessage('Invalid configuration of component "source.null@1"');
+
+        $subject->create(DataSourceInterface::class, ['config' => ['unknown' => 1]]);
+    }
+
+    public function testReplacementIsValidatedAgainstTheSchemaOfTheReplacedIdentifier(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->replace(Pipeline\PreProcessorInterface::class, 'processor.set-values@1', SetFieldPreProcessor::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+        $this->expectExceptionMessage('Invalid configuration of component "processor.set-values@1" (class "' . SetFieldPreProcessor::class . '")');
+
+        $subject->create(Pipeline\PreProcessorInterface::class, ['component' => 'processor.set-values@1', 'config' => ['field' => 'a']]);
+    }
+
+    public function testReplacedClassNamedByClassNameIsNotValidated(): void
+    {
+        $subject = $this->createValidatingFactory();
+        $this->registry->replace(Pipeline\PreProcessorInterface::class, 'processor.set-values@1', SetFieldPreProcessor::class);
+
+        $component = $subject->create(Pipeline\PreProcessorInterface::class, ['class' => SetValuesPreProcessor::class, 'config' => ['values' => ['a' => 1], 'valuez' => 1]]);
+
+        self::assertInstanceOf(SetValuesPreProcessor::class, $component);
+    }
+
+    public function testComponentWithoutIdentifierIsNotValidated(): void
+    {
+        $component = $this->createValidatingFactory()->create(PreProcessorInterface::class, ['class' => SetFieldPreProcessor::class, 'config' => ['field' => 'a', 'any' => 'thing']]);
+
+        self::assertInstanceOf(SetFieldPreProcessor::class, $component);
+    }
+
+    public function testComponentWithoutSchemaIsNotValidated(): void
+    {
+        $this->registry->register(DataSourceInterface::class, 'source.array@1', IdentifiableSource::class);
+
+        $component = $this->createValidatingFactory()->create(DataSourceInterface::class, ['component' => 'source.array@1', 'config' => ['any' => 'thing']]);
+
+        self::assertInstanceOf(IdentifiableSource::class, $component);
+    }
+
+    public function testWithoutValidatorTheConfigurationIsNotValidated(): void
+    {
+        $this->registry->register(Pipeline\PreProcessorInterface::class, 'processor.set-values@1', SetValuesPreProcessor::class);
+
+        $component = $this->subject->create(Pipeline\PreProcessorInterface::class, ['component' => 'processor.set-values@1', 'config' => ['values' => ['a' => 1], 'valuez' => 1]]);
+
+        self::assertInstanceOf(SetValuesPreProcessor::class, $component);
+    }
+
+    private function createValidatingFactory(): ComponentFactory
+    {
+        $this->registry->register(Pipeline\PreProcessorInterface::class, 'processor.set-values@1', SetValuesPreProcessor::class);
+
+        return new ComponentFactory($this->registry, null, new JsonSchemaConfigurationValidator());
     }
 }

@@ -91,6 +91,12 @@ the component does, messages, exceptions and requirements. It has no list
 of options (see
 [decision 1](../Decisions/0001-documentation.md#amendment-options-from-the-schemas)).
 
+A component of another package can ship its schema as well. Applications
+that validate configurations at runtime register it with the
+`ComponentSchemaRegistry` (see
+[Schemas of other components](../Configuration/Schemas.md#schemas-of-other-components));
+without a registered schema, the component is not validated.
+
 The reference [Configuration/Components.md](../Configuration/Components.md)
 is generated for the components of the core from their schemas (options and
 examples) and docblocks (behaviour):
@@ -472,6 +478,12 @@ $registry->replace(DataTargetInterface::class, 'target.database@1', MyDatabaseTa
 does not have to extend the replaced class. The replacement should accept
 all options of the replaced component, because configurations using the
 identifier expect them. A deprecation of the name is kept.
+
+If the configurations are validated against the JSON schemas at runtime,
+the replacement is validated against the schema of the identifier it
+replaces. A replacement with more options needs a wrapper of the base
+schema, mapped to the identifier with `setComponentSchema()` (see
+[Validation at runtime](../Configuration/Schemas.md#validation-at-runtime)).
 
 The order of `register()` and `replace()` does not matter. A `register()` of
 a name that was replaced before still checks the name and the class, but

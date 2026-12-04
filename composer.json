@@ -43,6 +43,7 @@
     },
     "suggest": {
         "doctrine/dbal": "Required for the DBAL data source and target (^4.3)",
+        "opis/json-schema": "Required for validating component configurations against the JSON schemas at runtime (^2.4)",
         "psr/http-client": "Required for loading resources over HTTP(S) with HttpResourceLoader (^1.0)",
         "psr/http-factory": "Required for loading resources over HTTP(S) with HttpResourceLoader (^1.0)"
     },

@@ -149,6 +149,7 @@ are not released yet and come with 0.8.0.
 | `Processor\`           | generic pre-processors |
 | `Queue\`               | `QueueRepositoryInterface`, `ClaimAwareQueueRepositoryInterface`, `QueueItem`, `InMemoryQueueRepository` |
 | `Resource\`            | resource loaders and path resolution |
+| `Schema\`              | `ComponentSchemaRegistry` and `JsonSchemaConfigurationValidator`: validation of component configurations against the JSON schemas (opt-in) |
 | `Service\`             | `TransferProcessorInterface`, `DataTransferProcessor`, `DemandProcessor`, `YamlConfigurationParser` |
 | `State\`               | ID map and checkpoint store; state components (`TargetIdPreProcessor`, `ResolveReferencePreProcessor`, `UnchangedRecordFilter`) |
 | `Stream\`              | PSR-7 streams |
