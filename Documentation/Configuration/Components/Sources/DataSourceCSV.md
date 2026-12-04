@@ -22,7 +22,10 @@ The file is read row by row, so large files are not held in memory. Details:
 * If the header row has duplicate column names, only the last column of
   each name is used; the values of the other columns are not in the
   record. This is reported once per read as warning 1795200504, with the
-  names. To read all columns, name them with `fields` and `header: true`.
+  names. With `strict`, duplicate column names end the task with a
+  `ParseException` (1795200505) before the first record is read. To read
+  all columns, name them with `fields` and `header: true`; the skipped
+  header row is not checked.
 
 The source is resumable: the cursor holds the number and the byte position
 of the last record read. If a task is interrupted, the next run continues
@@ -62,7 +65,7 @@ store.
 - `enclosure` (string, default `'"'`): Quote character: exactly one byte, i.e. one ASCII character.
 - `escape` (string, default `\`): Escape character: one byte, i.e. one ASCII character, or `''` for none.
 - `encoding` (string, default `UTF-8`): Encoding of the file; values are converted to UTF-8. Encodings other than UTF-8 and ASCII require the PHP extension mbstring. The component also accepts these names in other letter case. Values: `UTF-8`, `ASCII`, `ISO-8859-1`, `ISO-8859-2`, `ISO-8859-3`, `ISO-8859-4`, `ISO-8859-5`, `ISO-8859-6`, `ISO-8859-7`, `ISO-8859-8`, `ISO-8859-9`, `ISO-8859-10`, `ISO-8859-13`, `ISO-8859-14`, `ISO-8859-15`, `ISO-8859-16`, `Windows-1251`, `Windows-1252`, `Windows-1254`, `CP850`.
-- `strict` (boolean, default `false`): A row with a wrong number of values ends the task with a `ParseException` instead of being skipped.
+- `strict` (boolean, default `false`): A row with a wrong number of values ends the task with a `ParseException` instead of being skipped, and duplicate column names in the header row end it instead of being reported as warning 1795200504.
 - `recordNumberField` (string, not empty): Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map.
 
 Exactly one of `file` and `url` is required.
@@ -80,6 +83,7 @@ mbstring if the extension is missing.
 | 1795200501 | error message | A row has a wrong number of values. The row is skipped. |
 | 1795200501 | `ParseException` | The same, with `strict: true`. The task ends. |
 | 1795200504 | warning message | The header row has duplicate column names. Only the last column of each name is used. |
+| 1795200505 | `ParseException` | The header row has duplicate column names, with `strict: true`. The task ends before the first record. |
 | 1795200801 | `InvalidConfigurationException` | `file` has a type that is not allowed. Thrown when the records are read. |
 | 1795200201 | `MissingResourceException` | The file does not exist or cannot be read, or the default loader got a `url`. Thrown when the records are read. |
 | 1795200101 | `MissingResourceException` | The path is not allowed, e.g. absolute or outside of the working directory (default loader). |
