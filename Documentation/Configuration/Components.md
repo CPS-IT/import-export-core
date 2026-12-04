@@ -272,6 +272,9 @@ processor reads only as many as it needs for the current batch).
   is marked as failed: enqueuing it again with `requeue` writes the records
   again. Records read in advance (`buildQueue()`) and runs that skip
   records for a checkpoint get no `completeBatch()`.
+  `completeBatch()` assumes one record per claimed item, returned in the
+  order of `$claimed`; a subclass that returns records differently has to
+  override it.
 * After the task (`complete()`), all remaining claimed items are marked as
   finished.
 * If the task fails (`fail()`), the items that were read and not finished
