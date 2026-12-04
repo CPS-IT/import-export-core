@@ -26,6 +26,11 @@ $set = (new TransferSetFactory($taskFactory))
 
 See [Components](Components.md) for the registry and the instantiators.
 
+To validate the configuration of each component against its JSON schema
+when a task is created, pass a `JsonSchemaConfigurationValidator` as third
+argument of the `ComponentFactory` (requires opis/json-schema; see
+[Validation at runtime](../Configuration/Schemas.md#validation-at-runtime)).
+
 ## Running tasks
 
 `DataTransferProcessor::process()` runs one task and returns a

@@ -91,6 +91,12 @@ the component does, messages, exceptions and requirements. It has no list
 of options (see
 [decision 1](../Decisions/0001-documentation.md#amendment-options-from-the-schemas)).
 
+A component of another package can ship its schema as well. Applications
+that validate configurations at runtime register it with the
+`ComponentSchemaRegistry` (see
+[Schemas of other components](../Configuration/Schemas.md#schemas-of-other-components));
+without a registered schema, the component is not validated.
+
 The reference [Configuration/Components.md](../Configuration/Components.md)
 is generated for the components of the core from their schemas (options and
 examples) and docblocks (behaviour):
