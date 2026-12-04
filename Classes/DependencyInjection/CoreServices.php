@@ -53,6 +53,9 @@ use CPSIT\ImportExportCore\Processor\ValueRulesPreProcessor;
 use CPSIT\ImportExportCore\Processor\XMLMapperPreProcessor;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
+use CPSIT\ImportExportCore\Schema\ComponentConfigurationValidatorInterface;
+use CPSIT\ImportExportCore\Schema\ComponentSchemaRegistry;
+use CPSIT\ImportExportCore\Schema\JsonSchemaConfigurationValidator;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
@@ -60,6 +63,7 @@ use CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter;
 use CPSIT\ImportExportCore\State\IdMapInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
@@ -88,6 +92,11 @@ use Symfony\Component\DependencyInjection\Reference;
  *
  * Definitions that exist already are kept. The parameter
  * `import_export.allow_class_names` (default true) is passed to the registry.
+ *
+ * The component factory validates the configurations of components against
+ * their JSON schemas if the container has a
+ * `ComponentConfigurationValidatorInterface` service, e.g. after
+ * `enableConfigurationValidation()`.
  */
 final class CoreServices
 {
@@ -142,6 +151,7 @@ final class CoreServices
         self::define($container, ComponentFactory::class, [
             new Reference(ComponentRegistryInterface::class),
             new Reference(InstantiatorInterface::class),
+            new Reference(ComponentConfigurationValidatorInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
         ]);
         self::alias($container, ComponentFactoryInterface::class, ComponentFactory::class);
         self::define($container, TransferTaskFactory::class, [new Reference(ComponentFactoryInterface::class)]);
@@ -175,6 +185,23 @@ final class CoreServices
         ComponentPass::registerAttributeForAutoconfiguration($container);
         $container->addCompilerPass(new CoreComponentTagPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, CoreComponentTagPass::PRIORITY);
         $container->addCompilerPass(new ComponentPass());
+    }
+
+    /**
+     * Enables the validation of component configurations against their JSON
+     * schemas when tasks are created. Requires opis/json-schema.
+     *
+     * Defines the `ComponentSchemaRegistry` with the schemas of the core and
+     * the `JsonSchemaConfigurationValidator` as
+     * `ComponentConfigurationValidatorInterface`. Definitions that exist
+     * already are kept. Add schemas of other components with method calls on
+     * the registry definition, e.g. `addDirectory`.
+     */
+    public static function enableConfigurationValidation(ContainerBuilder $container): void
+    {
+        self::define($container, ComponentSchemaRegistry::class, []);
+        self::define($container, JsonSchemaConfigurationValidator::class, [new Reference(ComponentSchemaRegistry::class)]);
+        self::alias($container, ComponentConfigurationValidatorInterface::class, JsonSchemaConfigurationValidator::class);
     }
 
     /**

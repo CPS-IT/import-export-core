@@ -24,14 +24,19 @@ use CPSIT\ImportExportCore\DependencyInjection\UnconfiguredIdMap;
 use CPSIT\ImportExportCore\DependencyInjection\UnconfiguredQueueRepository;
 use CPSIT\ImportExportCore\Event\NullEventDispatcher;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
+use CPSIT\ImportExportCore\Factory\ComponentFactory;
 use CPSIT\ImportExportCore\Factory\ComponentIdentifier;
 use CPSIT\ImportExportCore\Factory\ComponentRegistry;
 use CPSIT\ImportExportCore\Factory\ComponentRole;
+use CPSIT\ImportExportCore\Factory\TransferTaskFactory;
 use CPSIT\ImportExportCore\Processor\CleanPreProcessor;
 use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
+use CPSIT\ImportExportCore\Schema\ComponentConfigurationValidatorInterface;
+use CPSIT\ImportExportCore\Schema\ComponentSchemaRegistry;
+use CPSIT\ImportExportCore\Schema\JsonSchemaConfigurationValidator;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\IdMapInterface;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
@@ -189,6 +194,57 @@ class CoreServicesTest extends TestCase
         $container->compile();
 
         self::assertInstanceOf(InMemoryIdMap::class, $container->get(IdMapInterface::class));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function taskWithUnknownOption(): array
+    {
+        return [
+            'source' => ['component' => 'source.null@1'],
+            'target' => ['component' => 'target.null@1'],
+            'preProcessors' => [['component' => 'processor.set-values@1', 'config' => ['values' => ['a' => 1], 'valuez' => 1]]],
+        ];
+    }
+
+    public function testConfigurationsAreNotValidatedByDefault(): void
+    {
+        $container = ContainerFactory::create();
+        $taskFactory = $container->get(TransferTaskFactory::class);
+        self::assertInstanceOf(TransferTaskFactory::class, $taskFactory);
+
+        self::assertFalse($container->has(ComponentConfigurationValidatorInterface::class));
+        self::assertCount(1, $taskFactory->create('news', self::taskWithUnknownOption())->getPreProcessors());
+    }
+
+    public function testEnableConfigurationValidation(): void
+    {
+        $container = ContainerFactory::create(CoreServices::enableConfigurationValidation(...));
+        $taskFactory = $container->get(TransferTaskFactory::class);
+        self::assertInstanceOf(TransferTaskFactory::class, $taskFactory);
+        self::assertInstanceOf(JsonSchemaConfigurationValidator::class, $container->get(ComponentConfigurationValidatorInterface::class));
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionCode(ComponentFactory::SCHEMA_VIOLATION_EXCEPTION_CODE);
+        $this->expectExceptionMessage('in task "news": config: Unknown option: valuez.');
+
+        $taskFactory->create('news', self::taskWithUnknownOption());
+    }
+
+    public function testSchemasOfOtherComponentsAreAddedToTheRegistry(): void
+    {
+        $container = ContainerFactory::create(static function (ContainerBuilder $container): void {
+            CoreServices::enableConfigurationValidation($container);
+            $container->getDefinition(ComponentSchemaRegistry::class)
+                ->addMethodCall('addFile', [__DIR__ . '/../Schema/Fixtures/ThirdParty/common.json'])
+                ->addMethodCall('addComponentSchema', ['processor.acme.label@1', __DIR__ . '/../Schema/Fixtures/ThirdParty/label.json']);
+        });
+        $validator = $container->get(ComponentConfigurationValidatorInterface::class);
+        self::assertInstanceOf(ComponentConfigurationValidatorInterface::class, $validator);
+
+        self::assertTrue($validator->hasSchema('processor.acme.label@1'));
+        self::assertTrue($validator->hasSchema('processor.set-values@1'));
     }
 
     public function testUnconfiguredIdMapThrowsWhenUsed(): void
