@@ -34,19 +34,62 @@ None.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `rules` | list of rules | | yes | The rules, in order. Must not be empty, and must be a list (`- rule: ...`), not a map. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.value-rules@1 -->
+
+- `rules` (list of maps, required, not empty): The rules, in order. A list (`- rule: ...`), not a map.
+  - `rule` (string, required): Type of the rule; it defines the other keys. Values: `fallback`, `default`, `copy`, `rename`, `map`, `remove`, `trim`, `wrap`, `join`.
+  - with `rule: fallback`: If `field` is empty, it gets the first non-empty value of the fields `from`.
+    - `field` (string, required, not empty): Field to fill.
+    - `from` (list of strings, required, not empty): Fields to take the value from, in order. Also for one field, a list is needed, e.g. `from: [abstract]`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+      - `field` (string, required, not empty): Field whose value is tested.
+      - `equals` (string, number, boolean or null): The value of `field` is `equals`, compared as strings as in `map`. `null` matches a missing field and `null`, nothing else.
+      - `in` (list of strings, numbers, booleans or null): The value of `field` is one of the values, compared as in `equals`. An empty list never matches.
+      - `empty` (boolean): `true`: the field is missing, `null` or `''`; `false`: otherwise.
+  - with `rule: default`: If `field` is empty, it gets `value`.
+    - `field` (string, required, not empty): Field to fill.
+    - `value` (string, number, boolean or null, required): The default value.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+  - with `rule: copy`: `field` gets the value of `from`; an existing value is replaced.
+    - `field` (string, required, not empty): Target field.
+    - `from` (string, required, not empty): Source field.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+  - with `rule: rename`: `field` gets the value of `from`, and `from` is removed.
+    - `field` (string, required, not empty): New field name.
+    - `from` (string, required, not empty): Old field name.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+  - with `rule: map`: `field` gets `values[current value]`, compared as strings (`5` and `'5'` are the same, `true` is `'1'`). Unmapped values are kept, or replaced by `otherwise` if it is given.
+    - `field` (string, required, not empty): Field to map.
+    - `values` (map, required, not empty): The mapping, value => new value. The new values must be scalar or `null`.
+    - `otherwise` (string, number, boolean or null): Value for values without mapping; `otherwise: null` sets them to `null`.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+  - with `rule: remove`: The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of a list, e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.
+    - `fields` (list of strings, required, not empty): The fields or paths to remove.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+  - with `rule: trim`: Whitespace around the string in `field` is removed.
+    - `field` (string, required, not empty): Field to trim.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+  - with `rule: wrap`: A non-empty value of `field` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped.
+    - `field` (string, required, not empty): Field to wrap.
+    - `prefix` (string, default `''`): Text before the value.
+    - `suffix` (string, default `''`): Text after the value.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+  - with `rule: join`: `field` gets the non-empty values of the fields `from`, joined by `separator`.
+    - `field` (string, required, not empty): Target field.
+    - `from` (list of strings, required, not empty): Fields to join, in order.
+    - `separator` (string, default `' '`): Text between the values.
+    - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 Each rule is a map with the key `rule` (the name of the rule), the keys of
 the rule and optionally `when`. Unknown rule names and unknown keys are not
 allowed. An invalid configuration throws an `InvalidConfigurationException`
 (code 1451659793) when the task is created.
-
-In the tables below, "field name" is a string that is not empty, "list of
-field names" a list of such strings with at least one element, and "value"
-a scalar (string, integer, float, boolean) or `null`.
 
 ## Rules
 
@@ -55,39 +98,19 @@ a scalar (string, integer, float, boolean) or `null`.
 If `field` is empty, it gets the first non-empty value of the fields in
 `from`. If all are empty, `field` is not changed.
 
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | Field to fill. |
-| `from` | list of field names | yes | Fields to take the value from, in order. Also for one field, a list is needed: `from: [abstract]`. |
-
 ### default
 
 If `field` is empty, it gets `value`.
-
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | Field to fill. |
-| `value` | value | yes | The default value. |
 
 ### copy
 
 `field` gets the value of `from`. If `from` is missing, `field` is set to
 `null`.
 
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | Target field. An existing value is replaced. |
-| `from` | field name | yes | Source field. |
-
 ### rename
 
 As `copy`, and `from` is removed afterwards. If `from` is missing, `field`
 is set to `null`.
-
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | New field name. |
-| `from` | field name | yes | Old field name. |
 
 ### map
 
@@ -97,12 +120,6 @@ A value without mapping is kept, or replaced by `otherwise` if that key is
 given. A field that is missing, `null` or not scalar is not mapped; with
 `otherwise`, it gets that value.
 
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | Field to map. |
-| `values` | map of value => value | yes | The mapping. Must not be empty. The new values must be scalar or `null`. |
-| `otherwise` | value | no | Value for values without mapping. `otherwise: null` sets them to `null`. |
-
 ### remove
 
 Removes fields. A name with dots is a path into nested arrays; `*` stands
@@ -111,18 +128,10 @@ for every element of an array, e.g. `address.street` or
 path, e.g. `address.street`, that field is removed instead. Missing fields
 and paths are ignored.
 
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `fields` | list of field names or paths | yes | The fields to remove. |
-
 ### trim
 
 Removes whitespace at the start and the end of a string in `field`. Other
 values are not changed.
-
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | Field to trim. |
 
 ### wrap
 
@@ -130,34 +139,17 @@ If `field` holds a scalar value that is not `''`, it becomes `prefix` .
 value . `suffix`. `true` is written as `1`, `false` as `0`. Empty, missing
 and non-scalar values are not changed.
 
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | Field to wrap. |
-| `prefix` | string | no | Text before the value. Default `''`. |
-| `suffix` | string | no | Text after the value. Default `''`. |
-
 ### join
 
 `field` gets the scalar, non-empty values of the fields in `from`, joined
 by `separator`. Missing, empty and non-scalar values are left out. If no
 value is left, `field` is set to `''`.
 
-| Key | Type | Required | Description |
-|---|---|---|---|
-| `field` | field name | yes | Target field. |
-| `from` | list of field names | yes | Fields to join, in order. |
-| `separator` | string | no | Text between the values. Default `' '` (one space). |
-
 ### Condition `when`
 
 A rule with `when` is only applied if the condition matches. The condition
-has the key `field` and exactly one test:
-
-| Test | Type | Matches if |
-|---|---|---|
-| `equals` | value | The value of `field` is `equals`, compared as strings as in `map`. `equals: null` matches a missing field and `null`, nothing else. |
-| `in` | list of values | The value of `field` is one of the values, compared as in `equals`. An empty list never matches. |
-| `empty` | bool | `empty: true` matches if the field is empty (missing, `null` or `''`); `empty: false` matches otherwise. |
+has the key `field` and exactly one test, `equals`, `in` or `empty`, see
+the options above.
 
 ## Simple example
 
@@ -252,5 +244,5 @@ The rule `map` for `type` is applied only to partners and resellers;
 `reseller` has no mapping, so it gets `otherwise`. The path `internal.notes`
 is ignored because the record has no field `internal`.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#valuerulespreprocessor).

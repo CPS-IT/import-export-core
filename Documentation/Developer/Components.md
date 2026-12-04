@@ -100,9 +100,10 @@ composer docs:reference
 ```
 
 The reference shows per option the type, `required` or `default`, `enum` or
-`const`, `minItems`, `maxItems`, `minProperties` and `maxProperties` (as "not
-empty", "at least N", "at most N" or "exactly N"), `minimum` and `maximum`, the `description` and `examples`, and the options of
-nested maps and lists defined in the component schema itself. Groups of
+`const`, `minItems`, `maxItems`, `minProperties`, `maxProperties`,
+`minLength` and `maxLength` (as "not empty", "at least N", "at most N" or
+"exactly N"), `minimum` and `maximum`, the `description` and `examples`, and
+the options of nested maps and lists defined in the component schema itself. Groups of
 `oneOf` with one `required` option each become "Exactly one of ... is
 required". The reference does not show these keywords, so a rule expressed
 by them must also be stated in the `description` of the option:
@@ -110,8 +111,9 @@ by them must also be stated in the `description` of the option:
 * `if`/`then`/`else` (except `allOf` items whose `if` tests one constant,
   shown as variants such as the rules of `processor.value-rules@1`),
   `dependentSchemas` and `not`
-* `contains`, `propertyNames`, `patternProperties`, `pattern`, `minLength`,
-  `maxLength`, `exclusiveMinimum`, `exclusiveMaximum` and `uniqueItems`
+* `contains`, `propertyNames`, `patternProperties`, `pattern`,
+  `exclusiveMinimum`, `exclusiveMaximum` and `uniqueItems`, e.g. a `pattern`
+  that only requires a character other than whitespace
 * `oneOf` groups other than the groups of `required` above
 * `anyOf`/`oneOf` branches written inline instead of as `$ref` to a
   definition; only their types are shown
@@ -120,10 +122,34 @@ by them must also be stated in the `description` of the option:
 * the nested options of shared definitions in `common.v1.json`; only their
   description is shown
 
+The pages in [Configuration/Components/](../Configuration/Components/README.md)
+are written by hand, except for the list of options: `composer
+docs:reference` fills a block of each page with the options of one
+identifier, rendered as in the reference. The block is marked by two lines
+that must each start a line; inside fenced code blocks they are ignored. The
+content between them is replaced on every run:
+
+```markdown
+## Options
+
+<!-- generated:options processor.set-values@1 -->
+<!-- /generated:options -->
+
+Text written by hand, e.g. about errors.
+```
+
+The command fails if the directory of the pages is missing, or if a page
+has no block, a block without end, an end without block, a block in a
+block, a block without identifier, a block whose identifier has no schema
+or a second block of the same identifier. Facts about an option normally
+belong in the schema, not next to the block; notes on the behaviour may
+stay next to it, and the page explains the behaviour and gives examples.
+
 `composer lint` fails if a component has no `#[AsComponent]` attribute or no
 schema, if its docblock still has a `Configuration` section (a line starting
-with `Configuration` and ending with `:`, or `Configuration: none.`), or if
-the reference is not current.
+with `Configuration` and ending with `:`, or `Configuration: none.`), if
+the reference or a block of a page is not current, or if a page has no
+valid block.
 
 ## Dependencies
 

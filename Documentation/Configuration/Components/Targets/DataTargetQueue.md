@@ -41,10 +41,12 @@ transaction and does nothing at the end of the task.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `identifier` | string | | yes | Name of the queue. Must not be empty. |
-| `allowUpdate` | bool | `false` | no | Records already in the queue are set back to new instead of being skipped. |
+<!-- generated:options target.queue@1 -->
+
+- `identifier` (string, required, not empty): Name of the queue.
+- `allowUpdate` (boolean, default `false`): Records already in the queue are set back to new instead of being skipped.
+
+<!-- /generated:options -->
 
 `identifier` is an option in `config`, not the key `identifier` next to
 `class`. An invalid configuration throws an `InvalidConfigurationException`
@@ -125,5 +127,5 @@ import:
       tasks: enqueueProducts, importProducts
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#datatargetqueue).

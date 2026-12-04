@@ -61,10 +61,12 @@ this source, since each run claims new items.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `identifier` | string | | yes | Name of the queue. Must not be empty. Use the same name as in `DataTargetQueue`. |
-| `limit` | int | 10 | no | Maximum number of items per run. Must be at least 1. |
+<!-- generated:options source.queue@1 -->
+
+- `identifier` (string, required, not empty): Name of the queue, e.g. the same as in `target.queue@1`.
+- `limit` (integer, default `10`, minimum 1): Maximum number of items per run.
+
+<!-- /generated:options -->
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -130,5 +132,5 @@ import:
 Run the set once to fill the queue and process the first 200 records; then
 run the task `process` until the queue has no new items.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#datasourcequeue).

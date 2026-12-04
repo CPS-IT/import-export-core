@@ -10,7 +10,7 @@
     "properties": {
         "table": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/table",
-            "description": "Table to read, optionally `schema.table`."
+            "description": "Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit."
         },
         "connection": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/connection"
@@ -20,7 +20,7 @@
             "items": {
                 "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
             },
-            "description": "Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted."
+            "description": "Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit."
         },
         "where": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/where"
@@ -39,7 +39,7 @@
         },
         "orderBy": {
             "type": "object",
-            "description": "Sort order, column => `ASC` or `DESC` (not case-sensitive). Not together with `cursorField`.",
+            "description": "Sort order, column => `ASC` or `DESC` (not case-sensitive). Not together with `cursorField`. Column names: letters, digits and `_`, not starting with a digit.",
             "propertyNames": {
                 "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
             },
@@ -55,7 +55,7 @@
         },
         "cursorField": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
-            "description": "A unique, sortable column, e.g. `uid`. Records are read in ascending order of this column, in pages of `pageSize` records, and an interrupted task continues after the last processed record. Must be one of `fields`, if `fields` are given. Not together with `orderBy`."
+            "description": "A unique, sortable column, e.g. `uid`. Records are read in ascending order of this column, in pages of `pageSize` records, and an interrupted task continues after the last processed record. Must be one of `fields`, if `fields` are given. Not together with `orderBy`. Letters, digits and `_`, not starting with a digit."
         },
         "pageSize": {
             "type": "integer",
@@ -328,7 +328,7 @@
                     "additionalProperties": {
                         "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
                     },
-                    "description": "Column of the related table => column of the outer table. The rows match if the values are equal."
+                    "description": "Column of the related table => column of the outer table. The rows match if the values are equal. Column names: letters, digits and `_`, not starting with a digit."
                 },
                 "filter": {
                     "$ref": "#/$defs/condition"

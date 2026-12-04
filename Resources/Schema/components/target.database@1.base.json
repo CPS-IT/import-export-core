@@ -10,7 +10,7 @@
     "properties": {
         "table": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/table",
-            "description": "Table to write, optionally `schema.table`."
+            "description": "Table to write, optionally `schema.table`. Letters, digits and `_`, not starting with a digit."
         },
         "connection": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/connection"
@@ -21,13 +21,13 @@
                 "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
             },
             "default": [],
-            "description": "Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`; a record without any of the key fields is inserted, a record with only some of them fails. In mode `update-only`, `key` must be empty or `[idField]`, and empty with `targetIdField`. A comma-separated string is not accepted."
+            "description": "Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`; a record without any of the key fields is inserted, a record with only some of them fails. In mode `update-only`, `key` must be empty or `[idField]`, and empty with `targetIdField`. A comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit."
         },
         "idField": {
             "type": "string",
             "pattern": "^([A-Za-z_][A-Za-z0-9_]*)?$",
             "default": "id",
-            "description": "Primary key column. Its value is reported as target ID for the ID map: taken from the record, from the existing row on update, or from the generated ID after an insert. `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`."
+            "description": "Primary key column. Its value is reported as target ID for the ID map: taken from the record, from the existing row on update, or from the generated ID after an insert. `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`. Letters, digits and `_`, not starting with a digit."
         },
         "mode": {
             "enum": [

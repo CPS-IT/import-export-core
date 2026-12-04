@@ -22,7 +22,7 @@
         },
         "where": {
             "type": "object",
-            "description": "Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters.",
+            "description": "Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters. Column names: letters, digits and `_`, not starting with a digit.",
             "propertyNames": {
                 "$ref": "#/$defs/column"
             },

@@ -11,11 +11,11 @@
     "properties": {
         "table": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/table",
-            "description": "Relation table, optionally `schema.table`."
+            "description": "Relation table, optionally `schema.table`. Letters, digits and `_`, not starting with a digit."
         },
         "targetField": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
-            "description": "Field that receives the IDs."
+            "description": "Field that receives the IDs. Letters, digits and `_`, not starting with a digit."
         },
         "connection": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/connection"
@@ -23,23 +23,23 @@
         "idField": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
             "default": "uid",
-            "description": "Field of the record holding its ID."
+            "description": "Field of the record holding its ID. Letters, digits and `_`, not starting with a digit."
         },
         "localField": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
             "default": "uid_local",
-            "description": "Column of the relation table referring to the record."
+            "description": "Column of the relation table referring to the record. Letters, digits and `_`, not starting with a digit."
         },
         "foreignField": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
             "default": "uid_foreign",
-            "description": "Column of the relation table with the related ID."
+            "description": "Column of the relation table with the related ID. Letters, digits and `_`, not starting with a digit."
         },
         "sortField": {
             "type": "string",
             "pattern": "^([A-Za-z_][A-Za-z0-9_]*)?$",
             "default": "sorting",
-            "description": "Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`."
+            "description": "Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`. Letters, digits and `_`, not starting with a digit."
         },
         "where": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/where",

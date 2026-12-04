@@ -52,23 +52,26 @@ store.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `file` | string | | yes, unless `url` | Location of the file, passed to the resource loader. With the default loader a path relative to the working directory. Must not be empty. |
-| `url` | string | | yes, unless `file` | URL of the file. Needs a resource loader that supports URLs. Must not be empty. |
-| `fields` | list of strings or comma-separated string | | no | Field names, in the order of the columns. Names must not be empty and must be unique. Without `fields`, the first row holds the field names. |
-| `header` | bool | `true` without `fields`, `false` with `fields` | no | Whether the first row holds field names. With `fields` and `header: true`, `fields` name the columns and the first row is skipped. Without `fields` and with `header: false`, the fields are the column numbers, starting at 0. |
-| `delimiter` | string | `,` | no | Exactly one character (byte). |
-| `enclosure` | string | `"` | no | Exactly one character (byte). |
-| `escape` | string | `\` | no | One character (byte), or `''` for none. |
-| `encoding` | string | `UTF-8` | no | Encoding of the file, not case-sensitive. One of `UTF-8`, `ASCII`, `ISO-8859-1` to `ISO-8859-10`, `ISO-8859-13` to `ISO-8859-16`, `Windows-1251`, `Windows-1252`, `Windows-1254`, `CP850`. |
-| `strict` | bool | `false` | no | A row with a wrong number of values ends the task with a `ParseException` instead of being skipped. |
-| `recordNumberField` | string | | no | Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map. Must not be empty. |
+<!-- generated:options source.csv@1 -->
 
-Exactly one of `file` and `url` must be given. An invalid configuration
-throws an `InvalidConfigurationException` (code 1451659793) when the task is
-created. This includes an encoding that needs mbstring if the extension is
-missing.
+- `file` (string): Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty.
+- `url` (string): URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty.
+- `fields` (list of strings or string): Field names, in the order of the columns: a list of strings or a comma-separated string. Names must not be empty and must be unique. Without `fields`, the first row holds the field names.
+- `header` (boolean): Whether the first row holds field names. Default: `true` without `fields`, `false` with `fields`. With `fields` and `header: true`, `fields` name the columns and the first row is skipped. Without `fields` and with `header: false`, the fields are the column numbers, starting at 0.
+- `delimiter` (string, default `','`): Separator of the values: exactly one byte, i.e. one ASCII character.
+- `enclosure` (string, default `'"'`): Quote character: exactly one byte, i.e. one ASCII character.
+- `escape` (string, default `\`): Escape character: one byte, i.e. one ASCII character, or `''` for none.
+- `encoding` (string, default `UTF-8`): Encoding of the file; values are converted to UTF-8. Encodings other than UTF-8 and ASCII require the PHP extension mbstring. The component also accepts these names in other letter case. Values: `UTF-8`, `ASCII`, `ISO-8859-1`, `ISO-8859-2`, `ISO-8859-3`, `ISO-8859-4`, `ISO-8859-5`, `ISO-8859-6`, `ISO-8859-7`, `ISO-8859-8`, `ISO-8859-9`, `ISO-8859-10`, `ISO-8859-13`, `ISO-8859-14`, `ISO-8859-15`, `ISO-8859-16`, `Windows-1251`, `Windows-1252`, `Windows-1254`, `CP850`.
+- `strict` (boolean, default `false`): A row with a wrong number of values ends the task with a `ParseException` instead of being skipped.
+- `recordNumberField` (string, not empty): Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map.
+
+Exactly one of `file` and `url` is required.
+
+<!-- /generated:options -->
+
+An invalid configuration throws an `InvalidConfigurationException` (code
+1451659793) when the task is created. This includes an encoding that needs
+mbstring if the extension is missing.
 
 ## Messages and errors
 
@@ -137,5 +140,5 @@ The record number depends on the position of the row in the file. Use it as
 source ID only if rows are not inserted or removed between runs. Skipped
 rows with a wrong number of values are counted as well.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#datasourcecsv).

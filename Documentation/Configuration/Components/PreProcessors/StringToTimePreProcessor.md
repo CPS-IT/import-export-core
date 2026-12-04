@@ -42,11 +42,16 @@ None. Set the default time zone of PHP if the dates have no time zone.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `fields` | list of strings or comma-separated string | | yes | Fields to convert. Names are trimmed; empty names are dropped. At least one name is needed. |
-| `multipleRowFields` | list of strings or comma-separated string | | no | Fields holding a list of child rows. The fields in `fields` are converted in each child row. At least one name is needed if the option is given. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.string-to-time@1 -->
+
+- `fields` (list of strings or string, required): Fields to convert: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed.
+- `multipleRowFields` (list of strings or string): Fields holding a list of child rows; the fields in `fields` are converted in each child row. A list of strings or a comma-separated string with at least one name.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -112,5 +117,5 @@ Record before and after the first pre-processor:
 
 The timestamps are those of the time zone UTC.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#stringtotimepreprocessor).

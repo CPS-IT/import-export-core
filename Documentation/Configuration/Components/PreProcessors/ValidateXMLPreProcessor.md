@@ -52,12 +52,17 @@ and external DTDs in the records are not loaded.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `fields` | list or comma-separated string | | yes | Fields to check. Must contain at least one name. |
-| `identifier` | string | `uid` | no | Field with the ID of the record, used in the messages. Must not be empty. |
-| `schema` | map | | no | The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both. Without `schema`, only well-formedness is checked. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.validate-xml@1 -->
+
+- `fields` (list of strings or string, required): Fields to check, in order: a list of strings or a comma-separated string with at least one name.
+- `identifier` (string, default `uid`, not empty): Field with the ID of the record, used in the messages.
+- `schema` (map): The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both, passed to the resource loader; with the default loader, a path relative to the working directory. Without `schema`, only well-formedness is checked.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -126,5 +131,5 @@ import:
           fields: [orderId, status]
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#validatexmlpreprocessor).

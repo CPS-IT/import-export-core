@@ -23,11 +23,11 @@
         "expression": {
             "type": "string",
             "pattern": "\\S",
-            "description": "XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`."
+            "description": "XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`. Must not be empty or only whitespace; the expression itself is checked only when the records are read."
         },
         "namespaces": {
             "type": "object",
-            "description": "Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`.",
+            "description": "Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`; URIs must not be empty.",
             "propertyNames": {
                 "pattern": "^[A-Za-z_][A-Za-z0-9._-]*$"
             },

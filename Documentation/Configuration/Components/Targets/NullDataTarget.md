@@ -26,7 +26,13 @@ None.
 
 ## Options
 
-None. The target ignores `config`.
+<!-- generated:options target.null@1 -->
+
+None.
+
+<!-- /generated:options -->
+
+The target ignores `config`.
 
 ## Simple example
 
@@ -61,4 +67,4 @@ import:
         component: target.null@1
 ```
 
-See the generated [reference](../../Components.md#nulldatatarget).
+See also the generated [reference](../../Components.md#nulldatatarget).

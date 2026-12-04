@@ -11,7 +11,7 @@
         "fields": {
             "type": "object",
             "minProperties": 1,
-            "description": "Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied.",
+            "description": "Field => options, a map, not a list, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied. The options are applied in this order, independent of their order in the configuration: `str_replace`, `stripslashes`, `strip_emptytags`, `strip_tags`, `htmlspecialchars`, `strip_spaces`, `trim`, `ltrim`, `rtrim`, `strtolower`, `strtoupper`.",
             "additionalProperties": {
                 "$ref": "#/$defs/options"
             }
@@ -51,7 +51,7 @@
                 },
                 "strip_emptytags": {
                     "type": "boolean",
-                    "description": "Removes empty HTML elements, e.g. `<p></p>` or `<p class=\"x\"> </p>`, in one pass: an element that becomes empty is kept."
+                    "description": "Removes empty HTML elements, e.g. `<p></p>`, `<p class=\"x\"> </p>` or `<p class='x'></p>`, in one pass: an element that becomes empty is kept, e.g. `<div><span></span></div>` becomes `<div></div>`. If the regular expression fails, e.g. at the PCRE limits, the value is kept."
                 },
                 "strip_tags": {
                     "type": "boolean",
@@ -79,7 +79,7 @@
                 },
                 "strtolower": {
                     "type": "boolean",
-                    "description": "Converts ASCII letters to lower case (`strtolower()`); other letters are not changed."
+                    "description": "Converts ASCII letters to lower case (`strtolower()`); other letters, e.g. `Ä`, are not changed."
                 },
                 "strtoupper": {
                     "type": "boolean",

@@ -42,17 +42,17 @@ None.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `fields` | map of field => options | | yes | The fields to join. Must not be empty, and must be a map, not a list. A field without options is written as `field: {}`. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.implode-array@1 -->
 
-Options of a field:
+- `fields` (map, required, not empty): Field => options, a map, not a list, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.
+  - `child` (string, not empty): Key of the array inside the field.
+  - `wrap` (string, default `','`): Separator between the values.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `child` | string | | Key of the array inside the field. Must not be empty. |
-| `wrap` | string | `,` | Separator between the values. |
+<!-- /generated:options -->
+
+See [Disabling components](../../README.md#disabling-components) for
+`disable`.
 
 Other option names are not allowed. An invalid configuration throws an
 `InvalidConfigurationException` (code 1451659793) when the task is created.
@@ -112,5 +112,5 @@ two or more as a list; in both cases the field becomes a string:
 ['isbn' => '978-3', 'title' => 'Example', 'authors' => 'Ann; Bob', 'keywords' => 'php']
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#implodearraypreprocessor).
