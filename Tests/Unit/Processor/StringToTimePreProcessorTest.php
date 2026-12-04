@@ -47,6 +47,14 @@ final class StringToTimePreProcessorTest extends TestCase
         );
     }
 
+    public function testKeepsTimestampZero(): void
+    {
+        self::assertSame(
+            ['foo' => 0],
+            self::process(['fields' => 'foo'], ['foo' => '1970-01-01 00:00:00 UTC'])
+        );
+    }
+
     /**
      * @return iterable<string, array{mixed}>
      */

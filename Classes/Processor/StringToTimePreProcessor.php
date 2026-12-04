@@ -74,7 +74,8 @@ final class StringToTimePreProcessor implements PreProcessorInterface, Configura
     {
         foreach ($fields as $field) {
             $value = $record[$field] ?? null;
-            $record[$field] = \is_string($value) ? (strtotime($value) ?: null) : null;
+            $timestamp = \is_string($value) ? strtotime($value) : false;
+            $record[$field] = false === $timestamp ? null : $timestamp;
         }
 
         return $record;
