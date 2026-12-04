@@ -34,6 +34,7 @@ documentation.
 | [#133](https://github.com/CPS-IT/import-export-core/issues/133) | `#[AsComponent]` attribute and DI compiler pass; requires `symfony/dependency-injection` | #132 |
 | [#134](https://github.com/CPS-IT/import-export-core/issues/134) | JSON schemas (base and closed) for all core components | #132 |
 | [#135](https://github.com/CPS-IT/import-export-core/issues/135) | Component documentation generated from the schemas | #134 |
+| [#188](https://github.com/CPS-IT/import-export-core/issues/188) | Publish the documentation on GitHub Pages next to the API reference | #135 |
 | [#136](https://github.com/CPS-IT/import-export-core/issues/136) | Optional: validate the configuration at runtime | #134 |
 | [#147](https://github.com/CPS-IT/import-export-core/issues/147) | `StringToTimePreProcessor` keeps the timestamp 0 instead of turning it into `null` (behaviour change) | |
 | [#144](https://github.com/CPS-IT/import-export-core/issues/144) | Count only records that `persist()` wrote; skipped duplicates counted separately | |
