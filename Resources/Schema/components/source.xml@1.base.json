@@ -14,7 +14,7 @@
         "element": {
             "type": "string",
             "pattern": "^([A-Za-z_][A-Za-z0-9._-]*:)?[A-Za-z_][A-Za-z0-9._-]*$",
-            "description": "Name of the record elements, e.g. `item`, or `prefix:item` with a prefix of `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other.",
+            "description": "Name of the record elements, e.g. `item`, or `prefix:item`; the prefix must be defined in `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other.",
             "examples": [
                 "item",
                 "atom:entry"

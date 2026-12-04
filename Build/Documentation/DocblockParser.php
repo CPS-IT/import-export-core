@@ -21,7 +21,11 @@ namespace CPSIT\ImportExportCore\Build\Documentation;
  */
 final class DocblockParser
 {
-    private const CONFIGURATION_MARKER = 'Configuration:';
+    /**
+     * `Configuration:` with options on the same line, or a line that starts
+     * with `Configuration` and ends with `:`, e.g. `Configuration options:`.
+     */
+    private const CONFIGURATION_MARKER = '/^Configuration(?::(.*)|[^:]*:)$/';
 
     /**
      * The configuration is null if the docblock has no configuration section.
@@ -38,8 +42,8 @@ final class DocblockParser
             if (str_starts_with($line, '@')) {
                 break;
             }
-            if ($configuration === null && str_starts_with($line, self::CONFIGURATION_MARKER)) {
-                $rest = trim(substr($line, \strlen(self::CONFIGURATION_MARKER)));
+            if ($configuration === null && preg_match(self::CONFIGURATION_MARKER, $line, $matches) === 1) {
+                $rest = trim($matches[1] ?? '');
                 $configuration = $rest === '' ? [] : [$rest];
                 continue;
             }

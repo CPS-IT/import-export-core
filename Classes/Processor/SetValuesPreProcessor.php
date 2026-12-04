@@ -23,10 +23,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 /**
  * Sets fields to constant values, e.g. a record type or a storage page.
  * Existing values are replaced.
- *
- * Configuration:
- *
- * - `values` (map of field => scalar or null, required, not empty): the values
  */
 #[AsComponent('processor.set-values@1')]
 final class SetValuesPreProcessor implements PreProcessorInterface, ConfigurableInterface

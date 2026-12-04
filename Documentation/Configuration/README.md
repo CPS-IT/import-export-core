@@ -6,8 +6,9 @@ set runs several tasks one after the other.
 
 The options of the components are listed in
 [Components.md](Components.md). [Components/](Components/README.md) has a
-page per component with explanations and examples. The options are also
-described by [JSON schemas](Schemas.md), one per component identifier.
+page per component with explanations and examples. The options are
+described by [JSON schemas](Schemas.md), one per component identifier; the
+reference is generated from them.
 
 ## File structure
 

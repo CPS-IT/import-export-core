@@ -63,25 +63,6 @@ use Doctrine\DBAL\Connection;
  * looks up the row again; a record whose row does not exist then is not
  * written either: `persist()` returns `false`, and the record is counted as
  * skipped and gets no ID mapping as well.
- *
- * Configuration:
- *
- * - `table` (string, required): table name, optionally `schema.table`
- * - `connection` (string, default `default`): name of the connection in the
- *   connection provider
- * - `key` (list of strings): fields identifying an existing row, e.g.
- *   `['import_source', 'import_id']`. In mode `upsert`, all records are
- *   inserted without key.
- * - `idField` (string, default `id`): primary key column. Its value is
- *   reported as target ID for the ID map: taken from the record, from the
- *   existing row on update, or from the generated ID after an insert. Set it
- *   to '' for tables without such a column; the target reports no IDs then.
- * - `mode` (string, default `upsert`): `upsert` updates existing rows and
- *   inserts the other records, as described above. `update-only` only
- *   updates existing rows, as described above; `idField` must not be empty,
- *   and `key` must be empty or `[idField]`.
- * - `targetIdField` (string): only in mode `update-only`, without `key`.
- *   Field of the record holding the target ID; must differ from `idField`.
  */
 #[AsComponent('target.database@1')]
 class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, BatchAwareInterface, IdentifyingTargetInterface, FailureAwareInterface, DisableableInterface, LoggingInterface

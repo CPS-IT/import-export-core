@@ -35,11 +35,6 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  * they are, and items that no longer exist are skipped without an exception.
  * An item released or enqueued again with `requeue` while the run processes
  * it stays new and is processed again by a later run.
- *
- * Configuration:
- *
- * - `identifier` (string, required): the queue
- * - `limit` (int, default 10): items per run
  */
 #[AsComponent('source.queue@1')]
 class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, FailureAwareInterface

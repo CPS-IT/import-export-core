@@ -20,11 +20,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
  * Sets a value.
- *
- * Configuration:
- *
- * - `field` (string, required): the field
- *   to set
  */
 #[AsComponent('processor.acme.valid@1', deprecated: 'processor.acme.valid@2')]
 #[AsComponent('processor.acme.valid@2')]

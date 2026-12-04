@@ -70,7 +70,7 @@ create them; they are removed together with the deprecated interfaces.
 4. Remove `isDisabled()`, unless the component has to decide itself; then
    implement `Component\DisableableInterface`. Configurations use `disable`
    instead of `disabled`, see [Conditions](Conditions.md).
-5. Document the options in the class docblock, see
+5. Document the options, see
    [Components](Components.md#documenting-options).
 
 ```php

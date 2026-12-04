@@ -15,11 +15,13 @@ declare(strict_types=1);
 
 namespace CPSIT\ImportExportCore\Tests\Unit\Build\Documentation\Fixtures;
 
+use CPSIT\ImportExportCore\Attribute\AsComponent;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
- * Has no configuration section.
+ * Has no schema.
  */
+#[AsComponent('processor.acme.undocumented@1')]
 final class UndocumentedPreProcessor implements PreProcessorInterface
 {
     public function process(array $record): array

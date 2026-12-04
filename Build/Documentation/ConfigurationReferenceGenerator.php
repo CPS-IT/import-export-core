@@ -26,8 +26,10 @@ use CPSIT\ImportExportCore\Pipeline\PostProcessorInterface;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
- * Generates the configuration reference of the components (Markdown) from
- * their class docblocks, see Documentation/Decisions/0001-documentation.md.
+ * Generates the configuration reference of the components (Markdown): the
+ * options and examples from the schemas in Resources/Schema/, the description
+ * of the behaviour from the class docblocks, see
+ * Documentation/Decisions/0001-documentation.md.
  */
 final class ConfigurationReferenceGenerator
 {
@@ -53,9 +55,13 @@ final class ConfigurationReferenceGenerator
         'CPSIT\\ImportExportCore\\Pipeline\\Legacy\\',
     ];
 
+    private readonly SchemaOptionRenderer $schemas;
+
     public function __construct(
         private readonly DocblockParser $parser = new DocblockParser(),
+        ?SchemaOptionRenderer $schemas = null,
     ) {
+        $this->schemas = $schemas ?? new SchemaOptionRenderer(\dirname(__DIR__, 2) . '/Resources/Schema');
     }
 
     /**
@@ -101,7 +107,7 @@ final class ConfigurationReferenceGenerator
 
     /**
      * @param list<class-string> $classNames
-     * @throws \UnexpectedValueException if a docblock does not follow the convention
+     * @throws \UnexpectedValueException if a component has no identifier or no schema, or documents its options in the docblock
      */
     public function generate(array $classNames): string
     {
@@ -114,18 +120,23 @@ final class ConfigurationReferenceGenerator
             }
             $docComment = (new \ReflectionClass($className))->getDocComment();
             $documentation = $this->parser->parse($docComment === false ? '' : $docComment);
-            if ($documentation['configuration'] === null) {
-                $errors[] = $className . ': no configuration section';
+            if ($documentation['configuration'] !== null) {
+                $errors[] = $className . ': configuration section in the docblock, describe the options in the schema';
+            }
+            $identifier = $this->getSchemaIdentifier($className);
+            if ($identifier === null) {
+                $errors[] = $className . ': no #[AsComponent] attribute';
                 continue;
             }
-            foreach ($this->findInvalidLines($documentation['configuration']) as $line) {
-                $errors[] = $className . ': invalid line "' . $line . '"';
+            if (!$this->schemas->hasSchema($identifier)) {
+                $errors[] = $className . ': no schema components/' . $identifier . '.base.json';
+                continue;
             }
-            $sections[$type][$className] = $documentation;
+            $sections[$type][$className] = ['summary' => $documentation['summary'], 'identifier' => $identifier];
         }
         if ($errors !== []) {
             throw new \UnexpectedValueException(
-                'Invalid component docblocks:' . \PHP_EOL . implode(\PHP_EOL, $errors),
+                'Invalid component documentation:' . \PHP_EOL . implode(\PHP_EOL, $errors),
                 1795017601
             );
         }
@@ -134,28 +145,23 @@ final class ConfigurationReferenceGenerator
     }
 
     /**
-     * A configuration section is `none.` or a list with one item per option:
-     * `- `name` (type, required|default ...): description`. Continuation lines
-     * and nested items are indented.
+     * The identifier whose schema documents the options: the first one that
+     * is not deprecated, otherwise the first one.
      *
-     * @return list<string>
+     * @param class-string $className
      */
-    private function findInvalidLines(string $configuration): array
+    private function getSchemaIdentifier(string $className): ?string
     {
-        if ($configuration === 'none.') {
-            return [];
-        }
-        $invalid = [];
-        foreach (explode("\n", $configuration) as $line) {
-            if ($line === '' || str_starts_with($line, '  ')) {
-                continue;
-            }
-            if (preg_match('/^- `[^`]+` \(.+\)/', $line) !== 1) {
-                $invalid[] = $line;
+        $first = null;
+        foreach ((new \ReflectionClass($className))->getAttributes(AsComponent::class) as $attribute) {
+            $component = $attribute->newInstance();
+            $first ??= $component->identifier;
+            if ($component->deprecated === false || $component->deprecated === '') {
+                return $component->identifier;
             }
         }
 
-        return $invalid;
+        return $first;
     }
 
     /**
@@ -197,18 +203,19 @@ final class ConfigurationReferenceGenerator
     }
 
     /**
-     * @param array<class-string, array<class-string, array{summary: string, configuration: ?string}>> $sections
+     * @param array<class-string, array<class-string, array{summary: string, identifier: string}>> $sections
      */
     private function render(array $sections): string
     {
         $lines = [
             '# Configuration of components',
             '',
-            '<!-- Generated by `composer docs:reference` from the class docblocks. Do not edit. -->',
+            '<!-- Generated by `composer docs:reference` from the schemas in Resources/Schema/ and the class docblocks. Do not edit. -->',
             '',
             'Components are configured in a task by `component` (component identifier,',
             'registered short name or class name; `class` is a synonym) and `config` (the',
-            'options listed here):',
+            'options listed here). The options are described by the JSON schema of the',
+            'component identifier, see [JSON schemas of the components](Schemas.md):',
             '',
             '```yaml',
             'preProcessors:',
@@ -248,9 +255,16 @@ final class ConfigurationReferenceGenerator
                     $lines[] = $documentation['summary'];
                 }
                 $lines[] = '';
-                $lines[] = 'Configuration:';
+                $lines[] = 'Options (schema `' . $documentation['identifier'] . '`):';
                 $lines[] = '';
-                $lines[] = (string)$documentation['configuration'];
+                $lines = [...$lines, ...$this->schemas->renderOptions($documentation['identifier'])];
+                $examples = $this->schemas->renderExamples($documentation['identifier']);
+                if ($examples !== []) {
+                    $lines[] = '';
+                    $lines[] = 'Examples:';
+                    $lines[] = '';
+                    $lines = [...$lines, ...$examples];
+                }
             }
         }
 

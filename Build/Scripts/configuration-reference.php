@@ -14,8 +14,9 @@ declare(strict_types=1);
  */
 
 /*
- * Writes Documentation/Configuration/Components.md from the class docblocks of
- * the components. With --check, it only tells whether the file is current.
+ * Writes Documentation/Configuration/Components.md from the schemas in
+ * Resources/Schema/ and the class docblocks of the components. With --check,
+ * it only tells whether the file is current.
  */
 
 use CPSIT\ImportExportCore\Build\Documentation\ConfigurationReferenceGenerator;

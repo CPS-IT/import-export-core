@@ -1,0 +1,10 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.acme.broken@1.base",
+    "type": "object",
+    "properties": {
+        "field": {
+            "$ref": "#/$defs/missing"
+        }
+    }
+}

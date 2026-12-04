@@ -81,7 +81,8 @@ under `archive/` (for example `archive/develop`).
    below). For a breaking change or a deprecation, add an entry to the
    `Unreleased` section of `UPGRADE.md` describing who is affected and how to
    migrate. A new or changed component
-   documents its options in the class docblock (see
+   describes its options in its JSON schema in `Resources/Schema/components/`
+   and its behaviour in the class docblock (see
    [decision 1](Documentation/Decisions/0001-documentation.md)); run
    `composer docs:reference` afterwards.
 4. Run tests and linters locally.

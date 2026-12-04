@@ -62,6 +62,22 @@ class DocblockParserTest extends TestCase
         );
     }
 
+    public function testReadsConfigurationWithOtherMarkerLine(): void
+    {
+        self::assertSame(
+            ['summary' => 'Reads records.', 'configuration' => '- `table` (string, required)'],
+            $this->subject->parse("/**\n * Reads records.\n *\n * Configuration options:\n *\n * - `table` (string, required)\n */")
+        );
+    }
+
+    public function testDoesNotTakeOtherLinesStartingWithConfigurationAsMarker(): void
+    {
+        self::assertSame(
+            ['summary' => "Reads records.\nConfiguration errors are reported.", 'configuration' => null],
+            $this->subject->parse("/**\n * Reads records.\n * Configuration errors are reported.\n */")
+        );
+    }
+
     public function testReturnsNullWithoutConfigurationSection(): void
     {
         self::assertSame(

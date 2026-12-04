@@ -42,8 +42,11 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * information if it is not. A file that is missing or empty is logged as
  * error 1508914547. The finisher does not stop the task or change the file.
  *
- * The schema is loaded and checked before the file is read. Schemas it
- * names in `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are
+ * The schema is loaded and checked before the file is read. A schema that
+ * cannot be loaded, is empty or includes a schema that cannot be loaded
+ * throws a `MissingResourceException` (1795200901), a schema that is not a
+ * valid XML schema a `ParseException` (1795200904). Schemas it names in
+ * `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are
  * loaded with the same resource loader, relative to the location of the
  * naming schema; with the default loader, absolute paths and URLs are not
  * allowed.
@@ -53,18 +56,6 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * other types as constructor arguments.
  *
  * Moved from Finisher\ValidateXML of t3import_export.
- *
- * Configuration:
- *
- * - `file` (string, required unless `url`): location of the XML file, passed
- *   to the resource loader; with the default loader a path relative to the
- *   working directory
- * - `url` (string, required unless `file`): URL of the XML file; requires a
- *   resource loader that supports URLs, e.g. `HttpResourceLoader`
- * - `schema` (map): the XML schema, `{file: ...}` or `{url: ...}`. A schema
- *   that cannot be loaded, is empty or includes a schema that cannot be
- *   loaded throws a `MissingResourceException` (1795200901), a schema that
- *   is not a valid XML schema a `ParseException` (1795200904)
  */
 #[AsComponent('finisher.validate-xml@1')]
 final class ValidateXMLFinisher implements FinisherInterface, ConfigurableInterface, LoggingInterface

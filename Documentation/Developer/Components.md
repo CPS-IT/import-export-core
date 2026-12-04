@@ -82,22 +82,48 @@ keys for that reason. See [Conditions](Conditions.md).
 
 ## Documenting options
 
-The class docblock starts with a summary. The options follow under the line
-`Configuration:` as a list, one item per option: name, type and `required` or
-the default in parentheses, then the description. Continuation lines and
-nested items are indented by two spaces. A component without options has the
-line `Configuration: none.` (see
-[decision 1](../Decisions/0001-documentation.md#docblock-convention)).
+The options of a component are described by a JSON schema per component
+identifier, `<identifier>.base.json` with a closed `<identifier>.json` (see
+[JSON schemas of the components](../Configuration/Schemas.md)): type,
+`required`, `default`, `enum` and a `description` per option, and `examples`
+of the whole `config` map. The class docblock describes the behaviour: what
+the component does, messages, exceptions and requirements. It has no list
+of options (see
+[decision 1](../Decisions/0001-documentation.md#amendment-options-from-the-schemas)).
 
 The reference [Configuration/Components.md](../Configuration/Components.md)
-is generated from these docblocks for the components of the core:
+is generated for the components of the core from their schemas (options and
+examples) and docblocks (behaviour):
 
 ```bash
 composer docs:reference
 ```
 
-`composer lint` fails if a component has no configuration section, if the
-section does not follow the convention, or if the reference is not current.
+The reference shows per option the type, `required` or `default`, `enum` or
+`const`, `minItems`, `maxItems`, `minProperties` and `maxProperties` (as "not
+empty", "at least N", "at most N" or "exactly N"), `minimum` and `maximum`, the `description` and `examples`, and the options of
+nested maps and lists defined in the component schema itself. Groups of
+`oneOf` with one `required` option each become "Exactly one of ... is
+required". The reference does not show these keywords, so a rule expressed
+by them must also be stated in the `description` of the option:
+
+* `if`/`then`/`else` (except `allOf` items whose `if` tests one constant,
+  shown as variants such as the rules of `processor.value-rules@1`),
+  `dependentSchemas` and `not`
+* `contains`, `propertyNames`, `patternProperties`, `pattern`, `minLength`,
+  `maxLength`, `exclusiveMinimum`, `exclusiveMaximum` and `uniqueItems`
+* `oneOf` groups other than the groups of `required` above
+* `anyOf`/`oneOf` branches written inline instead of as `$ref` to a
+  definition; only their types are shown
+* the top-level `description` of the schema; the reference takes the
+  behaviour from the class docblock
+* the nested options of shared definitions in `common.v1.json`; only their
+  description is shown
+
+`composer lint` fails if a component has no `#[AsComponent]` attribute or no
+schema, if its docblock still has a `Configuration` section (a line starting
+with `Configuration` and ending with `:`, or `Configuration: none.`), or if
+the reference is not current.
 
 ## Dependencies
 

@@ -30,16 +30,6 @@ use CPSIT\ImportExportCore\State\IdMapInterface;
  *
  * The field may also hold a list of IDs. Empty values (`null`, `''`, `0`) are
  * left unchanged.
- *
- * Configuration:
- *
- * - `field` (string, required): field holding the reference
- * - `namespace` (string, required): namespace of the referenced records in
- *   the ID map
- * - `separator` (string): for fields holding several IDs as a string, e.g. `,`
- * - `onMissing` (string, default `fail`): what happens if a referenced ID has
- *   no mapping: `fail` throws an exception, `keep` keeps the source ID,
- *   `empty` removes it. `keep` and `empty` log a warning.
  */
 #[AsComponent('processor.resolve-reference@1')]
 final class ResolveReferencePreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface

@@ -29,24 +29,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * A value is empty if the field is missing, null or ''. Every rule may have a
  * condition `when`: `{field, equals}`, `{field, in}` or `{field, empty}`.
  *
- * Configuration:
- *
- * - `rules` (list of rules, required, not empty), each with `rule`:
- *   - `fallback`: `field` empty -> first non-empty value of the fields `from`
- *   - `default`: `field` empty -> `value`
- *   - `copy`: `field` = value of `from`
- *   - `rename`: `field` = value of `from`, `from` removed
- *   - `map`: `field` = `values[current]`; unmapped values are kept, or
- *     replaced by `otherwise` if given
- *   - `remove`: the fields `fields` are removed. A name with dots is a path
- *     into nested arrays, `*` stands for every element of a list:
- *     `address.street`, `children.*.hidden`. A field whose name is the
- *     whole path is removed instead
- *   - `trim`: whitespace around the string in `field` is removed
- *   - `wrap`: `field` not empty -> `prefix` . value . `suffix` (both default '')
- *   - `join`: `field` = non-empty values of the fields `from`, joined by
- *     `separator` (default ' ')
- *
  * @phpstan-type Condition array{field: string, equals?: scalar|null, in?: list<scalar|null>, empty?: bool}
  * @phpstan-type Rule array{rule: string, field?: string, from?: string|list<string>, value?: scalar|null, values?: array<scalar|null>, otherwise?: scalar|null, fields?: list<string>, separator?: string, prefix?: string, suffix?: string, when?: Condition}
  */

@@ -41,8 +41,9 @@ People who write components or use the library in an application.
 * [Decisions](Decisions/): decision records, e.g.
   [1. Documentation](Decisions/0001-documentation.md)
 
-The configuration reference is generated from the class docblocks of the
-components (convention in [decision 1](Decisions/0001-documentation.md)):
+The configuration reference is generated from the JSON schemas of the
+components (options and examples) and their class docblocks (behaviour), see
+[decision 1](Decisions/0001-documentation.md):
 
 ```bash
 composer docs:reference   # write Documentation/Configuration/Components.md

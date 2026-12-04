@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:cpsit:import-export:component:source.database@1.base",
     "title": "Database source",
-    "description": "Reads records from a database table via Doctrine DBAL (class `CPSIT\\ImportExportCore\\Dbal\\DataSourceDBAL`). Requires the package doctrine/dbal and a connection provider of the application. With `cursorField`, records are read in pages and an interrupted task continues after the last processed record. Not expressed by the schema: `cursorField` must be one of `fields`, if `fields` are given; `timezone` must be a time zone identifier known to PHP; conditions in `filter` may be nested at most 8 levels deep.",
+    "description": "Reads records from a database table via Doctrine DBAL (class `CPSIT\\ImportExportCore\\Dbal\\DataSourceDBAL`). Requires the package doctrine/dbal and a connection provider of the application. With `cursorField`, records are read in pages and an interrupted task continues after the last processed record. Not expressed by the schema, see the options: `cursorField` must be one of `fields`, `timezone` must be known to PHP, `filter` may be nested at most 8 levels deep.",
     "type": "object",
     "required": [
         "table"
@@ -27,12 +27,12 @@
         },
         "filter": {
             "$ref": "#/$defs/condition",
-            "description": "Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters."
+            "description": "Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters. Conditions may be nested at most 8 levels deep."
         },
         "timezone": {
             "type": "string",
             "minLength": 1,
-            "description": "Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`. Default: PHP's default time zone.",
+            "description": "Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`, known to PHP. Default: PHP's default time zone.",
             "examples": [
                 "Europe/Berlin"
             ]
@@ -328,7 +328,7 @@
                     "additionalProperties": {
                         "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
                     },
-                    "description": "Column of the related table => column of the outer table; not empty. The rows match if the values are equal."
+                    "description": "Column of the related table => column of the outer table. The rows match if the values are equal."
                 },
                 "filter": {
                     "$ref": "#/$defs/condition"

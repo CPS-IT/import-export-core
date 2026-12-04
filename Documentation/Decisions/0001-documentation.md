@@ -66,6 +66,10 @@ CONTRIBUTING, UPGRADE and CHANGELOG stay in the root directory.
 
 ## Docblock convention
 
+Superseded for the options by the
+[amendment](#amendment-options-from-the-schemas): the docblock keeps the
+summary, the options moved into the JSON schemas.
+
 The class docblock of a component starts with a summary. The options follow
 under the line `Configuration:`, as a Markdown list:
 
@@ -90,6 +94,32 @@ under the line `Configuration:`, as a Markdown list:
 ## Consequences
 
 * Existing docblocks are converted to the convention.
-* New components need a configuration section, or CI fails.
+* New components need a JSON schema with their options (see the
+  [amendment](#amendment-options-from-the-schemas)), or CI fails.
 * GitHub Pages must be enabled for the repository (source: GitHub Actions).
 * The guides are written one by one; the index lists missing pages.
+
+## Amendment: options from the schemas
+
+2026-12-04, issue
+[#135](https://github.com/CPS-IT/import-export-core/issues/135)
+
+Since [#134](https://github.com/CPS-IT/import-export-core/issues/134), the
+options of every component of the core are also described by a JSON schema
+per component identifier (`Resources/Schema/components/`). Keeping them in the
+docblocks as well would mean two descriptions that drift apart.
+
+* The schemas are the only description of the options. The generator renders
+  the options (type, `required` or default, description, allowed values,
+  nested options of the component schema) and the `examples` of the base
+  schema of each identifier.
+* The class docblock describes the behaviour and has no `Configuration:`
+  section. The generator takes its summary as the text of the component.
+* `composer lint:docs` fails if a component has no `#[AsComponent]`
+  attribute or no base schema for its identifier, if a docblock still has a
+  `Configuration` section, or if the reference is not current.
+* Keywords the generator does not render (listed in
+  [Writing components](../Developer/Components.md#documenting-options)) must
+  be stated in the description of the option.
+* The hand-written pages in `Documentation/Configuration/Components/` are not
+  generated yet; they still have their own tables of options.

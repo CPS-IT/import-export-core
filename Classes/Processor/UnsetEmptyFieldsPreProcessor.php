@@ -26,10 +26,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  *
  * Moved from UnsetEmptyFields of t3import_export. Note that
  * `ValueRulesPreProcessor` considers only missing fields, null and '' empty.
- *
- * Configuration:
- *
- * - `fields` (list or comma-separated string, required): fields to check
  */
 #[AsComponent('processor.unset-empty@1')]
 final class UnsetEmptyFieldsPreProcessor implements PreProcessorInterface, ConfigurableInterface

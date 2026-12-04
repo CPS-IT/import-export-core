@@ -42,20 +42,6 @@ use CPSIT\ImportExportCore\Resource\PathResolverInterface;
  * `file` must have one of the allowed file types (`FileTypePolicy`), by
  * default `csv`, `tsv` or `txt`. The application can pass other types as
  * constructor argument. Executable files are never allowed.
- *
- * Configuration:
- *
- * - `file` (string, required): path of the file, resolved by the path
- *   resolver; by default relative to the working directory. Missing
- *   directories are created.
- * - `fields` (list of strings or comma-separated string): fields to write,
- *   in this order; without `fields`, the fields of the first record
- * - `header` (bool, default true): writes the field names in the first row
- * - `delimiter` (string, default ','): one character
- * - `enclosure` (string, default '"'): one character
- * - `escape` (string, default '\'): one character, or '' for none
- * - `bom` (bool, default false): starts the file with a UTF-8 byte order
- *   mark, e.g. for spreadsheet applications
  */
 #[AsComponent('target.csv@1')]
 class DataTargetCSV implements DataTargetInterface, ConfigurableInterface, EmptyRunAwareInterface

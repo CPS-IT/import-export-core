@@ -11,11 +11,11 @@
         "file": {
             "type": "string",
             "pattern": "\\S",
-            "description": "Path of the file, resolved by the path resolver of the application; by default relative to the working directory. Must not be empty."
+            "description": "Path of the file, resolved by the path resolver of the application; by default relative to the working directory. Missing directories are created. Must not be empty."
         },
         "fields": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/csvFields",
-            "description": "Fields to write, in this order. Names must not be empty and must be unique. Without `fields`, the fields of the first record."
+            "description": "Fields to write, in this order: a list of strings or a comma-separated string. Names must not be empty and must be unique. Without `fields`, the fields of the first record."
         },
         "header": {
             "type": "boolean",

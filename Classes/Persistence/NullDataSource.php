@@ -21,8 +21,6 @@ use CPSIT\ImportExportCore\Attribute\AsComponent;
  * Data source without records, e.g. for tasks that only run initializers or
  * finishers. Note that finishers run, but the target's `persistAll()` is not
  * called without records.
- *
- * Configuration: none.
  */
 #[AsComponent('source.null@1')]
 final class NullDataSource implements DataSourceInterface

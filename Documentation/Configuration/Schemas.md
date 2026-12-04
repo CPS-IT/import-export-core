@@ -29,7 +29,8 @@ since it is read from `config`. Sources and targets have no `disable`.
 
 The base schema has a `title`, a `description`, the options with `default`
 values and descriptions, and `examples` of valid configurations. The
-documentation of the components will be generated from it.
+options and examples in the reference [Components.md](Components.md) are
+generated from it (`composer docs:reference`).
 
 ## Closed and base schema
 

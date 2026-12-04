@@ -36,10 +36,6 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * during the evaluation are reported when a record is processed. With a
  * custom `ExpressionEvaluatorInterface`, the expressions are not parsed in
  * advance; all errors are reported when a record is processed.
- *
- * Configuration:
- *
- * - `fields` (map of field => expression, required, not empty): the expressions
  */
 #[AsComponent('processor.evaluate-expressions@1')]
 final class EvaluateExpressionsPreProcessor implements PreProcessorInterface, ConfigurableInterface

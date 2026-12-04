@@ -11,7 +11,7 @@
         "fields": {
             "type": "object",
             "minProperties": 1,
-            "description": "Field => expression. Expressions must not be empty.",
+            "description": "Field => expression of the Symfony ExpressionLanguage, with the variable `record`; the default evaluator adds the functions `upper`, `lower`, `trim`, `date` and `strtotime`. Expressions must not be empty.",
             "additionalProperties": {
                 "type": "string",
                 "pattern": "\\S"

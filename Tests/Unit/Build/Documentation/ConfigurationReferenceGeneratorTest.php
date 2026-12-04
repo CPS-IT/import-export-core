@@ -16,6 +16,8 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Tests\Unit\Build\Documentation;
 
 use CPSIT\ImportExportCore\Build\Documentation\ConfigurationReferenceGenerator;
+use CPSIT\ImportExportCore\Build\Documentation\DocblockParser;
+use CPSIT\ImportExportCore\Build\Documentation\SchemaOptionRenderer;
 use CPSIT\ImportExportCore\Dbal\DataSourceDBAL;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyPreProcessorAdapter;
 use CPSIT\ImportExportCore\Tests\Unit\Build\Documentation\Fixtures\AbstractPreProcessor;
@@ -32,7 +34,10 @@ class ConfigurationReferenceGeneratorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->subject = new ConfigurationReferenceGenerator();
+        $this->subject = new ConfigurationReferenceGenerator(
+            new DocblockParser(),
+            new SchemaOptionRenderer(__DIR__ . '/Fixtures/Schema'),
+        );
     }
 
     public function testFindsInstantiableComponents(): void
@@ -75,7 +80,7 @@ class ConfigurationReferenceGeneratorTest extends TestCase
 
                 Reads nothing.
 
-                Configuration:
+                Options (schema `source.acme.nothing@1`):
 
                 none.
 
@@ -91,10 +96,17 @@ class ConfigurationReferenceGeneratorTest extends TestCase
 
                 Sets a value.
 
-                Configuration:
+                Options (schema `processor.acme.valid@2`):
 
-                - `field` (string, required): the field
-                  to set
+                - `field` (string, required): The field to set.
+
+                Examples:
+
+                ```yaml
+                component: processor.acme.valid@2
+                config:
+                  field: title
+                ```
 
                 MD,
             $reference
@@ -102,13 +114,30 @@ class ConfigurationReferenceGeneratorTest extends TestCase
         self::assertStringNotContainsString('NoComponent', $reference);
     }
 
-    public function testThrowsExceptionForInvalidDocblocks(): void
+    public function testTakesOptionsFromFirstIdentifierThatIsNotDeprecated(): void
+    {
+        self::assertStringContainsString(
+            'Options (schema `processor.acme.valid@2`):',
+            $this->subject->generate([ValidPreProcessor::class])
+        );
+    }
+
+    public function testTakesOptionsFromFirstIdentifierIfAllAreDeprecated(): void
+    {
+        self::assertStringContainsString(
+            'Options (schema `source.acme.nothing@1`):',
+            $this->subject->generate([SourceWithoutOptions::class])
+        );
+    }
+
+    public function testThrowsExceptionForInvalidComponents(): void
     {
         $this->expectException(\UnexpectedValueException::class);
         $this->expectExceptionCode(1795017601);
         $this->expectExceptionMessage(
-            InvalidPreProcessor::class . ': invalid line "- `field`: the field (required)"' . \PHP_EOL
-            . UndocumentedPreProcessor::class . ': no configuration section'
+            InvalidPreProcessor::class . ': configuration section in the docblock, describe the options in the schema' . \PHP_EOL
+            . InvalidPreProcessor::class . ': no #[AsComponent] attribute' . \PHP_EOL
+            . UndocumentedPreProcessor::class . ': no schema components/processor.acme.undocumented@1.base.json'
         );
 
         $this->subject->generate([InvalidPreProcessor::class, ValidPreProcessor::class, UndocumentedPreProcessor::class]);

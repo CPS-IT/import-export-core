@@ -11,7 +11,7 @@
         "fields": {
             "type": "object",
             "minProperties": 1,
-            "description": "Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option.",
+            "description": "Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied.",
             "additionalProperties": {
                 "$ref": "#/$defs/options"
             }

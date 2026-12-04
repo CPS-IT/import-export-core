@@ -25,12 +25,6 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  * checksum) are skipped, or set back to new with `allowUpdate`. Skipped
  * records are counted as skipped in the statistics of the result, not as
  * persisted.
- *
- * Configuration:
- *
- * - `identifier` (string, required): the queue
- * - `allowUpdate` (bool, default false): records already in the queue are set
- *   back to new
  */
 #[AsComponent('target.queue@1')]
 class DataTargetQueue implements DataTargetInterface, ConfigurableInterface

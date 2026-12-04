@@ -43,7 +43,7 @@
         },
         "where": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/where",
-            "description": "Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored and reported as warning 1794700031."
+            "description": "Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored, since `localField` is compared with the ID of the record; this is reported once per configuration as warning 1794700031, when the first record is processed."
         },
         "separator": {
             "type": "string",

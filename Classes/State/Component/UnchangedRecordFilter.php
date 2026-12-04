@@ -34,17 +34,6 @@ use CPSIT\ImportExportCore\State\IdMapping;
  * relation lists or resolved references, are detected. The source ID is taken
  * from the record as read from the source. Converters and post-processors are
  * not covered: after changing them, run the task without this filter once.
- *
- * Configuration:
- *
- * - `namespace` (string, required): namespace of the records in the ID map,
- *   as in the `idMap` settings of the task
- * - `sourceIdField` (string, required): field holding the source ID, as in
- *   the `idMap` settings of the task
- * - `targetIdField` (string): field in which `TargetIdPreProcessor` sets the
- *   target ID, as in the `idMap` settings of the task; required if it differs
- *   from `sourceIdField`, otherwise records are written once more after their
- *   first run
  */
 #[AsComponent('filter.unchanged@1')]
 final class UnchangedRecordFilter implements ProcessedRecordFilterInterface, ConfigurableInterface
