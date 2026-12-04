@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:cpsit:import-export:component:source.csv@1.base",
     "title": "CSV source",
-    "description": "Reads records from a CSV file, one record per row (class `CPSIT\\ImportExportCore\\File\\DataSourceCSV`). The file is read row by row; empty rows are skipped and a UTF-8 byte order mark is removed. A row with more or fewer values than fields is skipped and reported as error 1795200501, or ends the task with `strict`. An interrupted task continues after the last record read. `file` must have an allowed file type, by default `csv`, `tsv` or `txt`; the application can allow others. Exactly one of `file` and `url` is required.",
+    "description": "Reads records from a CSV file, one record per row (class `CPSIT\\ImportExportCore\\File\\DataSourceCSV`). The file is read row by row; empty rows are skipped and a UTF-8 byte order mark is removed. A row with more or fewer values than fields is skipped and reported as error 1795200501, or ends the task with `strict`. Duplicate column names in the header row are reported as warning 1795200504 (only the last column of each name is used), or end the task with `strict`. An interrupted task continues after the last record read. `file` must have an allowed file type, by default `csv`, `tsv` or `txt`; the application can allow others. Exactly one of `file` and `url` is required.",
     "type": "object",
     "properties": {
         "file": {
@@ -57,7 +57,7 @@
         "strict": {
             "type": "boolean",
             "default": false,
-            "description": "A row with a wrong number of values ends the task with a `ParseException` instead of being skipped."
+            "description": "A row with a wrong number of values ends the task with a `ParseException` instead of being skipped, and duplicate column names in the header row end it instead of being reported as warning 1795200504."
         },
         "recordNumberField": {
             "type": "string",

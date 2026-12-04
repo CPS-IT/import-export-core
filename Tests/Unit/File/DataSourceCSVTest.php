@@ -185,6 +185,35 @@ class DataSourceCSVTest extends TestCase
         );
     }
 
+    public function testThrowsForDuplicateColumnNamesInStrictMode(): void
+    {
+        $this->loader->set('a.csv', "uid,title,uid,text,title\n1,One,2,Text,Two\n");
+        $records = [];
+
+        try {
+            foreach ($this->subject->getRecords(['file' => 'a.csv', 'strict' => true]) as $record) {
+                $records[] = $record;
+            }
+            self::fail('No exception thrown');
+        } catch (ParseException $exception) {
+            self::assertSame(DataSourceCSV::ERROR_DUPLICATE_COLUMNS, $exception->getCode());
+            self::assertSame('The header row of "a.csv" has duplicate column names: "uid", "title".', $exception->getMessage());
+        }
+        self::assertSame([], $records);
+        self::assertSame([], $this->subject->getAndPurgeMessages());
+    }
+
+    public function testReadsSkippedHeaderRowWithDuplicateColumnNamesInStrictMode(): void
+    {
+        $this->loader->set('a.csv', "x,x\n1,One\n");
+
+        self::assertSame(
+            [['uid' => '1', 'title' => 'One']],
+            $this->read(['file' => 'a.csv', 'fields' => 'uid,title', 'header' => true, 'strict' => true])
+        );
+        self::assertSame([], $this->subject->getAndPurgeMessages());
+    }
+
     public function testDoesNotReportUniqueColumnNames(): void
     {
         $this->loader->set('a.csv', "uid,title\n1,One\n");

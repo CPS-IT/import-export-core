@@ -41,7 +41,8 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * the header and empty rows; a value with line breaks is part of one row.
  * If the header row has duplicate column names, only the last column of each
  * name is used; this is reported once per read as warning 1795200504 with
- * the names.
+ * the names. With `strict`, duplicate column names end the task with a
+ * `ParseException` (1795200505) before the first record is read.
  *
  * The source is resumable: the cursor holds the number and the position of
  * the last record read, so an interrupted task continues after it.
@@ -82,6 +83,7 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
     public const int ERROR_INVALID_CURSOR = 1795200502;
     public const int ERROR_INVALID_CONFIGURATION = 1795200503;
     public const int WARNING_DUPLICATE_COLUMNS = 1795200504;
+    public const int ERROR_DUPLICATE_COLUMNS = 1795200505;
 
     public const array ERROR_CODES = [
         self::ERROR_INVALID_ROW => [
@@ -128,7 +130,7 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
 
     /**
      * @throws MissingResourceException
-     * @throws ParseException with `strict`, for a row with a wrong number of values
+     * @throws ParseException with `strict`, for a row with a wrong number of values or duplicate column names in the header row
      * @return \Generator<array<string, mixed>>
      */
     public function getRecords(array $configuration): iterable
@@ -163,7 +165,7 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
                 }
                 if ($fields === null) {
                     $fields = array_map(static fn (?string $value): string => (string)$value, $row);
-                    $this->reportDuplicateColumns($fields, $location);
+                    $this->reportDuplicateColumns($fields, $location, $strict);
                 }
             }
 
@@ -228,22 +230,30 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
 
     /**
      * Reports duplicate column names of the header row as warning. Only the
-     * last column of each name is used.
+     * last column of each name is used. With `strict`, throws instead.
      *
      * @param list<string> $fields
+     * @throws ParseException with `strict`, if there are duplicate column names
      */
-    private function reportDuplicateColumns(array $fields, string $location): void
+    private function reportDuplicateColumns(array $fields, string $location, bool $strict): void
     {
         $duplicates = array_keys(array_filter(array_count_values($fields), static fn (int $count): bool => $count > 1));
         if ($duplicates === []) {
             return;
+        }
+        $names = implode(', ', array_map(static fn (int|string $name): string => '"' . $name . '"', $duplicates));
+        if ($strict) {
+            throw new ParseException(
+                \sprintf('The header row of "%s" has duplicate column names: %s.', $location, $names),
+                self::ERROR_DUPLICATE_COLUMNS
+            );
         }
         $this->logMessage(
             'Duplicate column names',
             \sprintf(
                 'The header row of "%s" has duplicate column names: %s. Only the last column of each name is used.',
                 $location,
-                implode(', ', array_map(static fn (int|string $name): string => '"' . $name . '"', $duplicates))
+                $names
             ),
             Message::SEVERITY_WARNING,
             self::WARNING_DUPLICATE_COLUMNS

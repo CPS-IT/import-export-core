@@ -248,6 +248,24 @@ rules:
     when: { field: birthDate, equals: 0 }
 ```
 
+### `DataSourceCSV` with `strict` fails for duplicate column names
+
+Issue: [#169](https://github.com/CPS-IT/import-export-core/issues/169)
+
+**Affects**: tasks with `DataSourceCSV` (`source.csv@1`) and `strict: true`
+whose header row has duplicate column names, e.g. two empty column titles.
+
+**Change**: such a task ends with a `ParseException`
+(`DataSourceCSV::ERROR_DUPLICATE_COLUMNS`, 1795200505) before the first
+record is read. Before, only the last column of each name was used and
+warning 1795200504 was reported. Without `strict` nothing changes. A header
+row that is skipped (`fields` with `header: true`) is not checked.
+
+**Migration**: give the columns unique names in the file, or name them with
+`fields` and `header: true`. To keep the previous behaviour, remove
+`strict: true`; rows with a wrong number of values are then skipped and
+reported as error 1795200501 as well.
+
 ## 0.7.1
 
 ### Allowed hosts of `HttpResourceLoader` include the port

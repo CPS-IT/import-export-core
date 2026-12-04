@@ -146,7 +146,8 @@ the task with a `ParseException`. Rows are counted in the file, including
 the header and empty rows; a value with line breaks is part of one row.
 If the header row has duplicate column names, only the last column of each
 name is used; this is reported once per read as warning 1795200504 with
-the names.
+the names. With `strict`, duplicate column names end the task with a
+`ParseException` (1795200505) before the first record is read.
 
 The source is resumable: the cursor holds the number and the position of
 the last record read, so an interrupted task continues after it.
@@ -165,7 +166,7 @@ Options (schema `source.csv@1`):
 - `enclosure` (string, default `'"'`): Quote character: exactly one byte, i.e. one ASCII character.
 - `escape` (string, default `\`): Escape character: one byte, i.e. one ASCII character, or `''` for none.
 - `encoding` (string, default `UTF-8`): Encoding of the file; values are converted to UTF-8. Encodings other than UTF-8 and ASCII require the PHP extension mbstring. The component also accepts these names in other letter case. Values: `UTF-8`, `ASCII`, `ISO-8859-1`, `ISO-8859-2`, `ISO-8859-3`, `ISO-8859-4`, `ISO-8859-5`, `ISO-8859-6`, `ISO-8859-7`, `ISO-8859-8`, `ISO-8859-9`, `ISO-8859-10`, `ISO-8859-13`, `ISO-8859-14`, `ISO-8859-15`, `ISO-8859-16`, `Windows-1251`, `Windows-1252`, `Windows-1254`, `CP850`.
-- `strict` (boolean, default `false`): A row with a wrong number of values ends the task with a `ParseException` instead of being skipped.
+- `strict` (boolean, default `false`): A row with a wrong number of values ends the task with a `ParseException` instead of being skipped, and duplicate column names in the header row end it instead of being reported as warning 1795200504.
 - `recordNumberField` (string, not empty): Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map.
 
 Exactly one of `file` and `url` is required.
