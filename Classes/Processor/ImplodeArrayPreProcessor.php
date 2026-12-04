@@ -27,9 +27,8 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * Joins the values of an array field to a string, e.g. a list read from XML.
  * With `child`, the array in that key of the field is joined; a string in that
  * key replaces the field. Keys are dropped. Fields that are missing or contain
- * no array (or no `child`) are kept. A nested array is joined as the text
- * `Array`, without a PHP warning, and warning 1796169600 is logged with the
- * field name.
+ * no array (or no `child`) are kept. Nested arrays are dropped and only the
+ * other values are joined; warning 1796169600 is logged with the field name.
  *
  * Moved from ImplodeArray of t3import_export.
  */
@@ -90,11 +89,11 @@ final class ImplodeArrayPreProcessor implements PreProcessorInterface, Configura
             if (self::hasNestedArray($value)) {
                 $this->logMessage(
                     'Nested array',
-                    \sprintf('Field "%s" holds a nested array, which is joined as the text "Array".', $field),
+                    \sprintf('Field "%s" holds a nested array, which is dropped. Only the other values are joined.', $field),
                     Message::SEVERITY_WARNING,
                     self::WARNING_NESTED_ARRAY
                 );
-                $value = array_map(static fn (mixed $item): mixed => \is_array($item) ? 'Array' : $item, $value);
+                $value = array_filter($value, static fn (mixed $item): bool => !\is_array($item));
             }
             $record[$field] = implode($options['wrap'] ?? self::DEFAULT_SEPARATOR, $value);
         }
