@@ -226,7 +226,8 @@ final class SchemaOptionRenderer
 
     /**
      * Size and range constraints: `minItems`, `maxItems`, `minProperties`,
-     * `maxProperties`, `minimum` and `maximum`. Other keywords are not shown, see
+     * `maxProperties`, `minLength`, `maxLength`, `minimum` and `maximum`. Other
+     * keywords are not shown, see
      * Documentation/Developer/Components.md#documenting-options.
      *
      * @param array<string, mixed> $node
@@ -235,7 +236,7 @@ final class SchemaOptionRenderer
     private function describeConstraints(array $node): array
     {
         $constraints = [];
-        foreach (['Items' => 'items', 'Properties' => 'keys'] as $suffix => $unit) {
+        foreach (['Items' => 'items', 'Properties' => 'keys', 'Length' => 'characters'] as $suffix => $unit) {
             $min = \is_int($node['min' . $suffix] ?? null) && $node['min' . $suffix] > 0 ? $node['min' . $suffix] : null;
             $max = \is_int($node['max' . $suffix] ?? null) ? $node['max' . $suffix] : null;
             if ($min !== null && $min === $max) {

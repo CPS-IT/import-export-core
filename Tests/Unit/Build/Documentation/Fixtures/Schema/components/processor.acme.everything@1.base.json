@@ -147,7 +147,8 @@
                     "type": "string"
                 },
                 "from": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                 },
                 "when": {
                     "$ref": "#/$defs/condition"
@@ -202,6 +203,8 @@
             "properties": {
                 "label": {
                     "type": "string",
+                    "minLength": 2,
+                    "maxLength": 40,
                     "description": "Label of the tree."
                 },
                 "children": {
