@@ -115,8 +115,11 @@ required". The reference does not show these keywords, so a rule expressed
 by them must also be stated in the `description` of the option:
 
 * `if`/`then`/`else` (except `allOf` items whose `if` tests one constant,
-  shown as variants such as the rules of `processor.value-rules@1`),
-  `dependentSchemas` and `not`
+  shown as variants such as the rules of `processor.value-rules@1`) and
+  `not`. `dependentSchemas` is not used: Ajv rejects valid configurations
+  when it is combined with `unevaluatedProperties` of the closed schema
+  ([#203](https://github.com/CPS-IT/import-export-core/issues/203));
+  `if`/`then` expresses the same
 * `contains`, `propertyNames`, `patternProperties`, `pattern`,
   `exclusiveMinimum`, `exclusiveMaximum` and `uniqueItems`, e.g. a `pattern`
   that only requires a character other than whitespace
