@@ -16,7 +16,8 @@ items that need changes in both are linked there.
 attribute, JSON schemas with optional validation at runtime, the generated
 component documentation and the documentation site, and contains the
 behaviour changes deferred from 0.7.x; see [CHANGELOG.md](CHANGELOG.md) and
-[UPGRADE.md](UPGRADE.md). Bug fixes for 0.8 are released as patch versions.
+[UPGRADE.md](UPGRADE.md). Bug fixes for 0.8 are released as patch versions
+(0.8.1: [#203](https://github.com/CPS-IT/import-export-core/issues/203)).
 
 ## 0.9.0: components moved from the extension
 

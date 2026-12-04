@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.8.1 - 2026-12-04
+
+### Fixed
+
+* The closed schema of `source.database@1` was rejected by Ajv (draft
+  2020-12) for valid configurations without `cursorField`: the rule "no
+  `orderBy` together with `cursorField`" used `dependentSchemas`, which Ajv
+  mishandles together with `unevaluatedProperties`. It is an `if`/`then` item
+  in `allOf` now, with the same meaning; the validation of the core
+  (opis/json-schema) was not affected
+  ([#203](https://github.com/CPS-IT/import-export-core/issues/203))
+
 ## 0.8.0 - 2026-12-04
 
 Breaking changes and their migration are described in
