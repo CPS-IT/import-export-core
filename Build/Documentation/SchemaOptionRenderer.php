@@ -168,15 +168,18 @@ final class SchemaOptionRenderer
                     continue;
                 }
                 [$resolved, $branchBaseId, $references] = $this->resolve($branch, $baseId);
-                if ($references === [] || !$this->expand($references)) {
+                if ($references === []) {
                     continue;
                 }
+                $expand = $this->expand($references);
                 $label = $this->describeType($resolved, $branchBaseId);
                 if (\is_array($resolved['properties'] ?? null) && \is_array($resolved['required'] ?? null) && $resolved['required'] !== []) {
                     $label .= ' with ' . $this->joinWords(array_map(static fn (mixed $name): string => '`' . $name . '`', $resolved['required']), 'and');
                 }
                 $lines[] = $this->joinText($indent . '- ' . $label, [$resolved['description'] ?? null]);
-                $lines = [...$lines, ...$this->renderNested($resolved, $branchBaseId, $indent . '  ')];
+                if ($expand) {
+                    $lines = [...$lines, ...$this->renderNested($resolved, $branchBaseId, $indent . '  ')];
+                }
             }
         }
 
@@ -200,6 +203,7 @@ final class SchemaOptionRenderer
         } elseif (\array_key_exists('default', $resolved)) {
             $attributes[] = 'default ' . $this->formatValue($resolved['default']);
         }
+        $attributes = [...$attributes, ...$this->describeConstraints($resolved)];
         $texts = [$resolved['description'] ?? null];
         if (\is_array($resolved['enum'] ?? null)) {
             $texts[] = 'Values: ' . implode(', ', array_map($this->formatValue(...), $resolved['enum'])) . '.';
@@ -221,8 +225,34 @@ final class SchemaOptionRenderer
     }
 
     /**
+     * Size and range constraints: `minItems`, `minProperties`, `minimum`
+     * and `maximum`. Other keywords are not shown, see
+     * Documentation/Developer/Components.md#documenting-options.
+     *
+     * @param array<string, mixed> $node
+     * @return list<string>
+     */
+    private function describeConstraints(array $node): array
+    {
+        $constraints = [];
+        foreach (['minItems' => 'items', 'minProperties' => 'keys'] as $keyword => $unit) {
+            if (\is_int($node[$keyword] ?? null) && $node[$keyword] > 0) {
+                $constraints[] = $node[$keyword] === 1 ? 'not empty' : 'at least ' . $node[$keyword] . ' ' . $unit;
+            }
+        }
+        foreach (['minimum', 'maximum'] as $keyword) {
+            if (\is_int($node[$keyword] ?? null) || \is_float($node[$keyword] ?? null)) {
+                $constraints[] = $keyword . ' ' . $node[$keyword];
+            }
+        }
+
+        return array_values(array_unique($constraints));
+    }
+
+    /**
      * Nested options of the values of a map, of the items of a list and of
-     * a map.
+     * a map. If a map has both named keys and a schema for other keys, the
+     * other keys get a line of their own before the named ones.
      *
      * @param array<string, mixed> $node
      * @return list<string>
@@ -235,7 +265,14 @@ final class SchemaOptionRenderer
                 continue;
             }
             [$resolved, $childBaseId, $references] = $this->resolve($node[$keyword], $baseId);
-            if ($this->expand($references)) {
+            $expand = $this->expand($references);
+            if ($keyword === 'additionalProperties' && \is_array($node['properties'] ?? null)) {
+                $type = $this->describeType($resolved, $childBaseId);
+                $lines[] = $this->joinText($indent . '- any key except the ones below' . ($type !== '' ? ' (' . $type . ')' : ''), [$resolved['description'] ?? null]);
+                if ($expand) {
+                    $lines = [...$lines, ...$this->renderNested($resolved, $childBaseId, $indent . '  ')];
+                }
+            } elseif ($expand) {
                 $lines = [...$lines, ...$this->renderNested($resolved, $childBaseId, $indent)];
             }
         }

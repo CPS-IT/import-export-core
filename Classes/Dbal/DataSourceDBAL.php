@@ -27,6 +27,8 @@ use Doctrine\DBAL\Query\QueryBuilder;
 /**
  * Reads records from a database table via Doctrine DBAL. Requires the package
  * doctrine/dbal.
+ *
+ * The conditions of `filter` are checked and applied by {@see Filter}.
  */
 #[AsComponent('source.database@1')]
 class DataSourceDBAL implements DataSourceInterface, ConfigurableInterface, ResumableSourceInterface

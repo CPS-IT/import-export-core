@@ -40,8 +40,8 @@ class SchemaOptionRendererTest extends TestCase
                 - `file` (string): Location of the file.
                 - `url` (string): URL of the file, e.g. over HTTPS.
                 - `mode` (string, default `fast`): Speed. Values: `fast`, `slow`.
-                - `limit` (integer or null, default `10`): Example: `5`.
-                - `keys` (list of strings, default `[]`)
+                - `limit` (integer or null, default `10`, minimum 1, maximum 100): Example: `5`.
+                - `keys` (list of strings, default `[]`, at least 2 items)
                 - `rules` (list of maps, required): The rules.
                   - `rule` (string, required): Type of the rule. Values: `copy`, `drop`.
                   - with `rule: copy`: Copies `from` into `field`.
@@ -56,7 +56,13 @@ class SchemaOptionRendererTest extends TestCase
                   - with `rule: drop`: Removes `field`.
                     - `field` (string)
                     - `when` (map): A condition.
-                - `fields` (map): Field => condition.
+                - `fields` (map, not empty): Field => condition.
+                - `tree` (map): A tree of labels.
+                  - any key except the ones below (string or map)
+                    - string: A leaf.
+                    - map: Label => node.
+                  - `label` (string): Label of the tree.
+                  - `children` (string or map): Node for every child.
                 - `disable` (boolean or map): Disables the component.
 
                 Exactly one of `file` and `url` is required.
@@ -88,6 +94,14 @@ class SchemaOptionRendererTest extends TestCase
             implode("\n", $this->subject->renderExamples('processor.acme.everything@1'))
         );
         self::assertSame([], $this->subject->renderExamples('source.acme.nothing@1'));
+    }
+
+    public function testThrowsExceptionForUnresolvedReference(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionCode(1795400102);
+
+        $this->subject->renderOptions('processor.acme.broken@1');
     }
 
     public function testThrowsExceptionForMissingSchema(): void

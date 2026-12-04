@@ -20,7 +20,7 @@
         },
         "schema": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/xmlSchema",
-            "description": "The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both. Without `schema`, only well-formedness is checked."
+            "description": "The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both, passed to the resource loader; with the default loader, a path relative to the working directory. Without `schema`, only well-formedness is checked."
         },
         "disable": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"

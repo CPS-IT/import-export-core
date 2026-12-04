@@ -15,7 +15,7 @@
         },
         "fields": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/csvFields",
-            "description": "Fields to write, in this order. Names must not be empty and must be unique. Without `fields`, the fields of the first record."
+            "description": "Fields to write, in this order: a list of strings or a comma-separated string. Names must not be empty and must be unique. Without `fields`, the fields of the first record."
         },
         "header": {
             "type": "boolean",

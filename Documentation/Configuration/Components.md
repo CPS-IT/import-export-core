@@ -35,17 +35,19 @@ Identifier: `source.database@1`
 Reads records from a database table via Doctrine DBAL. Requires the package
 doctrine/dbal.
 
+The conditions of `filter` are checked and applied by `Filter`.
+
 Options (schema `source.database@1`):
 
 - `table` (string, required): Table to read, optionally `schema.table`.
 - `connection` (string, default `default`): Name of the database connection in the connection provider of the application.
 - `fields` (list of strings): Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted.
 - `where` (map): Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters.
-- `filter` (map): Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters.
+- `filter` (map): Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters. Conditions may be nested at most 8 levels deep.
   - map with `all`: All conditions of the non-empty list apply (AND).
-    - `all` (list of maps, required): Conditions that must all apply.
+    - `all` (list of maps, required, not empty): Conditions that must all apply.
   - map with `any`: One of the conditions of the non-empty list applies (OR).
-    - `any` (list of maps, required): Conditions of which at least one must apply.
+    - `any` (list of maps, required, not empty): Conditions of which at least one must apply.
   - map with `not`: The condition does not apply.
     - `not` (map, required): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
   - map with `field`, `op` and `value`: Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; otherwise a number, string, boolean or relative date.
@@ -62,15 +64,15 @@ Options (schema `source.database@1`):
   - map with `exists`: A row exists in a related table.
     - `exists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
       - `table` (string, required): Table name, optionally qualified by a schema (`schema.table`). Letters, digits and `_`, not starting with a digit.
-      - `match` (map, required): Column of the related table => column of the outer table; not empty. The rows match if the values are equal.
+      - `match` (map, required, not empty): Column of the related table => column of the outer table; not empty. The rows match if the values are equal.
       - `filter` (map): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
   - map with `notExists`: No row exists in a related table.
     - `notExists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
-- `timezone` (string): Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`. Default: PHP's default time zone. Example: `Europe/Berlin`.
+- `timezone` (string): Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`, known to PHP. Default: PHP's default time zone. Example: `Europe/Berlin`.
 - `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive). Not together with `cursorField`.
-- `limit` (integer): Maximum number of records.
+- `limit` (integer, minimum 1): Maximum number of records.
 - `cursorField` (string): A unique, sortable column, e.g. `uid`. Records are read in ascending order of this column, in pages of `pageSize` records, and an interrupted task continues after the last processed record. Must be one of `fields`, if `fields` are given. Not together with `orderBy`.
-- `pageSize` (integer, default `1000`): Records per query with `cursorField`; without `cursorField` it has no effect.
+- `pageSize` (integer, default `1000`, minimum 1): Records per query with `cursorField`; without `cursorField` it has no effect.
 
 Examples:
 
@@ -157,7 +159,7 @@ Options (schema `source.csv@1`):
 
 - `file` (string): Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty.
 - `url` (string): URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty.
-- `fields` (list of strings or string): Field names, in the order of the columns. Names must not be empty and must be unique. Without `fields`, the first row holds the field names.
+- `fields` (list of strings or string): Field names, in the order of the columns: a list of strings or a comma-separated string. Names must not be empty and must be unique. Without `fields`, the first row holds the field names.
 - `header` (boolean): Whether the first row holds field names. Default: `true` without `fields`, `false` with `fields`. With `fields` and `header: true`, `fields` name the columns and the first row is skipped. Without `fields` and with `header: false`, the fields are the column numbers, starting at 0.
 - `delimiter` (string, default `','`): Separator of the values: exactly one byte, i.e. one ASCII character.
 - `enclosure` (string, default `'"'`): Quote character: exactly one byte, i.e. one ASCII character.
@@ -219,7 +221,7 @@ Options (schema `source.xml@1`):
 
 - `file` (string): Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty.
 - `url` (string): URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty.
-- `element` (string): Name of the record elements, e.g. `item`, or `prefix:item` with a prefix of `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other. Examples: `item`, `'atom:entry'`.
+- `element` (string): Name of the record elements, e.g. `item`, or `prefix:item`; the prefix must be defined in `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other. Examples: `item`, `'atom:entry'`.
 - `expression` (string): XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`.
 - `namespaces` (map): Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`.
 - `lists` (list of strings): Local names of child elements that are always lists, so that a field has the same type in all records: also with one element, and an empty list if the record element has none. The names apply on all levels of the record.
@@ -272,7 +274,7 @@ it stays new and is processed again by a later run.
 Options (schema `source.queue@1`):
 
 - `identifier` (string, required): Name of the queue, e.g. the same as in `target.queue@1`.
-- `limit` (integer, default `10`): Maximum number of items per run.
+- `limit` (integer, default `10`, minimum 1): Maximum number of items per run.
 
 Examples:
 
@@ -335,7 +337,7 @@ Options (schema `processor.relation-list@1`):
 - `localField` (string, default `uid_local`): Column of the relation table referring to the record.
 - `foreignField` (string, default `uid_foreign`): Column of the relation table with the related ID.
 - `sortField` (string, default `sorting`): Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`.
-- `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored and reported as warning 1794700031.
+- `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored, since `localField` is compared with the ID of the record; this is reported once per configuration as warning 1794700031, when the first record is processed.
 - `separator` (string): If set, the IDs are joined to a string; otherwise the field receives a list.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
@@ -414,7 +416,7 @@ Moved from Clean of t3import_export.
 
 Options (schema `processor.clean@1`):
 
-- `fields` (map, required): Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied.
+- `fields` (map, required, not empty): Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied.
   - `str_replace` (map): Replaces every occurrence of `search` with `replace` (`str_replace()`).
     - `search` (string, required)
     - `replace` (string, required)
@@ -476,7 +478,7 @@ advance; all errors are reported when a record is processed.
 
 Options (schema `processor.evaluate-expressions@1`):
 
-- `fields` (map, required): Field => expression. Expressions must not be empty.
+- `fields` (map, required, not empty): Field => expression of the Symfony ExpressionLanguage, with the variable `record`; the default evaluator adds the functions `upper`, `lower`, `trim`, `date` and `strtotime`. Expressions must not be empty.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -513,7 +515,7 @@ Moved from ImplodeArray of t3import_export.
 
 Options (schema `processor.implode-array@1`):
 
-- `fields` (map, required): Field => options, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.
+- `fields` (map, required, not empty): Field => options, e.g. `{keywords: {wrap: ', '}}`. A field without options is written as `field: {}` and joined with `,`.
   - `child` (string): Key of the array inside the field.
   - `wrap` (string, default `','`): Separator between the values.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
@@ -548,7 +550,7 @@ Existing values are replaced.
 
 Options (schema `processor.set-values@1`):
 
-- `values` (map, required): Field => value. Field names must not be empty; values must be scalar (string, number, boolean) or `null`.
+- `values` (map, required, not empty): Field => value. Field names must not be empty; values must be scalar (string, number, boolean) or `null`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -675,7 +677,7 @@ Options (schema `processor.validate-xml@1`):
 
 - `fields` (list of strings or string, required): Fields to check, in order: a list of strings or a comma-separated string with at least one name.
 - `identifier` (string, default `uid`): Field with the ID of the record, used in the messages.
-- `schema` (map): The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both. Without `schema`, only well-formedness is checked.
+- `schema` (map): The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both, passed to the resource loader; with the default loader, a path relative to the working directory. Without `schema`, only well-formedness is checked.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -713,12 +715,12 @@ condition `when`: `{field, equals}`, `{field, in}` or `{field, empty}`.
 
 Options (schema `processor.value-rules@1`):
 
-- `rules` (list of maps, required): The rules, in order. A list (`- rule: ...`), not a map.
+- `rules` (list of maps, required, not empty): The rules, in order. A list (`- rule: ...`), not a map.
   - `rule` (string, required): Type of the rule; it defines the other keys. Values: `fallback`, `default`, `copy`, `rename`, `map`, `remove`, `trim`, `wrap`, `join`.
   - with `rule: fallback`: If `field` is empty, it gets the first non-empty value of the fields `from`.
     - `field` (string, required): Field to fill.
-    - `from` (list of strings, required): Fields to take the value from, in order. Also for one field, a list is needed.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `from` (list of strings, required, not empty): Fields to take the value from, in order. Also for one field, a list is needed.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
       - `field` (string, required): Field whose value is tested.
       - `equals` (string, number, boolean or null): The value of `field` is `equals`, compared as strings as in `map`. `null` matches a missing field and `null`, nothing else.
       - `in` (list of strings, numbers, booleans or null): The value of `field` is one of the values, compared as in `equals`. An empty list never matches.
@@ -726,36 +728,36 @@ Options (schema `processor.value-rules@1`):
   - with `rule: default`: If `field` is empty, it gets `value`.
     - `field` (string, required): Field to fill.
     - `value` (string, number, boolean or null, required): The default value.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: copy`: `field` gets the value of `from`; an existing value is replaced.
     - `field` (string, required): Target field.
     - `from` (string, required): Source field.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: rename`: `field` gets the value of `from`, and `from` is removed.
     - `field` (string, required): New field name.
     - `from` (string, required): Old field name.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: map`: `field` gets `values[current value]`, compared as strings (`5` and `'5'` are the same, `true` is `'1'`). Unmapped values are kept, or replaced by `otherwise` if it is given.
     - `field` (string, required): Field to map.
-    - `values` (map, required): The mapping, value => new value. The new values must be scalar or `null`.
+    - `values` (map, required, not empty): The mapping, value => new value. The new values must be scalar or `null`.
     - `otherwise` (string, number, boolean or null): Value for values without mapping; `otherwise: null` sets them to `null`.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: remove`: The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of a list, e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.
-    - `fields` (list of strings, required): The fields or paths to remove.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `fields` (list of strings, required, not empty): The fields or paths to remove.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: trim`: Whitespace around the string in `field` is removed.
     - `field` (string, required): Field to trim.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: wrap`: A non-empty value of `field` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped.
     - `field` (string, required): Field to wrap.
     - `prefix` (string, default `''`): Text before the value.
     - `suffix` (string, default `''`): Text after the value.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: join`: `field` gets the non-empty values of the fields `from`, joined by `separator`.
     - `field` (string, required): Target field.
-    - `from` (list of strings, required): Fields to join, in order.
+    - `from` (list of strings, required, not empty): Fields to join, in order.
     - `separator` (string, default `' '`): Text between the values.
-    - `when` (map): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
+    - `when` (map, at least 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -825,8 +827,10 @@ Moved from PreProcessor\XMLMapper of t3import_export.
 
 Options (schema `processor.xml-mapper@1`):
 
-- `fields` (map, required): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field.
-  - string: `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+- `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
+  - any key except the ones below (string or map)
+    - string: `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+    - map: Field => rule. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - `mapTo` (string): Adds `@mapTo: name`, the element name in the XML.
   - `@separateRow` (boolean): Adds `@separateRow: true`. Value: `true`.
   - `children` (string or map): A map of field => rule that applies to every array in the field, e.g. to every element of a list.
@@ -1088,7 +1092,7 @@ constructor argument. Executable files are never allowed.
 Options (schema `target.csv@1`):
 
 - `file` (string, required): Path of the file, resolved by the path resolver of the application; by default relative to the working directory. Missing directories are created. Must not be empty.
-- `fields` (list of strings or string): Fields to write, in this order. Names must not be empty and must be unique. Without `fields`, the fields of the first record.
+- `fields` (list of strings or string): Fields to write, in this order: a list of strings or a comma-separated string. Names must not be empty and must be unique. Without `fields`, the fields of the first record.
 - `header` (boolean, default `true`): Writes the field names in the first row.
 - `delimiter` (string, default `','`): Separator of the values: exactly one byte, i.e. one ASCII character.
 - `enclosure` (string, default `'"'`): Quote character: exactly one byte, i.e. one ASCII character.

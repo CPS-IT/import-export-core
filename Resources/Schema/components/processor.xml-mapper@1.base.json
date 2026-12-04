@@ -10,7 +10,7 @@
     "properties": {
         "fields": {
             "$ref": "#/$defs/map",
-            "description": "Field => rule. A rule is a rule string or a map of field => rule that applies inside the field."
+            "description": "Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning."
         },
         "disable": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"

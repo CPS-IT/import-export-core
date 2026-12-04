@@ -29,14 +29,17 @@
             "default": 10,
             "examples": [
                 5
-            ]
+            ],
+            "minimum": 1,
+            "maximum": 100
         },
         "keys": {
             "type": "array",
             "items": {
                 "type": "string"
             },
-            "default": []
+            "default": [],
+            "minItems": 2
         },
         "rules": {
             "type": "array",
@@ -50,7 +53,12 @@
             "description": "Field => condition.",
             "additionalProperties": {
                 "$ref": "#/$defs/condition"
-            }
+            },
+            "minProperties": 1
+        },
+        "tree": {
+            "$ref": "#/$defs/tree",
+            "description": "A tree of labels."
         },
         "disable": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
@@ -184,6 +192,37 @@
                     "$ref": "#/$defs/condition"
                 }
             }
+        },
+        "tree": {
+            "type": "object",
+            "description": "Label => node.",
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "description": "Label of the tree."
+                },
+                "children": {
+                    "$ref": "#/$defs/node",
+                    "description": "Node for every child."
+                }
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/node"
+            }
+        },
+        "node": {
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/leaf"
+                },
+                {
+                    "$ref": "#/$defs/tree"
+                }
+            ]
+        },
+        "leaf": {
+            "type": "string",
+            "description": "A leaf."
         }
     },
     "examples": [
