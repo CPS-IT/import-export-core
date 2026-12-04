@@ -39,9 +39,9 @@ The conditions of `filter` are checked and applied by `Filter`.
 
 Options (schema `source.database@1`):
 
-- `table` (string, required): Table to read, optionally `schema.table`.
+- `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
-- `fields` (list of strings): Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted.
+- `fields` (list of strings): Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit.
 - `where` (map): Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters.
 - `filter` (map): Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters. Conditions may be nested at most 8 levels deep.
   - map with `all`: All conditions of the non-empty list apply (AND).
@@ -69,9 +69,9 @@ Options (schema `source.database@1`):
   - map with `notExists`: No row exists in a related table.
     - `notExists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
 - `timezone` (string, not empty): Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`, known to PHP. Default: PHP's default time zone. Example: `Europe/Berlin`.
-- `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive). Not together with `cursorField`.
+- `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive). Not together with `cursorField`. Column names: letters, digits and `_`, not starting with a digit.
 - `limit` (integer, minimum 1): Maximum number of records.
-- `cursorField` (string): A unique, sortable column, e.g. `uid`. Records are read in ascending order of this column, in pages of `pageSize` records, and an interrupted task continues after the last processed record. Must be one of `fields`, if `fields` are given. Not together with `orderBy`.
+- `cursorField` (string): A unique, sortable column, e.g. `uid`. Records are read in ascending order of this column, in pages of `pageSize` records, and an interrupted task continues after the last processed record. Must be one of `fields`, if `fields` are given. Not together with `orderBy`. Letters, digits and `_`, not starting with a digit.
 - `pageSize` (integer, default `1000`, minimum 1): Records per query with `cursorField`; without `cursorField` it has no effect.
 
 Examples:
@@ -222,8 +222,8 @@ Options (schema `source.xml@1`):
 - `file` (string): Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty.
 - `url` (string): URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty.
 - `element` (string): Name of the record elements, e.g. `item`, or `prefix:item`; the prefix must be defined in `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other. Examples: `item`, `'atom:entry'`.
-- `expression` (string): XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`.
-- `namespaces` (map): Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`.
+- `expression` (string): XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`. Must not be empty; the expression itself is checked only when the records are read.
+- `namespaces` (map): Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`; URIs must not be empty.
 - `lists` (list of strings): Local names of child elements that are always lists, so that a field has the same type in all records: also with one element, and an empty list if the record element has none. The names apply on all levels of the record.
 - `recordNumberField` (string, not empty): Adds the number of the record (1 for the first) as this field, e.g. as source ID for the ID map.
 
@@ -330,13 +330,13 @@ Runs one query per record. A record without ID gets an empty list (or '').
 
 Options (schema `processor.relation-list@1`):
 
-- `table` (string, required): Relation table, optionally `schema.table`.
-- `targetField` (string, required): Field that receives the IDs.
+- `table` (string, required): Relation table, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
+- `targetField` (string, required): Field that receives the IDs. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
-- `idField` (string, default `uid`): Field of the record holding its ID.
-- `localField` (string, default `uid_local`): Column of the relation table referring to the record.
-- `foreignField` (string, default `uid_foreign`): Column of the relation table with the related ID.
-- `sortField` (string, default `sorting`): Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`.
+- `idField` (string, default `uid`): Field of the record holding its ID. Letters, digits and `_`, not starting with a digit.
+- `localField` (string, default `uid_local`): Column of the relation table referring to the record. Letters, digits and `_`, not starting with a digit.
+- `foreignField` (string, default `uid_foreign`): Column of the relation table with the related ID. Letters, digits and `_`, not starting with a digit.
+- `sortField` (string, default `sorting`): Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`. Letters, digits and `_`, not starting with a digit.
 - `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored, since `localField` is compared with the ID of the record; this is reported once per configuration as warning 1794700031, when the first record is processed.
 - `separator` (string, not empty): If set, the IDs are joined to a string; otherwise the field receives a list.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
@@ -416,12 +416,12 @@ Moved from Clean of t3import_export.
 
 Options (schema `processor.clean@1`):
 
-- `fields` (map, required, not empty): Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied.
+- `fields` (map, required, not empty): Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied. The options are applied in the order in which they are listed here, independent of their order in the configuration.
   - `str_replace` (map): Replaces every occurrence of `search` with `replace` (`str_replace()`).
     - `search` (string, required, not empty)
     - `replace` (string, required)
   - `stripslashes` (boolean): Removes backslashes used for escaping (`stripslashes()`).
-  - `strip_emptytags` (boolean): Removes empty HTML elements, e.g. `<p></p>` or `<p class="x"> </p>`, in one pass: an element that becomes empty is kept.
+  - `strip_emptytags` (boolean): Removes empty HTML elements, e.g. `<p></p>` or `<p class="x"> </p>`, in one pass: an element that becomes empty is kept. If the regular expression fails, e.g. at the PCRE limits, the value is kept.
   - `strip_tags` (boolean): Removes HTML and PHP tags (`strip_tags()`).
   - `htmlspecialchars` (boolean): Converts `&`, `"`, `'`, `<` and `>` to HTML entities (`htmlspecialchars()`).
   - `strip_spaces` (boolean): Removes all whitespace, also inside the value.
@@ -550,7 +550,7 @@ Existing values are replaced.
 
 Options (schema `processor.set-values@1`):
 
-- `values` (map, required, not empty): Field => value. Field names must not be empty; values must be scalar (string, number, boolean) or `null`.
+- `values` (map, required, not empty): Field => value. Field names must not be empty and must not be integers, e.g. `10: x`; values must be scalar (string, number, boolean) or `null`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -829,7 +829,7 @@ Options (schema `processor.xml-mapper@1`):
 
 - `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - any key except the ones below (string or map)
-    - string: `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+    - string: A rule string consists of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
     - map: Field => rule. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - `mapTo` (string, not empty): Adds `@mapTo: name`, the element name in the XML.
   - `@separateRow` (boolean): Adds `@separateRow: true`. Value: `true`.
@@ -1033,10 +1033,10 @@ skipped and gets no ID mapping as well.
 
 Options (schema `target.database@1`):
 
-- `table` (string, required): Table to write, optionally `schema.table`.
+- `table` (string, required): Table to write, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
-- `key` (list of strings, default `[]`): Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`; a record without any of the key fields is inserted, a record with only some of them fails. In mode `update-only`, `key` must be empty or `[idField]`, and empty with `targetIdField`. A comma-separated string is not accepted.
-- `idField` (string, default `id`): Primary key column. Its value is reported as target ID for the ID map: taken from the record, from the existing row on update, or from the generated ID after an insert. `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`.
+- `key` (list of strings, default `[]`): Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`; a record without any of the key fields is inserted, a record with only some of them fails. In mode `update-only`, `key` must be empty or `[idField]`, and empty with `targetIdField`. A comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit.
+- `idField` (string, default `id`): Primary key column. Its value is reported as target ID for the ID map: taken from the record, from the existing row on update, or from the generated ID after an insert. `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`. Letters, digits and `_`, not starting with a digit.
 - `mode` (string, default `upsert`): `upsert`: updates existing rows and inserts the other records. `update-only`: only updates existing rows, never inserts. The target ID of a record is taken from `targetIdField`, or else from `idField`; records without a target ID are skipped (notice 1794700033), and so are records whose row does not exist (warning 1794700032). The row whose `idField` holds the target ID is updated with the fields of the record except `idField` and `targetIdField`. Values: `upsert`, `update-only`.
 - `targetIdField` (string, not empty): Only in mode `update-only`, without `key`: field of the record holding the target ID, e.g. set by `processor.target-id@1`. Must differ from `idField`. The field is not written.
 

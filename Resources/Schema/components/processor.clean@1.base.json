@@ -11,7 +11,7 @@
         "fields": {
             "type": "object",
             "minProperties": 1,
-            "description": "Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied.",
+            "description": "Field => options, e.g. `{teaser: {strip_tags: true, trim: true}}`. Each field needs at least one option; a boolean option set to `false` is not applied. The options are applied in the order in which they are listed here, independent of their order in the configuration.",
             "additionalProperties": {
                 "$ref": "#/$defs/options"
             }
@@ -51,7 +51,7 @@
                 },
                 "strip_emptytags": {
                     "type": "boolean",
-                    "description": "Removes empty HTML elements, e.g. `<p></p>` or `<p class=\"x\"> </p>`, in one pass: an element that becomes empty is kept."
+                    "description": "Removes empty HTML elements, e.g. `<p></p>` or `<p class=\"x\"> </p>`, in one pass: an element that becomes empty is kept. If the regular expression fails, e.g. at the PCRE limits, the value is kept."
                 },
                 "strip_tags": {
                     "type": "boolean",
