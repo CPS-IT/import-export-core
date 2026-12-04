@@ -124,9 +124,10 @@ and component definitions are planned as a follow-up
 
 ## Current state
 
-The state of `main`. The latest release is 0.7.2; component identifiers,
-`#[AsComponent]`, the classes in `DependencyInjection\` and the JSON schemas
-are not released yet and come with 0.8.0.
+The state of `main`; the latest release is 0.8.0. Changes on `main` that are
+not released yet are listed in the `Unreleased` section of
+[UPGRADE.md](https://github.com/CPS-IT/import-export-core/blob/main/UPGRADE.md),
+if there is one.
 
 | Namespace (`CPSIT\ImportExportCore\`) | Content |
 |---------------------------------------|---------|
@@ -169,13 +170,10 @@ While the version is `0.x`, a new minor version may change the interfaces.
 The planned work is listed in the
 [roadmap](https://github.com/CPS-IT/import-export-core/blob/main/ROADMAP.md):
 
-* 0.8.0: components are referenced by a short, versioned identifier such as
-  `processor.set-values@1`, in addition to the class name; JSON schemas
-  describe the configuration of each component, and the documentation of the
-  options is generated from them. This is done on `main`. Open: optional
-  validation of the configuration at runtime
-  ([#136](https://github.com/CPS-IT/import-export-core/issues/136)) and the
-  behaviour changes deferred from 0.7.x (see the roadmap).
+* 0.8.0 (released): components are referenced by a short, versioned
+  identifier such as `processor.set-values@1`, in addition to the class name;
+  JSON schemas describe the configuration of each component, can validate it
+  at runtime, and are the source of the documentation of the options.
 * 0.9.0: components of the extension that need no TYPO3 move into the core:
   the `ArrayToXMLStream` converter and the file and XML stream targets, DBAL
   initializers, a structured lookup and a file storage interface. The

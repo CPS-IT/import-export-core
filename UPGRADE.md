@@ -13,7 +13,7 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
-## Unreleased
+## 0.8.0
 
 ### `fail()` is not called on a target or source that committed
 
