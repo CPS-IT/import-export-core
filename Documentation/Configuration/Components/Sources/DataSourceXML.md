@@ -61,20 +61,24 @@ external entities are not substituted.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `file` | string | | yes, unless `url` | Location of the file, passed to the resource loader. With the default loader a path relative to the working directory. Must not be empty. |
-| `url` | string | | yes, unless `file` | URL of the file. Needs a resource loader that supports URLs. Must not be empty. |
-| `element` | string | | yes, unless `expression` | Name of the record elements, e.g. `item`, or `prefix:item` with a prefix defined in `namespaces`. Without prefix, elements of any namespace match. |
-| `expression` | string | | yes, unless `element` | XPath expression selecting the record elements, e.g. `//channel/item`. Must not be empty. Elements in a namespace, also in a default namespace (`xmlns="..."`), need a prefix from `namespaces` in the expression. |
-| `namespaces` | map of prefix => URI | | no | Namespaces for `element` and `expression`. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`. URIs must not be empty. |
-| `lists` | list of strings | | no | Local names of child elements that are always lists: also with one element, and an empty list if the record element has none. The names apply on all levels of the record. |
-| `recordNumberField` | string | | no | Adds the number of the record (1 for the first) as this field, e.g. as source ID for the ID map. Must not be empty. |
+<!-- generated:options source.xml@1 -->
 
-Exactly one of `file` and `url`, and exactly one of `element` and
-`expression` must be given. An invalid configuration throws an
-`InvalidConfigurationException` (code 1451659793) when the task is created.
-The XPath expression itself is checked only when the records are read.
+- `file` (string): Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty.
+- `url` (string): URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty.
+- `element` (string): Name of the record elements, e.g. `item`, or `prefix:item`; the prefix must be defined in `namespaces`. Without prefix, elements of any namespace match. Record elements must not be nested in each other. Examples: `item`, `'atom:entry'`.
+- `expression` (string): XPath expression selecting the record elements, e.g. `//channel/item`; other nodes it selects are skipped. Loads the whole document. Elements in a namespace, also in a default namespace, need a prefix of `namespaces`. Must not be empty; the expression itself is checked only when the records are read.
+- `namespaces` (map): Namespaces for `element` and `expression`, prefix => URI. Prefixes start with a letter or `_` and contain letters, digits, `.`, `_` and `-`; URIs must not be empty.
+- `lists` (list of strings): Local names of child elements that are always lists, so that a field has the same type in all records: also with one element, and an empty list if the record element has none. The names apply on all levels of the record.
+- `recordNumberField` (string, not empty): Adds the number of the record (1 for the first) as this field, e.g. as source ID for the ID map.
+
+Exactly one of `file` and `url` is required.
+
+Exactly one of `element` and `expression` is required.
+
+<!-- /generated:options -->
+
+An invalid configuration throws an `InvalidConfigurationException` (code
+1451659793) when the task is created.
 
 ## Messages and errors
 
@@ -156,5 +160,5 @@ import:
 With `element: 'atom:entry'` instead of `expression`, the file would be read
 element by element, but all entries would be records.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#datasourcexml).

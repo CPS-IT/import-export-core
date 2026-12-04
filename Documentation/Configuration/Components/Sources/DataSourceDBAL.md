@@ -50,18 +50,44 @@ the table from the beginning and skips the records already processed.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `table` | string | | yes | Table name, optionally `schema.table`. |
-| `connection` | string | `default` | no | Name of the connection in the connection provider. Must not be empty. |
-| `fields` | list of strings | all fields (`*`) | no | Columns to read. A list; a comma-separated string is not accepted. |
-| `where` | map of field => value | | no | Equality conditions, combined with AND. A scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. |
-| `filter` | condition | | no | Further conditions, combined with `where` by AND. See [Filter](#filter). |
-| `timezone` | string | PHP's default time zone | no | Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`. |
-| `orderBy` | map of field => `ASC` or `DESC` | | no | Sort order. The direction is not case-sensitive. Not allowed together with `cursorField`. |
-| `limit` | int | | no | Maximum number of records. Must be at least 1. |
-| `cursorField` | string | | no | A unique, sortable column, e.g. `uid`. Records are read in ascending order of this field, in pages of `pageSize`. Must be one of `fields`, if `fields` are given. |
-| `pageSize` | int | 1000 | no | Records per query with `cursorField`. Must be at least 1. Without `cursorField` it has no effect. |
+<!-- generated:options source.database@1 -->
+
+- `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
+- `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
+- `fields` (list of strings): Columns to read; all columns if not given or empty. A list; a comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit.
+- `where` (map): Equality conditions, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Values are passed as parameters.
+- `filter` (map): Further conditions, combined with `where` by AND: comparisons, NULL checks, `all`/`any`/`not` groups, relative dates and `exists`/`notExists` on a related table. Field and table names are checked, values are passed as parameters. Conditions may be nested at most 8 levels deep.
+  - map with `all`: All conditions of the non-empty list apply (AND).
+    - `all` (list of maps, required, not empty): Conditions that must all apply.
+  - map with `any`: One of the conditions of the non-empty list applies (OR).
+    - `any` (list of maps, required, not empty): Conditions of which at least one must apply.
+  - map with `not`: The condition does not apply.
+    - `not` (map, required): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
+  - map with `field`, `op` and `value`: Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; otherwise a number, string, boolean or relative date.
+    - `field` (string, required): Column name: letters, digits and `_`, not starting with a digit.
+    - `op` (string, required): Comparison operator. `in` and `notIn` need a list as `value`. Values: `'='`, `'<>'`, `'<'`, `'<='`, `'>'`, `'>='`, `in`, `notIn`.
+    - `value` (string, number or boolean, list of integers or strings, or map, required): Value to compare with: a number, string or boolean, a relative date, or for `in` and `notIn` a non-empty list of integers or strings. Passed as parameter.
+      - map with `date`: A date relative to the start of the read, in the time zone `timezone`, e.g. `{date: -P2Y, from: today}` for today two years ago.
+        - `date` (string, required): ISO 8601 duration with an optional sign, e.g. `-P2Y`, `-P1D` or `PT12H`. Without sign, it is added.
+        - `from` (string, default `now`): `now`, or `today` at 00:00. Values: `now`, `today`.
+        - `format` (string, default `timestamp`): Unix timestamp, `Y-m-d` or `Y-m-d H:i:s`. Values: `timestamp`, `date`, `datetime`.
+  - map with `field` and `op`: The column is NULL (`isNull`) or not (`isNotNull`).
+    - `field` (string, required): Column name: letters, digits and `_`, not starting with a digit.
+    - `op` (string, required): `isNull` or `isNotNull`; no `value`. Values: `isNull`, `isNotNull`.
+  - map with `exists`: A row exists in a related table.
+    - `exists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
+      - `table` (string, required): Table name, optionally qualified by a schema (`schema.table`). Letters, digits and `_`, not starting with a digit.
+      - `match` (map, required, not empty): Column of the related table => column of the outer table. The rows match if the values are equal.
+      - `filter` (map): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
+  - map with `notExists`: No row exists in a related table.
+    - `notExists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
+- `timezone` (string, not empty): Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`, known to PHP. Default: PHP's default time zone. Example: `Europe/Berlin`.
+- `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive). Not together with `cursorField`. Column names: letters, digits and `_`, not starting with a digit.
+- `limit` (integer, minimum 1): Maximum number of records.
+- `cursorField` (string): A unique, sortable column, e.g. `uid`. Records are read in ascending order of this column, in pages of `pageSize` records, and an interrupted task continues after the last processed record. Must be one of `fields`, if `fields` are given. Not together with `orderBy`. Letters, digits and `_`, not starting with a digit.
+- `pageSize` (integer, default `1000`, minimum 1): Records per query with `cursorField`; without `cursorField` it has no effect.
+
+<!-- /generated:options -->
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -182,5 +208,5 @@ import:
           idField: uid
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#datasourcedbal).

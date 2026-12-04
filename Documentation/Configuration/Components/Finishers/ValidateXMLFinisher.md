@@ -43,16 +43,19 @@ schema may include at most 100 schema documents, including itself.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `file` | string | | yes, unless `url` | Location of the XML file, passed to the resource loader. With the default loader a path relative to the working directory. Must not be empty. |
-| `url` | string | | yes, unless `file` | URL of the XML file. Needs a resource loader that supports URLs. Must not be empty. |
-| `schema` | map | | no | The XML schema: `{file: ...}` or `{url: ...}`, exactly one of both. |
-| `disable` | bool or condition | | no | Disables the finisher, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options finisher.validate-xml@1 -->
 
-Exactly one of `file` and `url` must be given. An invalid configuration
-throws an `InvalidConfigurationException` (code 1451659793) when the task is
-created.
+- `file` (string): Location of the file, passed to the resource loader of the application. With the default loader, a path relative to the working directory. Must not be empty.
+- `url` (string): URL of the file. Requires a resource loader that supports URLs, e.g. `HttpResourceLoader`. Must not be empty.
+- `schema` (map): An XML schema (XSD): `{file: ...}` or `{url: ...}`, exactly one of both. `null` counts as not set, so that a later configuration file can switch from `file` to `url` or back. Schemas it includes or imports are loaded with the same resource loader, relative to the including schema. Schema files must have an allowed file type, by default `xsd`.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+Exactly one of `file` and `url` is required.
+
+<!-- /generated:options -->
+
+An invalid configuration throws an `InvalidConfigurationException` (code
+1451659793) when the task is created.
 
 ## Messages and errors
 
@@ -124,5 +127,5 @@ import:
               expression: "result.getRead() == 0"
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#validatexmlfinisher).

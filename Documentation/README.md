@@ -46,6 +46,6 @@ components (options and examples) and their class docblocks (behaviour), see
 [decision 1](Decisions/0001-documentation.md):
 
 ```bash
-composer docs:reference   # write Documentation/Configuration/Components.md
-composer lint:docs        # check that it is current; part of composer lint
+composer docs:reference   # write Components.md and the options on the component pages
+composer lint:docs        # check that they are current; part of composer lint
 ```

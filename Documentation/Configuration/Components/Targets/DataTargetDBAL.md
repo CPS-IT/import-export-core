@@ -56,18 +56,19 @@ inserts. See [Mode update-only](#mode-update-only).
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `table` | string | | yes | Table name, optionally `schema.table`. Letters, digits and `_`, not starting with a digit. |
-| `connection` | string | `default` | no | Name of the connection in the connection provider. Must not be empty. |
-| `key` | list of strings | `[]` | no | Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`. A comma-separated string is not accepted. |
-| `idField` | string | `id` | no | Primary key column. Its value is reported as target ID. Set it to `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`. |
-| `mode` | string | `upsert` | no | `upsert`: update existing rows, insert the other records. `update-only`: only update existing rows, see below. Other values make the configuration invalid. In mode `update-only`, `key` must be empty or `[idField]`. |
-| `targetIdField` | string | | no | Only in mode `update-only`, without `key`: field of the record holding the target ID. Must differ from `idField`. The field is not written. Not allowed in mode `upsert`. |
+<!-- generated:options target.database@1 -->
 
-Column names (`key`, `idField` and the fields of the records) must consist
-of letters, digits and `_` and must not start with a digit. An invalid
-configuration throws an `InvalidConfigurationException` (code 1451659793)
+- `table` (string, required): Table to write, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
+- `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
+- `key` (list of strings, default `[]`): Columns that identify an existing row, e.g. `[import_source, import_id]`. In mode `upsert`, all records are inserted without `key`; a record without any of the key fields is inserted, a record with only some of them fails. In mode `update-only`, `key` must be empty or `[idField]`, and empty with `targetIdField`. A comma-separated string is not accepted. Column names: letters, digits and `_`, not starting with a digit.
+- `idField` (string, default `id`): Primary key column. Its value is reported as target ID for the ID map: taken from the record, from the existing row on update, or from the generated ID after an insert. `''` for tables without such a column; the target reports no IDs then. Must not be empty in mode `update-only`. Letters, digits and `_`, not starting with a digit.
+- `mode` (string, default `upsert`): `upsert`: updates existing rows and inserts the other records. `update-only`: only updates existing rows, never inserts. The target ID of a record is taken from `targetIdField`, or else from `idField`; records without a target ID are skipped (notice 1794700033), and so are records whose row does not exist (warning 1794700032). The row whose `idField` holds the target ID is updated with the fields of the record except `idField` and `targetIdField`. Values: `upsert`, `update-only`.
+- `targetIdField` (string, not empty): Only in mode `update-only`, without `key`: field of the record holding the target ID, e.g. set by `processor.target-id@1`. Must differ from `idField`. The field is not written.
+
+<!-- /generated:options -->
+
+The field names of the records must be column names as well: letters, digits
+and `_`, not starting with a digit. An invalid configuration throws an `InvalidConfigurationException` (code 1451659793)
 when the task is created.
 
 Errors while records are written:
@@ -247,5 +248,5 @@ import:
           targetIdField: target_uid
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#datatargetdbal).

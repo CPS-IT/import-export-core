@@ -122,10 +122,31 @@ by them must also be stated in the `description` of the option:
 * the nested options of shared definitions in `common.v1.json`; only their
   description is shown
 
+The pages in [Configuration/Components/](../Configuration/Components/README.md)
+are written by hand, except for the list of options: `composer
+docs:reference` fills a block of each page with the options of one
+identifier, rendered as in the reference. The block is marked by two lines,
+and its content is replaced on every run:
+
+```markdown
+## Options
+
+<!-- generated:options processor.set-values@1 -->
+<!-- /generated:options -->
+
+Text written by hand, e.g. about errors.
+```
+
+A page without such a block, a block without end and a block that names an
+identifier without schema make the command fail. Facts about an option
+belong in the schema, not next to the block; the page explains the
+behaviour and gives examples.
+
 `composer lint` fails if a component has no `#[AsComponent]` attribute or no
 schema, if its docblock still has a `Configuration` section (a line starting
-with `Configuration` and ending with `:`, or `Configuration: none.`), or if
-the reference is not current.
+with `Configuration` and ending with `:`, or `Configuration: none.`), if
+the reference or a block of a page is not current, or if a page has no
+valid block.
 
 ## Dependencies
 

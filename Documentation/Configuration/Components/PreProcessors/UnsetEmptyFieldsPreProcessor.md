@@ -30,10 +30,12 @@ None.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `fields` | list of strings or comma-separated string | | yes | Fields to check. Names are trimmed; empty names are dropped. At least one name is needed. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.unset-empty@1 -->
+
+- `fields` (list of strings or string, required): Fields to check: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -89,5 +91,5 @@ import:
 `CleanPreProcessor` runs first, so a `phone` or `company` cell with only
 spaces is empty as well.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#unsetemptyfieldspreprocessor).

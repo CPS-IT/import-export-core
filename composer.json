@@ -113,14 +113,14 @@
         "test:unit": "@test:coverage:unit --no-coverage"
     },
     "scripts-descriptions": {
-        "docs:reference": "Generate the configuration reference of the components from their schemas and docblocks",
+        "docs:reference": "Generate the configuration reference and the options of the component pages from the schemas and docblocks",
         "fix": "Fix all code quality issues reported by the registered linters",
         "fix:composer": "Fix all issues in `composer.json`",
         "fix:editorconfig": "Fix all styling issues violating the `.editorconfig` rules",
         "fix:php": "Fix all styling issues violating the configured PHP-CS-Fixer rules",
         "lint": "Run all registered linters to detect code quality issues",
         "lint:composer": "Lint `composer.json` to detect unnormalized styles",
-        "lint:docs": "Check that the generated configuration reference is current",
+        "lint:docs": "Check that the configuration reference and the options of the component pages are current",
         "lint:editorconfig": "Lint all project files to detect violations of the `.editorconfig` rules",
         "lint:php": "Lint all PHP files to detect coding style violations",
         "sca": "Run all registered static code analyzers to detect issues in the codebase",

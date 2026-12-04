@@ -32,10 +32,12 @@ The pre-processor replaces `EvaluateExpressions` of t3import_export.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `fields` | map of field => expression | | yes | Field name => expression. Must not be empty. Field names must be strings; expressions must be strings that are not empty. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.evaluate-expressions@1 -->
+
+- `fields` (map, required, not empty): Field => expression of the Symfony ExpressionLanguage, with the variable `record`; the default evaluator adds the functions `upper`, `lower`, `trim`, `date` and `strtotime`. Expressions must not be empty.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -126,5 +128,5 @@ import:
 `strtotime()` returns `false` for a date it cannot parse, so `endtime` is
 0 then, and `year` is the current year.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#evaluateexpressionspreprocessor).

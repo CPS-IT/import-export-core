@@ -121,5 +121,9 @@ docblocks as well would mean two descriptions that drift apart.
 * Keywords the generator does not render (listed in
   [Writing components](../Developer/Components.md#documenting-options)) must
   be stated in the description of the option.
-* The hand-written pages in `Documentation/Configuration/Components/` are not
-  generated yet; they still have their own tables of options.
+* The pages in `Documentation/Configuration/Components/` are written by
+  hand, except for the options: each page has a block
+  `<!-- generated:options <identifier> -->` ... `<!-- /generated:options -->`
+  that the generator fills from the schema. `composer lint:docs` also fails
+  if a page has no block, a block is not current or names an identifier
+  without schema.

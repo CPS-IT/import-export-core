@@ -51,12 +51,14 @@ the source.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `namespace` | string | | yes | Namespace of the records in the ID map, as in the `idMap` settings of the task. Must not be empty. |
-| `sourceIdField` | string | | yes | Field holding the source ID. Must not be empty. |
-| `targetIdField` | string | value of `sourceIdField` | no | Field for the target ID. Must not be empty if given. If it differs from `sourceIdField`, set the same `targetIdField` in the `idMap` settings of the task, so the field is left out of the checksum. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.target-id@1 -->
+
+- `namespace` (string, required, not empty): Namespace of the records in the ID map.
+- `sourceIdField` (string, required, not empty): Field holding the source ID.
+- `targetIdField` (string, not empty): Field for the target ID. Default: the value of `sourceIdField`. If it differs from `sourceIdField`, set the same `targetIdField` in the `idMap` settings of the task, so the field is left out of the checksum.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -156,5 +158,5 @@ A record before and after the pre-processor, with a mapping
 A record without mapping keeps its fields; a field `uid` from the file would
 be removed.
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#targetidpreprocessor).

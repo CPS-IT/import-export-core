@@ -47,21 +47,22 @@ them to the target IDs.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `table` | string | | yes | Relation table, optionally `schema.table`. |
-| `targetField` | string | | yes | Field that receives the IDs. |
-| `connection` | string | `default` | no | Name of the connection in the connection provider. Must not be empty. |
-| `idField` | string | `uid` | no | Field of the record holding its ID. |
-| `localField` | string | `uid_local` | no | Column of the relation table referring to the record. |
-| `foreignField` | string | `uid_foreign` | no | Column of the relation table with the related ID. |
-| `sortField` | string | `sorting` | no | Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`. |
-| `where` | map of column => value | | no | Further conditions, combined with AND: a scalar means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored and reported as warning 1794700031, see below. |
-| `separator` | string | | no | If set, the IDs are joined to a string. Must not be empty. Without it, the field receives a list. |
-| `disable` | bool or condition | | no | Disables the pre-processor, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options processor.relation-list@1 -->
 
-Table and column names must consist of letters, digits and `_`, and must not
-start with a digit. They are quoted in the query. An invalid configuration
+- `table` (string, required): Relation table, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
+- `targetField` (string, required): Field that receives the IDs. Letters, digits and `_`, not starting with a digit.
+- `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
+- `idField` (string, default `uid`): Field of the record holding its ID. Letters, digits and `_`, not starting with a digit.
+- `localField` (string, default `uid_local`): Column of the relation table referring to the record. Letters, digits and `_`, not starting with a digit.
+- `foreignField` (string, default `uid_foreign`): Column of the relation table with the related ID. Letters, digits and `_`, not starting with a digit.
+- `sortField` (string, default `sorting`): Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`. Letters, digits and `_`, not starting with a digit.
+- `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` is ignored, since `localField` is compared with the ID of the record; this is reported once per configuration as warning 1794700031, when the first record is processed.
+- `separator` (string, not empty): If set, the IDs are joined to a string; otherwise the field receives a list.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
+
+Table and column names are quoted in the query. An invalid configuration
 throws an `InvalidConfigurationException` (code 1451659793) when the task is
 created.
 
@@ -147,5 +148,5 @@ import:
 ['uid' => 12, 'title' => 'Concert', 'categories' => '4,6']
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#relationlistpreprocessor).

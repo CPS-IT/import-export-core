@@ -48,15 +48,17 @@ written from the start in every run.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `file` | string | | yes | Path of the file, resolved by the path resolver. Missing directories are created. Must not be empty. |
-| `fields` | list of strings or comma-separated string | fields of the first record | no | Fields to write, in this order. Must not be empty, contain empty names or contain a name twice. |
-| `header` | bool | `true` | no | Writes the field names in the first row. |
-| `delimiter` | string | `,` | no | One character. |
-| `enclosure` | string | `"` | no | One character. |
-| `escape` | string | `\` | no | One character, or `''` for none. |
-| `bom` | bool | `false` | no | Starts the file with a UTF-8 byte order mark, e.g. for spreadsheet applications. |
+<!-- generated:options target.csv@1 -->
+
+- `file` (string, required): Path of the file, resolved by the path resolver of the application; by default relative to the working directory. Missing directories are created. Must not be empty.
+- `fields` (list of strings or string): Fields to write, in this order: a list of strings or a comma-separated string. Names must not be empty and must be unique. Without `fields`, the fields of the first record.
+- `header` (boolean, default `true`): Writes the field names in the first row.
+- `delimiter` (string, default `','`): Separator of the values: exactly one byte, i.e. one ASCII character.
+- `enclosure` (string, default `'"'`): Quote character: exactly one byte, i.e. one ASCII character.
+- `escape` (string, default `\`): Escape character: one byte, i.e. one ASCII character, or `''` for none.
+- `bom` (boolean, default `false`): Starts the file with a UTF-8 byte order mark, e.g. for spreadsheet applications.
+
+<!-- /generated:options -->
 
 `header` and `bom` must be booleans; `1` or `'true'` are not accepted. An
 invalid configuration throws an `InvalidConfigurationException` (code
@@ -130,5 +132,5 @@ export:
           bom: true
 ```
 
-See the options in the generated
+See also the generated
 [reference](../../Components.md#datatargetcsv).

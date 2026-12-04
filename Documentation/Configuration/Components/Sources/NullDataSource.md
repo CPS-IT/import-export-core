@@ -26,7 +26,13 @@ None.
 
 ## Options
 
-None. The source does not read `config`; options given there are ignored.
+<!-- generated:options source.null@1 -->
+
+None.
+
+<!-- /generated:options -->
+
+The source does not read `config`; options given there are ignored.
 
 ## Simple example
 
@@ -73,4 +79,4 @@ import:
       tasks: validateCatalog, importCatalog
 ```
 
-See the generated [reference](../../Components.md#nulldatasource).
+See also the generated [reference](../../Components.md#nulldatasource).

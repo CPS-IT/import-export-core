@@ -4,14 +4,14 @@ The components of the core, by role, in the order of processing. Each page
 explains what the component does and when to use it, lists its options and
 gives a simple and a complex example.
 
-The options are also listed in the reference
-[Components.md](../Components.md), which is generated from the JSON
-schemas of the components and their class docblocks. If a page and the
-reference differ, the reference and the code are right; please report the
-difference.
-
-The options of each component are also described by a JSON schema, see
-[JSON schemas of the components](../Schemas.md).
+The options of each component are described by a JSON schema, see
+[JSON schemas of the components](../Schemas.md). The list of options on a
+page is generated from that schema by `composer docs:reference`, between
+the lines `<!-- generated:options <identifier> -->` and
+`<!-- /generated:options -->`; do not edit it there, but change the schema
+and run the command again. The rest of the page is written by hand. The same
+options are listed in the reference [Components.md](../Components.md),
+which is generated from the schemas and the class docblocks.
 
 How tasks, sets and components are configured in general (`class`, `config`,
 `identifier`, order of components, `disable`) is described in

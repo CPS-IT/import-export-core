@@ -51,12 +51,14 @@ statistics of the result.
 
 ## Options
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| `namespace` | string | | yes | Namespace of the records in the ID map, as in the `idMap` settings of the task. Must not be empty. |
-| `sourceIdField` | string | | yes | Field holding the source ID, as in the `idMap` settings of the task. Must not be empty. |
-| `targetIdField` | string | | no | Field in which `TargetIdPreProcessor` sets the target ID, as in the `idMap` settings of the task. This field is left out of the checksum. Required if it differs from `sourceIdField`; otherwise each record is written once more in the second run. Must not be empty if given. |
-| `disable` | bool or condition | | no | Disables the filter, see [Disabling components](../../README.md#disabling-components). |
+<!-- generated:options filter.unchanged@1 -->
+
+- `namespace` (string, required, not empty): Namespace of the records in the ID map, as in the `idMap` settings of the task.
+- `sourceIdField` (string, required, not empty): Field holding the source ID, as in the `idMap` settings of the task.
+- `targetIdField` (string, not empty): Field in which `processor.target-id@1` sets the target ID, as in the `idMap` settings of the task; left out of the checksum. Required if it differs from `sourceIdField`, otherwise records are written once more after their first run.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+<!-- /generated:options -->
 
 An invalid configuration throws an `InvalidConfigurationException` (code
 1451659793) when the task is created.
@@ -144,5 +146,5 @@ import:
 
 Note that the filter reads `email` from the record as read from the source,
 before `ValueRulesPreProcessor` trims it. The ID map stores the source ID
-from the same record. See the options in the generated
+from the same record. See also the generated
 [reference](../../Components.md#unchangedrecordfilter).
