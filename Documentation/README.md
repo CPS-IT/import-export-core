@@ -67,9 +67,14 @@ URLs of the API reference at the root are redirected to `api/`.
   GitHub; MkDocs turns them into links to the HTML pages.
 * Links to files or directories outside `Documentation/` (e.g.
   `../UPGRADE.md`) and to directories without a page point to `main` on
-  GitHub on the site (`Build/MkDocs/hooks.py`).
+  GitHub on the site (`Build/MkDocs/hooks.py`). They must point to files
+  tracked by git in the repository.
+* Nested lists are indented by two spaces, as on GitHub.
+* A new page must be added to `nav` in `mkdocs.yml`.
 * The build runs in strict mode, also for pull requests: a link or an anchor
-  that does not exist fails it.
+  that does not exist, or a page missing from `nav`, fails it. Anchors of
+  links to Markdown files outside `Documentation/` are checked against their
+  headings, too.
 
 To build the site locally (Python 3.11 or later):
 
