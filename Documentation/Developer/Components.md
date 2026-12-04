@@ -116,10 +116,7 @@ by them must also be stated in the `description` of the option:
 
 * `if`/`then`/`else` (except `allOf` items whose `if` tests one constant,
   shown as variants such as the rules of `processor.value-rules@1`) and
-  `not`. `dependentSchemas` is not used: Ajv rejects valid configurations
-  when it is combined with `unevaluatedProperties` of the closed schema
-  ([#203](https://github.com/CPS-IT/import-export-core/issues/203));
-  `if`/`then` expresses the same
+  `not`
 * `contains`, `propertyNames`, `patternProperties`, `pattern`,
   `exclusiveMinimum`, `exclusiveMaximum` and `uniqueItems`, e.g. a `pattern`
   that only requires a character other than whitespace
@@ -130,6 +127,12 @@ by them must also be stated in the `description` of the option:
   behaviour from the class docblock
 * the nested options of shared definitions in `common.v1.json`; only their
   description is shown
+
+The core schemas do not use `dependentSchemas`: with the
+`unevaluatedProperties: false` of a closed schema, Ajv reports every option
+as unevaluated when the dependent schema does not apply
+([#203](https://github.com/CPS-IT/import-export-core/issues/203)). Use an
+`if`/`then` item in `allOf` instead.
 
 The pages in [Configuration/Components/](../Configuration/Components/README.md)
 are written by hand, except for the list of options: `composer
