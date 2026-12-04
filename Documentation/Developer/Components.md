@@ -479,6 +479,12 @@ does not have to extend the replaced class. The replacement should accept
 all options of the replaced component, because configurations using the
 identifier expect them. A deprecation of the name is kept.
 
+If the configurations are validated against the JSON schemas at runtime,
+the replacement is validated against the schema of the identifier it
+replaces. A replacement with more options needs a wrapper of the base
+schema, mapped to the identifier with `setComponentSchema()` (see
+[Validation at runtime](../Configuration/Schemas.md#validation-at-runtime)).
+
 The order of `register()` and `replace()` does not matter. A `register()` of
 a name that was replaced before still checks the name and the class, but
 keeps the replacement. If `replace()` is called several times for a name,

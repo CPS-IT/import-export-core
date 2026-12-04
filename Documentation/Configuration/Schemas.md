@@ -147,7 +147,7 @@ message names the task, the identifier and class of the component, and the
 path of each invalid option:
 
 ```text
-Invalid configuration of component "processor.set-values@1" (class "CPSIT\ImportExportCore\Processor\SetValuesPreProcessor") in task "news": config.values.a: The data (array) must match the type: string, number, boolean, null. config: Unknown option: valuez.
+Invalid configuration of component "processor.set-values@1" (class "CPSIT\ImportExportCore\Processor\SetValuesPreProcessor") in task "news": config.values.a: The data (array) must match the type: string, number, boolean, null. config: Unknown option: "valuez".
 ```
 
 Rules:
@@ -156,7 +156,17 @@ Rules:
   identifier in `class` or `component` uses that identifier. A component
   named by a short name, a class name or not named (the default class of a
   role) uses the identifier registered for its class
-  (`ComponentIdentifierRegistryInterface::identifierOf()`).
+  (`ComponentIdentifierRegistryInterface::identifierOf()`). If the class is
+  registered under several identifiers, `identifierOf()` prefers one that
+  is not deprecated, then the highest major version.
+* A component that replaces a core component (`replace()`, or
+  `#[AsComponent(..., replace: true)]`) is validated against the schema of
+  the identifier it replaces. If it has more options, register a
+  [wrapper of the base schema](#wrapping-a-base-schema-in-an-application)
+  and map it to the identifier with `setComponentSchema()` (see
+  [Schemas of other components](#schemas-of-other-components)). The
+  replaced core class, named by its class name, is no longer registered
+  under the identifier and is not validated.
 * Components without an identifier, and identifiers without a registered
   schema, e.g. of third-party components, are not validated. There is no
   notice for them.
@@ -165,12 +175,14 @@ Rules:
   The components named there still reject `null` after the validation.
 * The configuration is a PHP array, so empty maps and empty lists cannot be
   told apart. An empty array is validated as a map, and as a list where the
-  schema rejects a map.
+  schema rejects a map. If both are rejected, the errors of the list are
+  reported, unless only the list has the wrong type.
 * The rules of the components that the schemas do not express (see
   [What the schemas do not check](#what-the-schemas-do-not-check)) are still
   checked by the components.
-* The schema files are read when the first configuration is validated and
-  kept by the validator for the run.
+* The schema files are read once and kept by the validator for the run:
+  when the first configuration is validated, or earlier by
+  `setComponentSchema()`.
 
 ### Schemas of other components
 
@@ -203,7 +215,11 @@ $container->getDefinition(ComponentSchemaRegistry::class)
     ->addMethodCall('addComponentSchema', ['processor.acme.prefix@1', __DIR__ . '/../Resources/Schema/processor.acme.prefix@1.json']);
 ```
 
-Schemas must be registered before the first validation.
+Schemas must be registered before the first validation. An identifier
+mapped to an `$id` that is not registered fails the creation of the task
+with an `InvalidConfigurationException`
+(`JsonSchemaConfigurationValidator::INVALID_SCHEMA_EXCEPTION_CODE`,
+1796136005).
 
 ## Validators
 
