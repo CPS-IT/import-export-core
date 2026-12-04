@@ -2,7 +2,10 @@
 
 The documentation is published at
 <https://cps-it.github.io/import-export-core/>, built from `main` (see
-[Site](#site)).
+[Site](#site)). It describes the state of `main`, which may contain features
+that are not released yet; see `## Unreleased` in
+[UPGRADE.md](../UPGRADE.md) and the
+[releases](https://github.com/CPS-IT/import-export-core/releases).
 
 ## Integrators
 

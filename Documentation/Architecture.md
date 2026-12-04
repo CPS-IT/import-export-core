@@ -11,7 +11,7 @@ planned direction. It replaces the earlier planning documents
 independent of TYPO3. The TYPO3 extension
 [Import & Export](https://github.com/dwenzel/t3import_export) (`t3import_export`)
 consumes it and contains only CMS-specific classes: backend module, commands,
-database and FAL access, Extbase property mapping, TypoScript.
+TYPO3 database connections, FAL access, Extbase property mapping.
 
 Rules:
 
@@ -49,10 +49,11 @@ progress reports and throttling. The result keeps counters
 (`TransferStatistics`); collecting the converted records can be switched off.
 Staged transfers use a queue (`Queue\`): `DataTargetQueue` writes records
 into a `QueueRepositoryInterface`, `DataSourceQueue` reads and claims them and
-marks them finished after the task. The core contains an in-memory repository;
-the extension provides one for its database table
-([#40](https://github.com/CPS-IT/import-export-core/issues/40)). Data streams
-hold a PSR-7 stream (`Stream\`). The task and set models (`TransferTask`, `TransferSet`) are part of the core.
+marks them finished after the task. The core contains an in-memory and a DBAL
+repository; the extension uses the DBAL repository on its own table. Data
+streams hold a PSR-7 stream (`Stream\`)
+([#40](https://github.com/CPS-IT/import-export-core/issues/40)). The task and
+set models (`TransferTask`, `TransferSet`) are part of the core.
 
 `Dbal\DataSourceDBAL` and `Dbal\DataTargetDBAL` read from and write to
 database tables via Doctrine DBAL, without TYPO3. They get their connections
@@ -117,9 +118,14 @@ Components implementing the deprecated interfaces in `Component\` are
 wrapped in adapters (`Pipeline\Legacy\`) by the component factory and by
 `TransferTask`, so the processor only works with the pipeline contracts
 ([#26](https://github.com/CPS-IT/import-export-core/issues/26)). Typed task
-and component definitions are planned as a follow-up.
+and component definitions are planned as a follow-up
+([#47](https://github.com/CPS-IT/import-export-core/issues/47)).
 
-## Current state (0.7.2)
+## Current state
+
+The state of `main`. The latest release is 0.7.2; component identifiers,
+`#[AsComponent]`, the classes in `DependencyInjection\` and the JSON schemas
+are not released yet and come with 0.8.0.
 
 | Namespace (`CPSIT\ImportExportCore\`) | Content |
 |---------------------------------------|---------|
@@ -128,22 +134,22 @@ and component definitions are planned as a follow-up.
 | `Component\`           | `ComponentInterface`, `DisableableInterface`; deprecated component interfaces (see [Legacy](Developer/Legacy.md)) |
 | `Condition\`           | `ConditionEvaluator` for the option `disable` |
 | `Configuration\`       | `ConfigurationHandler`, `YamlConfigurationLoader`, `YamlConfigurationProvider` |
-| `Dbal\`                | `DataSourceDBAL`, `DataTargetDBAL`, `RelationListPreProcessor`, connections, filters; DBAL implementations of the queue and state stores, schema installer |
+| `Dbal\`                | `DataSourceDBAL`, `DataTargetDBAL`, `RelationListPreProcessor`, connections, structured query filters; DBAL implementations of the queue and state stores, schema installer |
 | `DependencyInjection\` | `ComponentPass`, `CoreServices`, `ContainerFactory` |
-| `Domain\Model\`        | `TransferTask`, `TransferSet`, `TaskResult`, `TransferStatistics`, `DataStream` |
+| `Domain\Model\`        | `TransferTask`, `TransferSet`, `TaskResult`, `TransferStatistics`, `DataStream`; `Dto\TaskDemand`, the input of `DemandProcessor` |
 | `Event\`               | `TaskStarted`, `BatchProcessed`, `TaskFinished` |
 | `Exception\`           | `ImportExportExceptionInterface` and exceptions |
 | `Expression\`          | `ExpressionEvaluator` (Symfony ExpressionLanguage) |
 | `Factory\`             | `ComponentFactory`, `ComponentRegistry`, `ComponentIdentifier`, `ComponentRole`, instantiators, task and set factories |
 | `File\`                | `DataSourceCSV`, `DataSourceXML`, `DataTargetCSV`, `ValidateXMLFinisher` |
 | `Messaging\`           | `Message`, `MessageContainer` and interfaces |
-| `Persistence\`         | `DataSourceInterface`, `DataTargetInterface` and their optional interfaces; `DataSourceQueue`, `DataTargetQueue` |
+| `Persistence\`         | `DataSourceInterface`, `DataTargetInterface` and their optional interfaces; `DataSourceQueue`, `DataTargetQueue`, `NullDataSource`, `NullDataTarget` |
 | `Pipeline\`            | the pipeline contracts and `TaskContext`; adapters for deprecated components (`Legacy\`) |
 | `Processor\`           | generic pre-processors |
-| `Queue\`               | `QueueRepositoryInterface`, `InMemoryQueueRepository` |
+| `Queue\`               | `QueueRepositoryInterface`, `ClaimAwareQueueRepositoryInterface`, `QueueItem`, `InMemoryQueueRepository` |
 | `Resource\`            | resource loaders and path resolution |
-| `Service\`             | `DataTransferProcessor`, `DemandProcessor` |
-| `State\`               | ID map and checkpoint store, `TargetIdPreProcessor` |
+| `Service\`             | `TransferProcessorInterface`, `DataTransferProcessor`, `DemandProcessor`, `YamlConfigurationParser` |
+| `State\`               | ID map and checkpoint store; state components (`TargetIdPreProcessor`, `ResolveReferencePreProcessor`, `UnchangedRecordFilter`) |
 | `Stream\`              | PSR-7 streams |
 
 The components and their options are described in
@@ -162,12 +168,17 @@ The planned work is listed in the
 [roadmap](https://github.com/CPS-IT/import-export-core/blob/main/ROADMAP.md):
 
 * 0.8.0: components are referenced by a short, versioned identifier such as
-  `processor.set-values@1`, in addition to the class name. JSON schemas
-  describe the configuration of each component; the documentation of the
-  options is generated from them.
+  `processor.set-values@1`, in addition to the class name; JSON schemas
+  describe the configuration of each component, and the documentation of the
+  options is generated from them. This is done on `main`. Open: optional
+  validation of the configuration at runtime
+  ([#136](https://github.com/CPS-IT/import-export-core/issues/136)) and the
+  behaviour changes deferred from 0.7.x (see the roadmap).
 * 0.9.0: components of the extension that need no TYPO3 move into the core:
-  file and XML stream targets, DBAL initializers, a structured lookup and a
-  file storage interface. The extension keeps deprecated adapters.
+  the `ArrayToXMLStream` converter and the file and XML stream targets, DBAL
+  initializers, a structured lookup and a file storage interface. The
+  extension keeps deprecated adapters and adds the TYPO3 parts by
+  implementing core interfaces.
 * Before 1.0.0: typed task and component definitions
   ([#47](https://github.com/CPS-IT/import-export-core/issues/47)), immutable
   task and set definitions
@@ -176,6 +187,7 @@ The planned work is listed in the
   ([#27](https://github.com/CPS-IT/import-export-core/issues/27)).
 
 Classes that stay in the extension: backend module and commands, the TYPO3
-database connections, Extbase repositories and property mapping, the FAL
-implementation of the file storage, content rendering, translation and cache
-clearing.
+database connections, `EXT:` path resolution, Extbase repositories and
+property mapping, the FAL implementation of the file storage, slug and
+translation post-processors, upgrade wizards and cache clearing, and the
+deprecated adapters of the moved components until the extension's 5.0.
