@@ -30,12 +30,12 @@ final class Identifier
 
     public static function isColumn(mixed $name): bool
     {
-        return \is_string($name) && preg_match('/^' . self::NAME . '$/', $name) === 1;
+        return \is_string($name) && preg_match('/^' . self::NAME . '$/D', $name) === 1;
     }
 
     public static function isTable(mixed $name): bool
     {
-        return \is_string($name) && preg_match('/^(' . self::NAME . '\.)?' . self::NAME . '$/', $name) === 1;
+        return \is_string($name) && preg_match('/^(' . self::NAME . '\.)?' . self::NAME . '$/D', $name) === 1;
     }
 
     public static function quote(Connection $connection, string $name): string
