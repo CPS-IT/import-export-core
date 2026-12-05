@@ -61,6 +61,16 @@ class DataTargetCSVTest extends TestCase
         self::assertSame("uid,title\n1,\"One, \"\"quoted\"\"\"\n2,\"Two\nlines\"\n", $this->content('out/a.csv'));
     }
 
+    public function testWritesHeaderOfFirstRecordIfFieldsIsNull(): void
+    {
+        $this->write(['file' => 'a.csv', 'fields' => null], [
+            ['uid' => 1, 'title' => 'One'],
+            ['uid' => 2, 'title' => 'Two'],
+        ]);
+
+        self::assertSame("uid,title\n1,One\n2,Two\n", $this->content('a.csv'));
+    }
+
     /**
      * @return array<string, array{string}>
      */
@@ -214,6 +224,7 @@ class DataTargetCSVTest extends TestCase
             'header not bool' => [['file' => 'a.csv', 'header' => 1], false],
             'bom not bool' => [['file' => 'a.csv', 'bom' => 'yes'], false],
             'invalid delimiter' => [['file' => 'a.csv', 'delimiter' => ''], false],
+            'fields null' => [['file' => 'a.csv', 'fields' => null], true],
             'invalid fields' => [['file' => 'a.csv', 'fields' => []], false],
         ];
     }

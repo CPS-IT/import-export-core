@@ -157,6 +157,18 @@ class DataSourceDBALFilterTest extends TestCase
         self::assertSame([1, 2], $uids(['timezone' => 'Etc/UTC']));
     }
 
+    public function testTreatsNullFilterAndTimeZoneAsNotSet(): void
+    {
+        $source = new DataSourceDBAL(new ConnectionRegistry(['default' => $this->connection]));
+        $configuration = ['table' => 'event', 'fields' => ['uid'], 'filter' => null, 'timezone' => null];
+        $source->setConfiguration($configuration);
+
+        self::assertSame(
+            [1, 2, 3, 4, 5],
+            array_map(static fn (array $record): mixed => $record['uid'], iterator_to_array($source->getRecords($configuration), false))
+        );
+    }
+
     public function testRejectsUnknownTimeZones(): void
     {
         $this->expectException(InvalidConfigurationException::class);

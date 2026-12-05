@@ -51,7 +51,7 @@ final readonly class CsvFormat
             return false;
         }
 
-        return !\array_key_exists(self::KEY_FIELDS, $configuration)
+        return !isset($configuration[self::KEY_FIELDS])
             || self::fields($configuration) !== null;
     }
 

@@ -85,10 +85,10 @@ class DataSourceDBAL implements DataSourceInterface, ConfigurableInterface, Resu
         if (!\is_array($where) || !Conditions::isValid($where)) {
             return false;
         }
-        if (\array_key_exists(self::KEY_FILTER, $configuration) && !Filter::isValid($configuration[self::KEY_FILTER])) {
+        if (isset($configuration[self::KEY_FILTER]) && !Filter::isValid($configuration[self::KEY_FILTER])) {
             return false;
         }
-        if (\array_key_exists(self::KEY_TIMEZONE, $configuration) && !self::isTimezone($configuration[self::KEY_TIMEZONE])) {
+        if (isset($configuration[self::KEY_TIMEZONE]) && !self::isTimezone($configuration[self::KEY_TIMEZONE])) {
             return false;
         }
         if (!$this->isValidOrderBy($configuration[self::KEY_ORDER_BY] ?? [])) {

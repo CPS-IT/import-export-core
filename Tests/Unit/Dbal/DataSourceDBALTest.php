@@ -68,6 +68,8 @@ class DataSourceDBALTest extends TestCase
                 'limit' => 10,
             ], true],
             'cursor' => [['table' => 'pages', 'fields' => ['uid', 'title'], 'cursorField' => 'uid', 'pageSize' => 2], true],
+            'filter null' => [['table' => 'pages', 'filter' => null], true],
+            'timezone null' => [['table' => 'pages', 'timezone' => null], true],
             'missing table' => [[], false],
             'invalid table' => [['table' => 'pages; DROP TABLE pages'], false],
             'empty connection' => [['table' => 'pages', 'connection' => ''], false],
