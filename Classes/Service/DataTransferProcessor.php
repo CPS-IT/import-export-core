@@ -36,11 +36,11 @@ use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\BatchCompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\CompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
-use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Persistence\EmptyRunAwareInterface;
 use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
 use CPSIT\ImportExportCore\Persistence\IdentifyingTargetInterface;
+use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\ResumableSourceInterface;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyAdapterInterface;
 use CPSIT\ImportExportCore\Pipeline\ProcessedRecordFilterInterface;
@@ -81,8 +81,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * checkpoint continues after it: resumable sources continue from their
  * cursor, other sources are read from the beginning and the records already
  * processed are skipped. Without a checkpoint store, every run starts from the
- * beginning. Tasks with a `DataSourceQueue` get no checkpoint: each run claims
- * new items of the queue, so a checkpoint of an earlier run does not apply.
+ * beginning. Tasks whose source implements `NonResumableSourceInterface`, such
+ * as `DataSourceQueue`, get no checkpoint: each run claims new items of the
+ * queue, so a checkpoint of an earlier run does not apply.
  *
  * Filters run first, on the record as read from the source; records they do
  * not accept are skipped. Filters implementing `ProcessedRecordFilterInterface`
@@ -514,13 +515,14 @@ class DataTransferProcessor implements TransferProcessorInterface
 
     /**
      * Whether a task with this source resumes from a checkpoint and saves
-     * one. A `DataSourceQueue` claims new items in each run: skipping records
-     * of an earlier run would skip items that were never processed, and they
-     * would be marked as finished.
+     * one. Sources implementing `NonResumableSourceInterface`, such as
+     * `DataSourceQueue`, return new records in each run: skipping records of
+     * an earlier run would skip records that were never processed, and a
+     * queue would mark them as finished.
      */
     protected function usesCheckpoint(?DataSourceInterface $source): bool
     {
-        return !$source instanceof DataSourceQueue;
+        return !$source instanceof NonResumableSourceInterface;
     }
 
     /**

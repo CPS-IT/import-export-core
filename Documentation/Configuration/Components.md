@@ -288,6 +288,9 @@ processor reads only as many as it needs for the current batch).
   failing an item throws, the exception is passed on and the remaining
   items stay in processing until they are released.
 
+The source is not resumable (`NonResumableSourceInterface`): each run claims
+new items, so the processor neither saves nor uses a checkpoint for it.
+
 Only items claimed by `getRecords()` of this class are released. Items that
 a subclass adds to `$claimed` itself are treated as read: they are marked
 as failed if the task fails, as before 0.8.

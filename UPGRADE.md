@@ -13,6 +13,37 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
+## Unreleased
+
+### Custom sources that claim records: implement `NonResumableSourceInterface`
+
+Issue: [#209](https://github.com/CPS-IT/import-export-core/issues/209)
+
+**Affects**: custom data sources that return other records in each run,
+e.g. sources that claim records of a queue or mark them as done, used with a
+checkpoint store.
+
+**Change**: `DataTransferProcessor` saves and uses no checkpoint for tasks
+whose source implements the new marker interface
+`Persistence\NonResumableSourceInterface`. Before, only `DataSourceQueue` was
+excluded. `DataSourceQueue` implements the interface; its behaviour does not
+change.
+
+**Migration**: such sources should implement the interface. Otherwise, the
+next run after a failed run skips as many records as the failed run
+processed, although they are new records, and a source that marks its
+records as done marks them as finished without writing them.
+
+```php
+use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
+use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
+
+class MyQueueSource implements DataSourceInterface, NonResumableSourceInterface
+{
+    // ...
+}
+```
+
 ## 0.8.0
 
 ### `fail()` is not called on a target or source that committed

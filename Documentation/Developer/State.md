@@ -117,8 +117,14 @@ source.
   `ResumableSourceInterface` source continues from the stored cursor; other
   sources are read from the beginning, and the records already processed are
   skipped.
-* Tasks with a `DataSourceQueue` get no checkpoint: each run claims new
-  items, so the records of an earlier run are not read again.
+* Tasks whose source implements `Persistence\NonResumableSourceInterface`,
+  such as `DataSourceQueue`, get no checkpoint: each run claims new items, so
+  the records of an earlier run are not read again. Skipping records for a
+  checkpoint would skip records that were never processed. A checkpoint saved
+  for such a task earlier is ignored and cleared when the task completed.
+  Implement the interface in custom sources that return other records in each
+  run, e.g. sources that claim records; it takes precedence over
+  `ResumableSourceInterface`.
 
 Initializers and finishers get the checkpoint the run started from in the
 `TaskContext` (`$context->resumedFrom`). An initializer that resets the target,

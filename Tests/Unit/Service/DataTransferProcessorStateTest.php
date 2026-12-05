@@ -27,6 +27,7 @@ use CPSIT\ImportExportCore\State\InMemoryIdMap;
 use CPSIT\ImportExportCore\State\NullCheckpointStore;
 use CPSIT\ImportExportCore\State\NullIdMap;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ArraySource;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ClaimingSource;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\CursorSource;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\EmptyRunTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\FailingBatchTarget;
@@ -228,5 +229,42 @@ class DataTransferProcessorStateTest extends TestCase
 
         self::assertSame('', $source->resumedFrom);
         self::assertSame([3, 4, 5], $target->ids);
+    }
+
+    public function testNonResumableSourceSavesNoCheckpoint(): void
+    {
+        $source = new ClaimingSource(self::records(5));
+        $target = new FailingBatchTarget(failAtId: 4);
+
+        try {
+            $this->createProcessor()->process($this->createTask($source, $target));
+            self::fail('Expected the target to fail');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame([1, 2, 3], $target->ids);
+        self::assertTrue($this->checkpoints->get('task')->isInitial());
+        self::assertSame(0, $source->cursorRequests);
+    }
+
+    /**
+     * A source that returns other records in each run must not skip any of
+     * them for a checkpoint of an earlier run, also if it is resumable.
+     */
+    public function testNonResumableSourceIgnoresAndClearsExistingCheckpoint(): void
+    {
+        $this->checkpoints->save(new Checkpoint('task', 1, 2, '2'));
+        $source = new ClaimingSource([['id' => 6], ['id' => 7], ['id' => 8]]);
+        $target = new FailingBatchTarget();
+        $initializer = new LogInitializer();
+        $task = $this->createTask($source, $target);
+        $task->setInitializers([$initializer]);
+
+        $this->createProcessor()->process($task);
+
+        self::assertSame([6, 7, 8], $target->ids);
+        self::assertNull($source->resumedFrom);
+        self::assertFalse($initializer->context?->isResumed());
+        self::assertTrue($this->checkpoints->get('task')->isInitial());
     }
 }
