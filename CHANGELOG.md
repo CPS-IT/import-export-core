@@ -4,6 +4,39 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.8.2 - 2026-12-05
+
+Changes that may need action are described in
+[UPGRADE.md](UPGRADE.md#082).
+
+### Added
+
+* Data sources can opt out of checkpoints with the marker interface
+  `Persistence\NonResumableSourceInterface`, e.g. sources that return other
+  records in each run; `DataSourceQueue` implements it ([#209](https://github.com/CPS-IT/import-export-core/issues/209))
+
+### Changed
+
+* `DataTargetQueue` is batch aware: in a queue-to-queue task, a failure in a
+  later batch keeps the source items of earlier batches finished (not for
+  records read in advance with `buildQueue()`) ([#200](https://github.com/CPS-IT/import-export-core/issues/200))
+* Tasks writing into a queue save a checkpoint after each batch when a
+  checkpoint store is configured ([#200](https://github.com/CPS-IT/import-export-core/issues/200))
+
+### Fixed
+
+* Table and column names followed by a trailing newline are no longer
+  accepted as valid identifiers ([#183](https://github.com/CPS-IT/import-export-core/issues/183))
+* The options `filter` and `timezone` of the database source and `fields` of
+  the CSV source and target accept `null` as "not set", like the other
+  optional options ([#182](https://github.com/CPS-IT/import-export-core/issues/182))
+* XML schemas: includes and imports of a schema given by an absolute path are
+  resolved relative to it, and locations with a prefix (e.g. `EXT:`) are
+  passed to the resource loader unchanged. A relative location with a colon
+  (e.g. `v1:types.xsd`) has to start with `./` now, and relative includes of
+  a schema whose location has backslashes, a prefix without directory or a
+  URL without host are rejected ([#120](https://github.com/CPS-IT/import-export-core/issues/120))
+
 ## 0.8.1 - 2026-12-04
 
 ### Fixed
