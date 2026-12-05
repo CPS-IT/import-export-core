@@ -54,9 +54,9 @@ During and after the task:
 Items of an interrupted run stay in processing until the application
 releases them (`QueueRepositoryInterface::release()`).
 
-The source is not resumable; claimed items are not claimed again by the
-next run. The processor neither saves nor uses a checkpoint for a task with
-this source, since each run claims new items.
+The source is not resumable (`NonResumableSourceInterface`); claimed items
+are not claimed again by the next run. The processor neither saves nor uses a
+checkpoint for a task with this source, since each run claims new items.
 
 ## When to use
 

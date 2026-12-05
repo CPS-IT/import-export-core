@@ -15,6 +15,7 @@ Optional interfaces:
 | Interface | Purpose |
 |---|---|
 | `ResumableSourceInterface` | `getCursor()` returns the position after the last record yielded, `resumeFrom($cursor)` makes the next `getRecords()` start there. The processor stores the cursor in the checkpoint after each batch, see [State](State.md#checkpoints). |
+| `NonResumableSourceInterface` | marker interface: the processor neither saves nor uses a checkpoint for the task, also if the source implements `ResumableSourceInterface`. For sources that return other records in each run, e.g. that claim records like `DataSourceQueue`, see [State](State.md#checkpoints). |
 | `CompletableSourceInterface` | `complete($result)` is called after `persistAll()` of the target, before the finishers, e.g. to mark read items as done. It is not called if processing fails. |
 | `BatchCompletableSourceInterface` | `completeBatch($recordCount, $result)` is called after each batch that a batch aware target wrote (after `flushBatch()`, the ID mappings of the batch and `BatchProcessed`, before the checkpoint), with the number of records of the batch: the next `$recordCount` records the source returned in this run that were not part of an earlier batch, including skipped records. Not called for targets that are not batch aware, for records passed with `withQueue()` or read in advance with `buildQueue()`, and in runs that skip records for a checkpoint. |
 | `FailureAwareInterface` | `fail($error)` is called if the task fails, see [Failed tasks](#failed-tasks). |

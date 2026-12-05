@@ -31,6 +31,7 @@ use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Persistence\IdentifyingTargetInterface;
+use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\ResumableSourceInterface;
 use CPSIT\ImportExportCore\Pipeline;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -455,6 +456,42 @@ final class CursorSource implements DataSourceInterface, ResumableSourceInterfac
     public function getCursor(): string
     {
         return $this->cursor;
+    }
+
+    public function resumeFrom(string $cursor): void
+    {
+        $this->resumedFrom = $cursor;
+    }
+}
+
+/**
+ * Source that returns other records in each run, like a queue that claims new
+ * items, and opts out of checkpoints. It implements `ResumableSourceInterface`
+ * as well, to check that the opt-out takes precedence.
+ */
+final class ClaimingSource implements DataSourceInterface, ResumableSourceInterface, NonResumableSourceInterface
+{
+    public ?string $resumedFrom = null;
+
+    public int $cursorRequests = 0;
+
+    /**
+     * @param list<array{id: int}> $records
+     */
+    public function __construct(private readonly array $records)
+    {
+    }
+
+    public function getRecords(array $configuration): iterable
+    {
+        yield from $this->records;
+    }
+
+    public function getCursor(): string
+    {
+        ++$this->cursorRequests;
+
+        return '';
     }
 
     public function resumeFrom(string $cursor): void

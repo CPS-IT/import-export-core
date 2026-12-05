@@ -53,6 +53,9 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  *   failing an item throws, the exception is passed on and the remaining
  *   items stay in processing until they are released.
  *
+ * The source is not resumable (`NonResumableSourceInterface`): each run claims
+ * new items, so the processor neither saves nor uses a checkpoint for it.
+ *
  * Only items claimed by `getRecords()` of this class are released. Items that
  * a subclass adds to `$claimed` itself are treated as read: they are marked
  * as failed if the task fails, as before 0.8.
@@ -66,7 +69,7 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  * later run.
  */
 #[AsComponent('source.queue@1')]
-class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, BatchCompletableSourceInterface, FailureAwareInterface
+class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, BatchCompletableSourceInterface, FailureAwareInterface, NonResumableSourceInterface
 {
     use ConfigurableTrait;
 

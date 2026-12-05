@@ -23,6 +23,7 @@ use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetQueue;
+use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
 use CPSIT\ImportExportCore\Pipeline\FinisherInterface;
 use CPSIT\ImportExportCore\Pipeline\TaskContext;
 use CPSIT\ImportExportCore\Queue\ClaimAwareQueueRepositoryInterface;
@@ -93,6 +94,15 @@ class QueueSourceAndTargetTest extends TestCase
     public function testValidatesTargetConfiguration(array $configuration, bool $expected): void
     {
         self::assertSame($expected, (new DataTargetQueue($this->repository))->isConfigurationValid($configuration));
+    }
+
+    /**
+     * Each run claims new items, so the processor must not apply a
+     * checkpoint of an earlier run.
+     */
+    public function testSourceIsNotResumable(): void
+    {
+        self::assertInstanceOf(NonResumableSourceInterface::class, new DataSourceQueue($this->repository));
     }
 
     public function testSourceClaimsAndCompletesItems(): void
