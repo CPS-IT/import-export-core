@@ -82,8 +82,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * cursor, other sources are read from the beginning and the records already
  * processed are skipped. Without a checkpoint store, every run starts from the
  * beginning. Tasks whose source implements `NonResumableSourceInterface`, such
- * as `DataSourceQueue`, get no checkpoint: each run claims new items of the
- * queue, so a checkpoint of an earlier run does not apply.
+ * as `DataSourceQueue`, get no checkpoint: each run returns other records,
+ * e.g. newly claimed items of a queue, so a checkpoint of an earlier run does
+ * not apply.
  *
  * Filters run first, on the record as read from the source; records they do
  * not accept are skipped. Filters implementing `ProcessedRecordFilterInterface`

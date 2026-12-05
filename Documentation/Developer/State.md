@@ -118,8 +118,9 @@ source.
   sources are read from the beginning, and the records already processed are
   skipped.
 * Tasks whose source implements `Persistence\NonResumableSourceInterface`,
-  such as `DataSourceQueue`, get no checkpoint: each run claims new items, so
-  the records of an earlier run are not read again. Skipping records for a
+  such as `DataSourceQueue`, get no checkpoint: each run returns other
+  records, e.g. newly claimed items of a queue, so the records of an earlier
+  run are not read again. Skipping records for a
   checkpoint would skip records that were never processed. A checkpoint saved
   for such a task earlier is ignored and cleared when the task completed.
   Implement the interface in custom sources that return other records in each
