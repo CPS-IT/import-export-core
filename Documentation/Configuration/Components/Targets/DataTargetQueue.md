@@ -43,8 +43,9 @@ stay in the queue; the target does not remove them.
 * With a checkpoint store, a task with another source saves a checkpoint
   after each batch and continues after the last batch in its next run.
   Records of the failed batch written before the failure are skipped as
-  duplicates then, or set back to new with `allowUpdate`. Tasks with a
-  `DataSourceQueue` get no checkpoint.
+  duplicates then, or set back to new with `allowUpdate`. Tasks whose source
+  implements `NonResumableSourceInterface`, such as `DataSourceQueue`, get no
+  checkpoint.
 
 ## When to use
 

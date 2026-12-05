@@ -1185,8 +1185,8 @@ processor knows that a batch was written once it is processed:
   items read are failed, as before.
 * With a checkpoint store, a checkpoint is saved after each batch, and a
   failed task continues after the last written batch in its next run.
-  Tasks with a `DataSourceQueue` get no checkpoint, since each run claims
-  new items.
+  Tasks whose source implements `NonResumableSourceInterface`, such as
+  `DataSourceQueue`, get no checkpoint, since each run returns other records.
 
 This relies on the repository writing each record in `enqueue()`, as
 `InMemoryQueueRepository` and `DbalQueueRepository` do. `flushBatch()`
