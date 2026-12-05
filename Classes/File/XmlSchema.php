@@ -28,7 +28,11 @@ use CPSIT\ImportExportCore\Resource\ResourceLoaderInterface;
  *
  * Schemas named in `xs:include`, `xs:import`, `xs:redefine` and
  * `xs:override` are loaded with the same resource loader and file type
- * policy, relative to the location of the schema that names them. libxml
+ * policy, relative to the location of the schema that names them. A location
+ * with a scheme (`https://...`) or a prefix (e.g. `EXT:` of TYPO3, a Windows
+ * drive) and an absolute path are passed to the resource loader as they are,
+ * which applies the same rules as for the main schema. Under a schema loaded
+ * from a URL, only a full URL leaves the host of that schema. libxml
  * does not load any file or URL itself: while `run()` executes, its external
  * entity loader serves only the loaded schemas and denies everything else,
  * e.g. external entities and DTDs of the validated documents.
@@ -291,13 +295,16 @@ final class XmlSchema
 
     /**
      * Resolves a schema location relative to the location of the schema
-     * naming it. Absolute paths are kept, so that the resource loader
+     * naming it. Absolute paths and locations with a scheme or a prefix
+     * (e.g. `EXT:`, a Windows drive) are kept, so that the resource loader
      * decides on them (`PathResolver` rejects them).
      *
-     * Under a URL, a location starting with `/` is a path on the host of
-     * the naming schema. This includes `//host/x.xsd`, which stays on that
-     * host as `/host/x.xsd`: unlike RFC 3986, a network-path reference does
-     * not switch the host. Other hosts have to be named with a full URL.
+     * Under a URL, every location without a scheme (`scheme://`) is a path
+     * on the host of the naming schema. This includes `//host/x.xsd`, which
+     * stays on that host as `/host/x.xsd`: unlike RFC 3986, a network-path
+     * reference does not switch the host. Other hosts have to be named with
+     * a full URL. A prefixed location such as `EXT:x/y.xsd` is a path on that
+     * host as well, it never names a local file.
      */
     private static function resolve(string $base, string $location): string
     {
@@ -315,9 +322,9 @@ final class XmlSchema
                 . (isset($parts['port']) ? ':' . $parts['port'] : '');
             $path = str_starts_with($location, '/') ? $location : self::directory($parts['path'] ?? '/') . $location;
 
-            return $origin . '/' . self::normalize($path);
+            return $origin . self::normalize('/' . $path);
         }
-        if (str_starts_with($location, '/') || str_starts_with($location, '\\') || preg_match('/^[A-Za-z]:/', $location) === 1) {
+        if (str_starts_with($location, '/') || str_starts_with($location, '\\') || self::hasPrefix($location)) {
             return $location;
         }
 
@@ -335,11 +342,20 @@ final class XmlSchema
     }
 
     /**
-     * Removes `.` and `..` segments. `..` segments that would leave the
-     * root are kept, so that the resource loader rejects them.
+     * Removes `.` and `..` segments. The root of the path is kept: a leading
+     * `/`, or a prefix with its first segment (e.g. `EXT:extension/`, `C:/`).
+     * `..` segments that would leave the root are kept, so that the resource
+     * loader rejects them.
      */
     private static function normalize(string $path): string
     {
+        $root = '';
+        if (str_starts_with($path, '/')) {
+            $root = '/';
+        } elseif (preg_match('#^[a-zA-Z][a-zA-Z0-9+.-]*:[^/]*(?:/|$)#', $path, $matches) === 1) {
+            $root = rtrim($matches[0], '/') . '/';
+            $path = substr($path, \strlen($matches[0]));
+        }
         $segments = [];
         foreach (explode('/', $path) as $segment) {
             if ($segment === '' || $segment === '.') {
@@ -352,7 +368,16 @@ final class XmlSchema
             $segments[] = $segment;
         }
 
-        return implode('/', $segments);
+        return $root . implode('/', $segments);
+    }
+
+    /**
+     * Whether the location starts with a scheme or a prefix followed by `:`,
+     * e.g. `https:`, `EXT:` or a Windows drive
+     */
+    private static function hasPrefix(string $location): bool
+    {
+        return preg_match('#^[a-zA-Z][a-zA-Z0-9+.-]*:#', $location) === 1;
     }
 
     private static function hasScheme(string $location): bool
