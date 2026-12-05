@@ -38,7 +38,9 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  *   items stay finished. Records of the failed batch that were enqueued
  *   before the failure stay in the queue as well: when the failed items are
  *   enqueued again and processed, these records are skipped as duplicates,
- *   or set back to new with `allowUpdate`.
+ *   or set back to new with `allowUpdate`. Records read in advance
+ *   (`buildQueue()`) get no `completeBatch()`: if such a task fails, all
+ *   items read are failed, as before.
  * * With a checkpoint store, a checkpoint is saved after each batch, and a
  *   failed task continues after the last written batch in its next run.
  *   Tasks with a `DataSourceQueue` get no checkpoint, since each run claims

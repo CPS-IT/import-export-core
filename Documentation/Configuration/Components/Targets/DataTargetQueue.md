@@ -37,7 +37,9 @@ stay in the queue; the target does not remove them.
   batch k written before the failure are already in the target queue: when
   the failed items are enqueued again (`$requeue = true`) and processed,
   these records are skipped as duplicates, or set back to new with
-  `allowUpdate`.
+  `allowUpdate`. Records read in advance with `buildQueue()` get no
+  `completeBatch()`: if such a task fails, all items read are marked as
+  failed, including those of earlier batches.
 * With a checkpoint store, a task with another source saves a checkpoint
   after each batch and continues after the last batch in its next run.
   Records of the failed batch written before the failure are skipped as
