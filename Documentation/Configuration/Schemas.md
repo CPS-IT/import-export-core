@@ -95,10 +95,6 @@ options.
 `processor.validate-xml@1` and `finisher.validate-xml@1`, `file: ~` or
 `url: ~` counts as not set as well, so a later file can switch between them.
 
-Known exceptions: the components still reject `null` for `filter` and
-`timezone` of `source.database@1` and for `fields` of `source.csv@1` and
-`target.csv@1` ([#182](https://github.com/CPS-IT/import-export-core/issues/182)).
-
 ## The option `disable`
 
 The definition of `disable` in `common.v1.json` follows the condition
@@ -172,7 +168,6 @@ Rules:
   notice for them.
 * Options at the top level of `config` set to `null` count as not set and
   are dropped before validation (see [Options set to null](#options-set-to-null)).
-  The components named there still reject `null` after the validation.
 * The configuration is a PHP array, so empty maps and empty lists cannot be
   told apart. An empty array is validated as a map, and as a list where the
   schema rejects a map. If both are rejected, the errors of the list are
