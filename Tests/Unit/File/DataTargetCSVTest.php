@@ -214,6 +214,7 @@ class DataTargetCSVTest extends TestCase
             'header not bool' => [['file' => 'a.csv', 'header' => 1], false],
             'bom not bool' => [['file' => 'a.csv', 'bom' => 'yes'], false],
             'invalid delimiter' => [['file' => 'a.csv', 'delimiter' => ''], false],
+            'fields null' => [['file' => 'a.csv', 'fields' => null], true],
             'invalid fields' => [['file' => 'a.csv', 'fields' => []], false],
         ];
     }

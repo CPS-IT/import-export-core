@@ -94,6 +94,16 @@ class DataSourceCSVTest extends TestCase
         );
     }
 
+    public function testReadsFieldsFromHeaderIfFieldsIsNull(): void
+    {
+        $this->loader->set('a.csv', "uid,title\n1,One\n");
+
+        self::assertSame(
+            [['uid' => '1', 'title' => 'One']],
+            $this->read(['file' => 'a.csv', 'fields' => null])
+        );
+    }
+
     public function testSkipsHeaderRowWithConfiguredFields(): void
     {
         $this->loader->set('a.csv', "Id,Title\n1,One\n");
@@ -357,6 +367,7 @@ class DataSourceCSVTest extends TestCase
             'file and url' => [['file' => 'a.csv', 'url' => 'https://example.org/a.csv'], false],
             'empty file' => [['file' => ''], false],
             'file not a string' => [['file' => ['a.csv']], false],
+            'fields null' => [['file' => 'a.csv', 'fields' => null], true],
             'empty fields' => [['file' => 'a.csv', 'fields' => []], false],
             'empty field name' => [['file' => 'a.csv', 'fields' => 'a,,b'], false],
             'duplicate field' => [['file' => 'a.csv', 'fields' => ['a', 'a']], false],
