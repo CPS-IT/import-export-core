@@ -290,6 +290,14 @@ it needs for the current batch, so items of later batches are not read yet
   `ClaimReleasingQueueRepositoryInterface`, they are marked as failed too.
   If releasing or failing an item throws, the exception is passed on and
   the remaining items stay in processing until `release()` is called.
+* In a queue-to-queue task, `DataTargetQueue` writes each record at once
+  and is batch aware: if batch k fails, the items of the earlier batches
+  stay finished and their records stay in the target queue. Records of
+  batch k written before the failure stay there as well; when the failed
+  items are enqueued again and processed, they are skipped as duplicates
+  (or set back to new with `allowUpdate`). This does not apply to records
+  read in advance with `buildQueue()`: they get no `completeBatch()`, so all
+  items read are marked as failed.
 * Only items claimed by `getRecords()` of `DataSourceQueue` are released.
   Items a subclass adds to the protected `$claimed` itself are treated as
   read and marked as failed, as in 0.7.

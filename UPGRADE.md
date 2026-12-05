@@ -44,6 +44,36 @@ class MyQueueSource implements DataSourceInterface, NonResumableSourceInterface
 }
 ```
 
+### `DataTargetQueue` is batch aware
+
+Issue: [#200](https://github.com/CPS-IT/import-export-core/issues/200)
+
+**Affects**: tasks with `DataTargetQueue` (`target.queue@1`) run with a
+checkpoint store, and subclasses of `DataTargetQueue`.
+
+**Change**: `DataTargetQueue` implements `Persistence\BatchAwareInterface`
+with a `flushBatch()` that does nothing, since each record is written in
+`persist()`. In a queue-to-queue task, a failure in a later batch no longer
+marks the items of earlier batches as failed: they are finished after each
+batch. Records read in advance with `buildQueue()` get no `completeBatch()`;
+if such a task fails, all items read are still marked as failed. With a checkpoint store, tasks writing into a queue now save a
+checkpoint after each batch, and the next run after a failure continues
+after the last written batch instead of starting from the beginning (tasks
+whose source implements `Persistence\NonResumableSourceInterface`, such as
+`DataSourceQueue`, still get no checkpoint).
+
+**Migration**: initializers of such tasks that reset the queue or other state
+must not do so when the run resumes (`TaskContext::isResumed()`). With a
+checkpoint store, a source writing into a queue must return the same records
+in the same order in the next run; a source that returns other records in
+each run should opt out of checkpoints with `Persistence\NonResumableSourceInterface`
+(see above). Subclasses
+of `DataTargetQueue` that declare a `flushBatch()` method must use the
+signature `flushBatch(ResultInterface $result): void`. Custom queue
+repositories used with `DataTargetQueue` must write each record in
+`enqueue()`; a repository that buffers writes would otherwise report
+batches as written too early.
+
 ## 0.8.0
 
 ### `fail()` is not called on a target or source that committed

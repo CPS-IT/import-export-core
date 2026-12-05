@@ -19,7 +19,33 @@ whatever its status (new, processing, finished or failed), so it is
 processed again.
 
 The record is written to the queue repository at once; the target has no
-transaction and does nothing at the end of the task.
+transaction and does nothing after a batch or at the end of the task. It is
+batch aware (`BatchAwareInterface`), so the processor treats each batch as
+written once it is processed. This relies on the repository writing each
+record in `enqueue()`, as `InMemoryQueueRepository` and
+`DbalQueueRepository` do.
+
+## Failed tasks
+
+If a task with this target fails, the records written before the failure
+stay in the queue; the target does not remove them.
+
+* In a queue-to-queue task (source [DataSourceQueue](../Sources/DataSourceQueue.md)),
+  the items of the source are finished after each batch. If batch k fails,
+  the items of the earlier batches stay finished, the items of batch k are
+  marked as failed and the items not read yet are released. Records of
+  batch k written before the failure are already in the target queue: when
+  the failed items are enqueued again (`$requeue = true`) and processed,
+  these records are skipped as duplicates, or set back to new with
+  `allowUpdate`. Records read in advance with `buildQueue()` get no
+  `completeBatch()`: if such a task fails, all items read are marked as
+  failed, including those of earlier batches.
+* With a checkpoint store, a task with another source saves a checkpoint
+  after each batch and continues after the last batch in its next run.
+  Records of the failed batch written before the failure are skipped as
+  duplicates then, or set back to new with `allowUpdate`. Tasks whose source
+  implements `NonResumableSourceInterface`, such as `DataSourceQueue`, get no
+  checkpoint.
 
 ## When to use
 
