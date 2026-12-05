@@ -32,7 +32,9 @@ use CPSIT\ImportExportCore\Resource\ResourceLoaderInterface;
  * with a scheme (`https://...`) or a prefix (e.g. `EXT:` of TYPO3, a Windows
  * drive) and an absolute path are passed to the resource loader as they are,
  * which applies the same rules as for the main schema. Under a schema loaded
- * from a URL, only a full URL leaves the host of that schema. libxml
+ * from a URL, only a full URL leaves the host of that schema. Relative
+ * locations are not resolved against a location with backslashes, a prefix
+ * without directory or a URL without host. libxml
  * does not load any file or URL itself: while `run()` executes, its external
  * entity loader serves only the loaded schemas and denies everything else,
  * e.g. external entities and DTDs of the validated documents.
@@ -128,6 +130,16 @@ final class XmlSchema
                     );
                 }
                 $reference = self::resolve($current, $value);
+                if ($reference === null) {
+                    throw new MissingResourceException(
+                        \sprintf(
+                            'The schema "%s" names the location "%s", which cannot be resolved against the location of that schema (backslashes, a prefix without directory or a URL without host).',
+                            $current,
+                            $value
+                        ),
+                        $missingCode
+                    );
+                }
                 if (!isset($uris[$reference])) {
                     if (\count($uris) >= self::MAX_DOCUMENTS) {
                         throw new ParseException(
@@ -305,8 +317,12 @@ final class XmlSchema
      * reference does not switch the host. Other hosts have to be named with
      * a full URL. A prefixed location such as `EXT:x/y.xsd` is a path on that
      * host as well, it never names a local file.
+     *
+     * Returns null for a relative location that cannot be resolved: under a
+     * URL without host (e.g. `file:///x.xsd`), a location with backslashes
+     * or a prefix without directory (e.g. `C:x.xsd`, `C:\x\y.xsd`).
      */
-    private static function resolve(string $base, string $location): string
+    private static function resolve(string $base, string $location): ?string
     {
         if (self::hasScheme($location)) {
             return $location;
@@ -314,7 +330,7 @@ final class XmlSchema
         if (self::hasScheme($base)) {
             $parts = parse_url($base);
             if ($parts === false || !isset($parts['scheme'], $parts['host'])) {
-                return $location;
+                return null;
             }
             $origin = $parts['scheme'] . '://'
                 . (isset($parts['user']) ? $parts['user'] . (isset($parts['pass']) ? ':' . $parts['pass'] : '') . '@' : '')
@@ -326,6 +342,9 @@ final class XmlSchema
         }
         if (str_starts_with($location, '/') || str_starts_with($location, '\\') || self::hasPrefix($location)) {
             return $location;
+        }
+        if (str_contains($base, '\\') || (self::hasPrefix($base) && self::directory($base) === '')) {
+            return null;
         }
 
         return self::normalize(self::directory($base) . $location);

@@ -24,11 +24,14 @@ use CPSIT\ImportExportCore\Resource\FileResourceLoader;
 use CPSIT\ImportExportCore\Resource\FileTypePolicy;
 use CPSIT\ImportExportCore\Resource\HttpResourceLoader;
 use CPSIT\ImportExportCore\Resource\PathResolver;
+use CPSIT\ImportExportCore\Stream\TemporaryStream;
 use CPSIT\ImportExportCore\Tests\Unit\Resource\TemporaryDirectoryTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 
 final class XmlSchemaTest extends TestCase
 {
@@ -393,6 +396,96 @@ final class XmlSchemaTest extends TestCase
         $this->expectException(MissingResourceException::class);
         $this->expectExceptionCode(self::MISSING);
         $schema->load(['file' => 'EXT:site/main.xsd'], self::MISSING, self::INVALID);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unresolvableBaseProvider(): array
+    {
+        return [
+            'prefix without directory' => ['schemas:main.xsd'],
+            'drive without directory' => ['C:main.xsd'],
+            'drive with backslashes' => ['C:\\dir\\main.xsd'],
+            'backslashes' => ['dir\\main.xsd'],
+            'mixed slashes' => ['dir/sub\\main.xsd'],
+            'url without host' => ['file:///srv/main.xsd'],
+        ];
+    }
+
+    #[DataProvider('unresolvableBaseProvider')]
+    public function testDoesNotResolveRelativeIncludeAgainstUnresolvableLocation(string $base): void
+    {
+        $schema = new XmlSchema(new InMemoryResourceLoader([
+            $base => self::including('types.xsd'),
+            'types.xsd' => self::definingType(),
+            'dir/types.xsd' => self::definingType(),
+            'C:types.xsd' => self::definingType(),
+            'schemas:types.xsd' => self::definingType(),
+        ]));
+
+        $this->expectException(MissingResourceException::class);
+        $this->expectExceptionCode(self::MISSING);
+        $this->expectExceptionMessage('cannot be resolved');
+        $schema->load(['file' => $base], self::MISSING, self::INVALID);
+    }
+
+    public function testResolvesIncludeRelativeToDriveWithForwardSlashes(): void
+    {
+        $schema = new XmlSchema(new InMemoryResourceLoader([
+            'C:/dir/main.xsd' => self::including('../types/inc.xsd'),
+            'C:/types/inc.xsd' => self::definingType(),
+        ]));
+
+        $uri = $schema->load(['file' => 'C:/dir/main.xsd'], self::MISSING, self::INVALID);
+
+        self::assertTrue(self::validates($schema, $uri, '<item><title>a</title></item>'));
+    }
+
+    public function testDoesNotIncludeFileUrlFromRemoteSchema(): void
+    {
+        $requestFactory = $this->createStub(RequestFactoryInterface::class);
+        $requestFactory->method('createRequest')->willReturn($this->createStub(RequestInterface::class));
+        $response = $this->createStub(ResponseInterface::class);
+        $response->method('getStatusCode')->willReturn(200);
+        $response->method('getHeaderLine')->willReturn('');
+        $response->method('getBody')->willReturn(new TemporaryStream(self::including('file:///etc/inc.xsd')));
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects(self::once())->method('sendRequest')->willReturn($response);
+        $loader = new DelegatingResourceLoader(
+            $this->fileLoader(['etc/inc.xsd' => self::definingType()]),
+            new HttpResourceLoader($client, $requestFactory, ['example.org'])
+        );
+        $schema = new XmlSchema($loader);
+
+        $this->expectException(MissingResourceException::class);
+        $this->expectExceptionCode(self::MISSING);
+        $this->expectExceptionMessage('file:///etc/inc.xsd');
+        $schema->load(['url' => 'https://example.org/main.xsd'], self::MISSING, self::INVALID);
+    }
+
+    public function testPassesLocationWithColonToTheResourceLoaderUnchanged(): void
+    {
+        $schema = new XmlSchema($this->fileLoader([
+            'schemas/main.xsd' => self::including('v1:types.xsd'),
+            'schemas/v1:types.xsd' => self::definingType(),
+        ]));
+
+        $this->expectException(MissingResourceException::class);
+        $this->expectExceptionCode(self::MISSING);
+        $schema->load(['file' => 'schemas/main.xsd'], self::MISSING, self::INVALID);
+    }
+
+    public function testLoadsRelativeLocationWithColonAfterDotSlash(): void
+    {
+        $schema = new XmlSchema($this->fileLoader([
+            'schemas/main.xsd' => self::including('./v1:types.xsd'),
+            'schemas/v1:types.xsd' => self::definingType(),
+        ]));
+
+        $uri = $schema->load(['file' => 'schemas/main.xsd'], self::MISSING, self::INVALID);
+
+        self::assertTrue(self::validates($schema, $uri, '<item><title>a</title></item>'));
     }
 
     public function testLoadsImportAndCycles(): void
