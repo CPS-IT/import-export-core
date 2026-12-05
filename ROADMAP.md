@@ -17,7 +17,12 @@ attribute, JSON schemas with optional validation at runtime, the generated
 component documentation and the documentation site, and contains the
 behaviour changes deferred from 0.7.x; see [CHANGELOG.md](CHANGELOG.md) and
 [UPGRADE.md](UPGRADE.md). Bug fixes for 0.8 are released as patch versions
-(0.8.1: [#203](https://github.com/CPS-IT/import-export-core/issues/203)).
+(0.8.1: [#203](https://github.com/CPS-IT/import-export-core/issues/203);
+0.8.2: [#120](https://github.com/CPS-IT/import-export-core/issues/120),
+[#182](https://github.com/CPS-IT/import-export-core/issues/182),
+[#183](https://github.com/CPS-IT/import-export-core/issues/183),
+[#200](https://github.com/CPS-IT/import-export-core/issues/200),
+[#209](https://github.com/CPS-IT/import-export-core/issues/209)).
 
 ## 0.9.0: components moved from the extension
 
@@ -42,13 +47,9 @@ New components get identifiers and schemas as described for 0.8.0.
 | [#111](https://github.com/CPS-IT/import-export-core/issues/111) | Hook to prepare a batch in pre-processors |
 | [#112](https://github.com/CPS-IT/import-export-core/issues/112) | Let a target report records it did not write when an ID map is used |
 | [#113](https://github.com/CPS-IT/import-export-core/issues/113) | Parameter types for `DataTargetDBAL` |
-| [#120](https://github.com/CPS-IT/import-export-core/issues/120) | Schema includes of absolute or non-relative locations |
 | [#151](https://github.com/CPS-IT/import-export-core/issues/151) | Validation gaps in component configurations (the schemas of #134 may cover some) |
 | [#152](https://github.com/CPS-IT/import-export-core/issues/152) | Behaviour that differs from docblocks or is not documented |
-| [#182](https://github.com/CPS-IT/import-export-core/issues/182) | Some optional options reject `null` although `null` means not set elsewhere |
-| [#183](https://github.com/CPS-IT/import-export-core/issues/183) | `Identifier::isColumn()` and `isTable()` accept a trailing newline |
 | [#184](https://github.com/CPS-IT/import-export-core/issues/184) | Bundled JSON schemas for editors |
-| [#200](https://github.com/CPS-IT/import-export-core/issues/200) | `DataTargetQueue` batch aware, so a failed queue-to-queue task keeps earlier batches finished |
 
 ## Before 1.0.0
 
