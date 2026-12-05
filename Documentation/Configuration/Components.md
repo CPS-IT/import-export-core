@@ -695,12 +695,16 @@ loaded, is empty or includes a schema that cannot be loaded throws a
 `MissingResourceException` (1646301113), a schema that is not a valid XML
 schema a `ParseException` (1795200903). Schemas it names in
 `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are loaded with
-the same resource loader, relative to the location of the naming schema;
-with the default loader, absolute paths and URLs are not allowed. Schema
-files must have one of the allowed file types (`FileTypePolicy`), by
-default `xsd`; the application can pass other types as constructor
-argument. libxml loads no other files or URLs, so external entities and
-external DTDs in the records are not loaded.
+the same resource loader, relative to the location of the naming schema.
+Absolute paths and locations with a scheme or prefix (e.g. `https://`,
+`EXT:`) are passed to the resource loader unchanged; the default loader
+rejects them. A relative location with a colon has to start with `./`.
+Under a schema loaded from a URL, other locations are paths on its host;
+only a full URL leaves that host. Schema files must have one of the
+allowed file types (`FileTypePolicy`), by default `xsd`; the application
+can pass other types as constructor argument. libxml loads no other
+files or URLs, so external entities and external DTDs in the records are
+not loaded.
 
 Moved from PreProcessor\ValidateXML of t3import_export.
 
@@ -1229,8 +1233,11 @@ throws a `MissingResourceException` (1795200901), a schema that is not a
 valid XML schema a `ParseException` (1795200904). Schemas it names in
 `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are
 loaded with the same resource loader, relative to the location of the
-naming schema; with the default loader, absolute paths and URLs are not
-allowed.
+naming schema. Absolute paths and locations with a scheme or prefix (e.g.
+`https://`, `EXT:`) are passed to the resource loader unchanged; the
+default loader rejects them. A relative location with a colon has to
+start with `./`. Under a schema loaded from a URL, other locations are
+paths on its host; only a full URL leaves that host.
 
 `file` must have one of the allowed file types (`FileTypePolicy`), by
 default `xml`, schema files by default `xsd`. The application can pass

@@ -20,7 +20,11 @@ change the file, see [Messages and errors](#messages-and-errors).
 The schema is loaded and checked before the file is read. Schemas it names
 in `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are loaded with
 the same resource loader, relative to the location of the naming schema.
-With the default loader, absolute paths and URLs are not allowed there. A
+Absolute paths and locations with a scheme or prefix (e.g. `https://`,
+`EXT:`) are passed to the resource loader unchanged; the default loader
+rejects them. A relative location with a colon has to start with `./`
+(`./v1:types.xsd`). Under a schema loaded from a URL, other locations are
+paths on its host; only a full URL leaves that host. A
 schema may include at most 100 schema documents, including itself.
 
 ## When to use

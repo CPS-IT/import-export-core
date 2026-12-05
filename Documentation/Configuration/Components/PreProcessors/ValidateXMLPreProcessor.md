@@ -29,8 +29,12 @@ No message is logged for a missing or empty field.
 The schema is loaded and checked once per task, when the first record is
 processed. Schemas it names in `xs:include`, `xs:import`, `xs:redefine` or
 `xs:override` are loaded with the same resource loader, relative to the
-location of the naming schema. With the default loader, absolute paths and
-URLs are not allowed. A schema may include at most 100 schema documents,
+location of the naming schema.
+Absolute paths and locations with a scheme or prefix (e.g. `https://`,
+`EXT:`) are passed to the resource loader unchanged; the default loader
+rejects them. A relative location with a colon has to start with `./`
+(`./v1:types.xsd`). Under a schema loaded from a URL, other locations are
+paths on its host; only a full URL leaves that host. A schema may include at most 100 schema documents,
 including itself. libxml loads no other files or URLs, so external entities
 and external DTDs in the records are not loaded.
 

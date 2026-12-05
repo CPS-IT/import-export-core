@@ -48,8 +48,11 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * valid XML schema a `ParseException` (1795200904). Schemas it names in
  * `xs:include`, `xs:import`, `xs:redefine` or `xs:override` are
  * loaded with the same resource loader, relative to the location of the
- * naming schema; with the default loader, absolute paths and URLs are not
- * allowed.
+ * naming schema. Absolute paths and locations with a scheme or prefix (e.g.
+ * `https://`, `EXT:`) are passed to the resource loader unchanged; the
+ * default loader rejects them. A relative location with a colon has to
+ * start with `./`. Under a schema loaded from a URL, other locations are
+ * paths on its host; only a full URL leaves that host.
  *
  * `file` must have one of the allowed file types (`FileTypePolicy`), by
  * default `xml`, schema files by default `xsd`. The application can pass
