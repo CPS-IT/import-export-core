@@ -23,7 +23,7 @@
         "idField": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
             "default": "uid",
-            "description": "Field of the record holding its ID. The ID is passed with the type of `localField`, read once from the database schema: for an integer column, an ID of digits only, without leading zeros and within the PHP integer range, as integer, other IDs (e.g. `'007'` or `'-5'`) as string; for a string or text column as string. For columns of other types, or if the schema cannot be read, an ID of digits only, without leading zeros and within the PHP integer range, is passed as integer, other IDs as string. Letters, digits and `_`, not starting with a digit."
+            "description": "Field of the record holding its ID. The ID is passed with the type of `localField`, read once from the database schema: for an integer column, an ID of digits only, without leading zeros and within the PHP integer range, as integer, other IDs (e.g. `'007'` or `'-5'`) as string; for a string, text, enum, binary or blob column as string. For columns of other types, or if the schema cannot be read (e.g. for `schema.table` on MySQL, MariaDB or SQLite), an ID of digits only, without leading zeros and within the PHP integer range, is passed as integer, other IDs as string. Letters, digits and `_`, not starting with a digit."
         },
         "localField": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/column",
@@ -43,7 +43,7 @@
         },
         "where": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/where",
-            "description": "Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Strings and integers, also in lists, are passed with the type of the column: for an integer column, a string of digits only, without leading zeros and within the PHP integer range, as integer; for a string or text column, an integer as string; otherwise as they are. A condition on `localField` (in any letter case) is not allowed, since `localField` is compared with the ID of the record."
+            "description": "Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Strings and integers, also in lists, are passed with the type of the column: for an integer column, a string of digits only, without leading zeros and within the PHP integer range, as integer; for a string, text, enum, binary or blob column, an integer as string; otherwise as they are. A condition on `localField` (in any letter case) is not allowed, since `localField` is compared with the ID of the record."
         },
         "separator": {
             "type": "string",
