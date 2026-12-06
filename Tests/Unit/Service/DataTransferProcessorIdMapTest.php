@@ -35,6 +35,8 @@ use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\IdentifyingTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\InMemoryTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ProcessedRecordFilter;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingFilter;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingFlushingTarget;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingIdentifyingTarget;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/Fixtures/Components.php';
@@ -184,6 +186,105 @@ class DataTransferProcessorIdMapTest extends TestCase
         self::assertSame('100', $this->idMap->get('pages', '8')->targetId);
         self::assertSame('101', $this->idMap->get('pages', '9')->targetId);
         self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+    }
+
+    /**
+     * The target is asked after `flushBatch()` and not for the ID of a record
+     * it rejected (`RejectingFlushingTarget::getTargetId()` would throw).
+     */
+    public function testRecordsNoMappingForRecordsABatchAwareTargetRejectedOnFlush(): void
+    {
+        $subject = new DataTransferProcessor(3, true, new NullEventDispatcher(), $this->idMap);
+        $target = new RejectingFlushingTarget();
+        $target->rejectedIds = [8];
+
+        $result = $subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
+
+        self::assertSame('100', $this->idMap->get('pages', '7')->targetId);
+        self::assertFalse($this->idMap->has('pages', '8'));
+        self::assertSame('101', $this->idMap->get('pages', '9')->targetId);
+        self::assertSame(3, $result->getStatistics()->getRead());
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertSame([['uid' => 7], ['uid' => 9]], $result->toArray());
+        self::assertSame(['flush', 'isRejected:7', 'isRejected:8', 'isRejected:9'], $target->log);
+    }
+
+    public function testCountsRecordsABatchAwareTargetRejectedOnFlushWithoutIdMap(): void
+    {
+        $subject = new DataTransferProcessor(2, true, new NullEventDispatcher(), $this->idMap);
+        $target = new RejectingFlushingTarget();
+        $target->rejectedIds = [7, 9];
+
+        $result = $subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target, false));
+
+        self::assertSame(1, $result->getStatistics()->getPersisted());
+        self::assertSame(2, $result->getStatistics()->getSkipped());
+        self::assertSame(2, $result->getStatistics()->getBatches());
+        self::assertSame([['uid' => 8]], $result->toArray());
+        self::assertFalse($this->idMap->has('pages', '8'));
+    }
+
+    public function testRecordsNoMappingForRecordsATargetRejectedAfterPersist(): void
+    {
+        $subject = new DataTransferProcessor(3, true, new NullEventDispatcher(), $this->idMap);
+        $target = new RejectingIdentifyingTarget();
+        $target->rejectedIds = [8];
+
+        $result = $subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
+
+        self::assertSame('100', $this->idMap->get('pages', '7')->targetId);
+        self::assertFalse($this->idMap->has('pages', '8'));
+        self::assertSame('101', $this->idMap->get('pages', '9')->targetId);
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertSame([['uid' => 7], ['uid' => 9]], $result->toArray());
+    }
+
+    /**
+     * Targets that do not report rejected records: a batch aware target's
+     * records are counted and collected when `persist()` accepts them.
+     */
+    public function testCountsAndCollectsRecordsOfBatchAwareTargetWithoutRejectedRecords(): void
+    {
+        $subject = new DataTransferProcessor(2, true, new NullEventDispatcher(), $this->idMap);
+        $target = new FlushingIdentifyingTarget();
+        $target->skippedIds = [8];
+
+        $result = $subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
+
+        self::assertSame(2, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertSame([['uid' => 7], ['uid' => 9]], $result->toArray());
+        self::assertSame('100', $this->idMap->get('pages', '7')->targetId);
+        self::assertSame('101', $this->idMap->get('pages', '9')->targetId);
+    }
+
+    /**
+     * A record the target rejected gets no checksum, so
+     * `UnchangedRecordFilter` passes it again in the next run.
+     */
+    public function testIncrementalRunWritesRecordsTheTargetRejectedBefore(): void
+    {
+        $subject = new DataTransferProcessor(2, true, new NullEventDispatcher(), $this->idMap);
+        $filter = new UnchangedRecordFilter($this->idMap);
+        $filter->setConfiguration(['namespace' => 'pages', 'sourceIdField' => 'uid']);
+        $records = [['uid' => 1, 'title' => 'Home'], ['uid' => 2, 'title' => 'News']];
+
+        $rejecting = new RejectingFlushingTarget();
+        $rejecting->rejectedIds = [2];
+        $first = $this->createTask($records, $rejecting);
+        $first->setFilters([$filter]);
+        $subject->process($first);
+
+        $target = new RejectingFlushingTarget();
+        $second = $this->createTask($records, $target);
+        $second->setFilters([$filter]);
+        $result = $subject->process($second);
+
+        self::assertSame([['uid' => 2, 'title' => 'News']], array_values($target->records));
+        self::assertSame(1, $result->getStatistics()->getPersisted());
         self::assertSame(1, $result->getStatistics()->getSkipped());
     }
 

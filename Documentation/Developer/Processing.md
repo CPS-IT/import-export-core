@@ -98,7 +98,8 @@ exception is passed on and `TaskFinished` is not dispatched, see
 [Failed tasks](Persistence.md#failed-tasks).
 
 A record that a filter does not accept, that a disabled target skips, or
-that the target does not write (`persist()` returns `false`), is counted as
+that the target does not write (`persist()` returns `false`, or the target
+reports it as rejected with `ReportsRejectedRecordsInterface`), is counted as
 skipped. Only records that the target wrote are counted as persisted and
 collected in the result. Records need to be arrays as soon as the task has
 filters, pre-processors, converters, post-processors or ID map settings.
@@ -116,7 +117,7 @@ set before any task writes. Queued records are held in memory.
 * the converted records, if `collectRecords` is `true` (`toArray()`)
 * counters (`getStatistics()`): `getRead()`, `getPersisted()` (records the
   target wrote), `getSkipped()` (records not written: rejected by a filter,
-  skipped by a disabled target, or not written by the target),
+  skipped by a disabled target, or not written or rejected by the target),
   `getBatches()`
 * additional information set by components (`setInfo()`, `getInfo()`)
 

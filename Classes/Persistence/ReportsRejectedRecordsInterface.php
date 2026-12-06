@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the package cpsit/import-export-core.
+ *
+ * It is free software; you can redistribute it and/or modify it under the terms
+ * of the GNU General Public License, either version 2 of the License, or (at
+ * your option) any later version.
+ *
+ * For the full license information, please read the LICENSE file that was
+ * distributed with this source code.
+ */
+
+namespace CPSIT\ImportExportCore\Persistence;
+
+/**
+ * Data targets implementing this interface report records that they accepted
+ * in `persist()` but did not write, e.g. a file that the server of a file
+ * target rejected when the batch was written.
+ *
+ * The processor asks for each record for which `persist()` did not return
+ * `false`: for batch aware targets after `flushBatch()`, for other targets
+ * right after `persist()`. A rejected record is counted as skipped instead of
+ * persisted, is not collected in the result and gets no ID mapping; the
+ * processor does not call `getTargetId()` of an `IdentifyingTargetInterface`
+ * for it.
+ *
+ * Whether a rejected record is written again in a later run depends on the
+ * source: with a source that returns all records in each run, ID map settings
+ * and `UnchangedRecordFilter`, the record has no ID mapping and is passed
+ * again. Queue sources such as `DataSourceQueue` mark the item of a rejected
+ * record as finished, like that of any other record of a completed batch, so
+ * it is not read again; the same applies to sources with their own change
+ * tracking.
+ *
+ * For batch aware targets, the processor counts the records of a batch that
+ * `persist()` accepted and collects them in the result only after
+ * `flushBatch()`: during `flushBatch()`, the result does not contain the
+ * counts and records of the current batch yet. If `flushBatch()` throws,
+ * these records are counted neither as persisted nor as skipped.
+ *
+ * Array records are passed by value: the target has to recognise them by
+ * their content, e.g. an ID field. Identical array records in one batch
+ * cannot be told apart.
+ */
+interface ReportsRejectedRecordsInterface
+{
+    /**
+     * Whether the target did not write the record.
+     *
+     * @param array<mixed>|object $record the record as passed to `persist()`
+     */
+    public function isRejected(array|object $record): bool;
+}

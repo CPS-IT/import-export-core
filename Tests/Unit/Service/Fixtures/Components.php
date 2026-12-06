@@ -30,8 +30,10 @@ use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
+use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
 use CPSIT\ImportExportCore\Persistence\IdentifyingTargetInterface;
 use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
+use CPSIT\ImportExportCore\Persistence\ReportsRejectedRecordsInterface;
 use CPSIT\ImportExportCore\Persistence\ResumableSourceInterface;
 use CPSIT\ImportExportCore\Pipeline;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -632,6 +634,186 @@ final class FlushingIdentifyingTarget implements DataTargetInterface, BatchAware
         $id = array_search($record, $this->records, true);
         if ($id === false) {
             throw new \OutOfBoundsException('Record was not flushed yet', 1794600102);
+        }
+
+        return (string)$id;
+    }
+}
+
+/**
+ * Returns the field "uid" of an array or object record.
+ *
+ * @param array<mixed>|object $record
+ */
+function uidOf(array|object $record): mixed
+{
+    return \is_array($record) ? $record['uid'] ?? null : $record->uid ?? null;
+}
+
+/**
+ * Batch aware target that assigns IDs (starting at 100) when the batch is
+ * flushed. Records whose field "uid" is in `$skippedIds` are not accepted
+ * (`persist()` returns `false`); records whose "uid" is in `$rejectedIds` are
+ * accepted, but not written on flush and reported as rejected.
+ */
+final class RejectingFlushingTarget implements DataTargetInterface, BatchAwareInterface, IdentifyingTargetInterface, ReportsRejectedRecordsInterface, FailureAwareInterface
+{
+    /**
+     * @var list<array<mixed>|object>
+     */
+    private array $pending = [];
+
+    /**
+     * @var array<string, array<mixed>|object> target ID => record
+     */
+    public array $records = [];
+
+    /**
+     * @var list<array<mixed>|object>
+     */
+    public array $rejected = [];
+
+    /**
+     * @var list<mixed>
+     */
+    public array $rejectedIds = [];
+
+    /**
+     * @var list<mixed>
+     */
+    public array $skippedIds = [];
+
+    public bool $failOnFlush = false;
+
+    public bool $failOnPersistAll = false;
+
+    /**
+     * @var list<string>
+     */
+    public array $log = [];
+
+    private int $lastId = 99;
+
+    public function persist(array|object $object, ?array $configuration = null): bool
+    {
+        if (\in_array(uidOf($object), $this->skippedIds, true)) {
+            return false;
+        }
+        $this->pending[] = $object;
+
+        return true;
+    }
+
+    public function persistAll(mixed $result = null, ?array $configuration = null): bool
+    {
+        if ($this->failOnPersistAll) {
+            throw new \RuntimeException('persistAll failed', 1794600106);
+        }
+
+        return true;
+    }
+
+    public function flushBatch(ResultInterface $result): void
+    {
+        $this->log[] = 'flush';
+        if ($this->failOnFlush) {
+            throw new \RuntimeException('flush failed', 1794600107);
+        }
+        foreach ($this->pending as $record) {
+            if (\in_array(uidOf($record), $this->rejectedIds, true)) {
+                $this->rejected[] = $record;
+                continue;
+            }
+            $this->records[(string)++$this->lastId] = $record;
+        }
+        $this->pending = [];
+    }
+
+    public function isRejected(array|object $record): bool
+    {
+        $this->log[] = 'isRejected:' . (string)uidOf($record);
+        if (\in_array($record, $this->pending, true)) {
+            throw new \LogicException('Asked before the batch was flushed', 1794600103);
+        }
+
+        return \in_array($record, $this->rejected, true);
+    }
+
+    public function getTargetId(array|object $record): string
+    {
+        $id = array_search($record, $this->records, true);
+        if ($id === false) {
+            throw new \OutOfBoundsException('Record was not written', 1794600104);
+        }
+
+        return (string)$id;
+    }
+
+    public function fail(\Throwable $error): void
+    {
+        $this->log[] = 'fail';
+    }
+}
+
+/**
+ * Target that is not batch aware and writes records at once. Records whose
+ * field "uid" is in `$skippedIds` are not accepted (`persist()` returns
+ * `false`); records whose "uid" is in `$rejectedIds` are accepted in
+ * `persist()`, but not written and reported as rejected.
+ */
+final class RejectingIdentifyingTarget implements DataTargetInterface, IdentifyingTargetInterface, ReportsRejectedRecordsInterface
+{
+    /**
+     * @var array<string, array<mixed>|object> target ID => record
+     */
+    public array $records = [];
+
+    /**
+     * @var list<mixed>
+     */
+    public array $rejectedIds = [];
+
+    /**
+     * @var list<mixed>
+     */
+    public array $skippedIds = [];
+
+    /**
+     * @var list<string>
+     */
+    public array $log = [];
+
+    private int $lastId = 99;
+
+    public function persist(array|object $object, ?array $configuration = null): bool
+    {
+        if (\in_array(uidOf($object), $this->skippedIds, true)) {
+            return false;
+        }
+        if (!\in_array(uidOf($object), $this->rejectedIds, true)) {
+            $this->records[(string)++$this->lastId] = $object;
+        }
+
+        return true;
+    }
+
+    public function persistAll(mixed $result = null, ?array $configuration = null): bool
+    {
+        return true;
+    }
+
+    public function isRejected(array|object $record): bool
+    {
+        $this->log[] = 'isRejected:' . (string)uidOf($record);
+
+        return !\in_array($record, $this->records, true);
+    }
+
+    public function getTargetId(array|object $record): string
+    {
+        $id = array_search($record, $this->records, true);
+        if ($id === false) {
+            throw new \OutOfBoundsException('Record was not written', 1794600105);
         }
 
         return (string)$id;
