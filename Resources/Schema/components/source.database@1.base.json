@@ -182,7 +182,7 @@
                         "in",
                         "notIn"
                     ],
-                    "description": "Comparison operator. `in` and `notIn` need a list as `value`, `like` and `notLike` a string (a pattern with the wildcards `%` and `_`; the escape character is the default of the database: a backslash on MySQL, MariaDB and PostgreSQL, none on SQLite)."
+                    "description": "Comparison operator. `in` and `notIn` need a list as `value`, `like` and `notLike` a string: a pattern with the wildcards `%` and `_`, meant for string columns; the escape character depends on the database and its settings: by default a backslash on MySQL and MariaDB (not with the SQL mode `NO_BACKSLASH_ESCAPES`) and on PostgreSQL, none on SQLite; SQL Server also treats `[...]` as character class. `notIn` never matches rows in which the column is NULL."
                 },
                 "value": {
                     "anyOf": [
@@ -281,7 +281,7 @@
         },
         "relativeDate": {
             "type": "object",
-            "description": "A date relative to the start of the read, in the time zone `timezone`, e.g. `{date: -P2Y, from: today}` for today two years ago.",
+            "description": "A date relative to the current time (see `timezone`), e.g. `{date: -P2Y, from: today}` for today two years ago, or `{date: P0D}` for now.",
             "required": [
                 "date"
             ],

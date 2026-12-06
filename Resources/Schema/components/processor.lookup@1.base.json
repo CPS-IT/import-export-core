@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:cpsit:import-export:component:processor.lookup@1.base",
     "title": "Lookup",
-    "description": "Looks up rows of a table for each record and copies selected columns into the record, e.g. the metadata of a file (class `CPSIT\\ImportExportCore\\Dbal\\LookupPreProcessor`). Runs one query per record. There are no implicit restrictions (e.g. on deleted or hidden rows); state them in `values` or `filter`. Requires the package doctrine/dbal and a connection provider of the application. Not expressed by the schema, see the options: column names must not occur twice in any letter case, at most one entry of `match` may have `keepOrder`, the fields of `columns` must be unique, `timezone` must be known to PHP, `filter` may be nested at most 8 levels deep.",
+    "description": "Looks up rows of a table for each record and copies selected columns into the record, e.g. the metadata of a file (class `CPSIT\\ImportExportCore\\Dbal\\LookupPreProcessor`). Runs one query per record. There are no implicit restrictions (e.g. on deleted or hidden rows); state them in `values` or `filter`. Requires the package doctrine/dbal and a connection provider of the application. Not expressed by the schema, see the options: column names must not occur twice in any letter case (a column of `columns` given as map may occur more than once), at most one entry of `match` may have `keepOrder`, the fields of `columns` must be unique, `timezone` must be known to PHP, `filter` may be nested at most 8 levels deep.",
     "type": "object",
     "required": [
         "table",
@@ -53,7 +53,7 @@
         },
         "filter": {
             "$ref": "urn:cpsit:import-export:component:source.database@1.base#/$defs/condition",
-            "description": "Further conditions on constants, combined with `match` and `values` by AND, in the form of `filter` of `source.database@1`: comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`, `like`, `notLike`, `in`, `notIn`), NULL checks, `all`/`any`/`not` groups (AND, OR, NOT), dates relative to the current time (e.g. `{date: P0D}` for now) and `exists`/`notExists` on a related table. Values on columns of `table` are passed with the type of the column as in `values`; values within `exists` and `notExists` are passed as they are. Conditions may be nested at most 8 levels deep. Values of the record cannot be used here; use `match`."
+            "description": "Further conditions on constants, combined with `match` and `values` by AND, in the form of `filter` of `source.database@1`: comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`, `like`, `notLike`, `in`, `notIn`), NULL checks, `all`/`any`/`not` groups (AND, OR, NOT), dates relative to the current time (e.g. `{date: P0D}` for now) and `exists`/`notExists` on a related table. Values on columns of `table` are passed with the type of the column as in `values`; patterns of `like` and `notLike`, and values within `exists` and `notExists`, are passed as they are. The current time is taken once per record. Conditions may be nested at most 8 levels deep. Values of the record cannot be used here; use `match`."
         },
         "timezone": {
             "type": "string",
@@ -67,7 +67,7 @@
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
-            "description": "Columns to copy into the record: a column name, written to the field `prefix` + column name, or a map `{column, field}`, written to `field` (without `prefix`). A column must not occur twice (in any letter case), and a field must not occur twice. Existing values in the record are replaced; the values are set as returned by the database driver. Column names: letters, digits and `_`, not starting with a digit.",
+            "description": "Columns to copy into the record: a column name, written to the field `prefix` + column name, or a map `{column, field}`, written to `field` (without `prefix`). A column name must not occur twice (in any letter case); a column given as map may occur more than once, e.g. to write the `uid` into two fields. A field must not occur twice. Existing values in the record are replaced; the values are set as returned by the database driver. Column names: letters, digits and `_`, not starting with a digit.",
             "items": {
                 "anyOf": [
                     {
@@ -101,7 +101,7 @@
                 "field"
             ],
             "additionalProperties": false,
-            "description": "Writes all matching rows (in the order of `keepOrder` and `orderBy`) as a list into one field of the record, instead of copying the first row into the record. Each row is a map with the fields of `columns` as keys.",
+            "description": "Writes all matching rows (in the order of `keepOrder` and `orderBy`) as a list into one field of the record, instead of copying the first row into the record. Each row is a map with the fields of `columns` as keys. Without rows, `onMissing` applies: `keep` leaves an existing value of the field as it is (also if it is not a list), `remove` removes the field, `fail` throws.",
             "properties": {
                 "field": {
                     "type": "string",
@@ -122,7 +122,7 @@
                 "remove"
             ],
             "default": "keep",
-            "description": "What happens if no row is found or a field of `match` is empty: `keep` leaves the record unchanged, `remove` removes the fields of `columns` (or the field of `multiple`) from the record, `fail` throws an exception (code 1794700041 for an empty field, 1794700042 if no row is found) and the task fails."
+            "description": "What happens if no row is found or a field of `match` is empty: `keep` leaves the record unchanged, `remove` removes the fields of `columns` (or the field of `multiple`) from the record, also a field with the name of a field of `match`, `fail` throws an exception (code 1794700041 for an empty field, 1794700042 if no row is found) and the task fails."
         },
         "disable": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
@@ -145,7 +145,7 @@
                 "prefix": {
                     "type": "string",
                     "default": "",
-                    "description": "Put in front of the value of the field (of each item for `in` and `notIn`), e.g. `news_` to find `news_42` for the value `42`."
+                    "description": "Put in front of the value of the field (of each item for `in` and `notIn`), e.g. `news_` to find `news_42` for the value `42`. With `like` and `notLike`, the prefix is part of the pattern, so `%` and `_` in it are wildcards (`news_` also matches `newsX`)."
                 },
                 "op": {
                     "enum": [
@@ -161,12 +161,12 @@
                         "notIn"
                     ],
                     "default": "=",
-                    "description": "Comparison of the column with the value. With `in` and `notIn`, the field may hold an array of integers and strings (`null` and `''` items are left out) or a single value; an empty array counts as empty field. With `like` and `notLike`, the value is a pattern with the wildcards `%` and `_`."
+                    "description": "Comparison of the column with the value. With `in` and `notIn`, the field may hold an array of integers and strings (`null` and `''` items are left out) or a single integer or string; an empty array counts as empty field. `notIn` never matches rows in which the column is NULL. With `like` and `notLike`, prefix + value is used unescaped as pattern (meant for string columns, not converted to the column type): `%` and `_` are wildcards, and the escape character depends on the database and its settings: by default a backslash on MySQL and MariaDB (not with the SQL mode `NO_BACKSLASH_ESCAPES`) and on PostgreSQL, none on SQLite; SQL Server also treats `[...]` as character class; on PostgreSQL a pattern ending with a backslash is an error of the database (SQLSTATE 22025), whatever `onMissing` says."
                 },
                 "keepOrder": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Only with `op: in`, and in one entry at most: sorts the rows by the position of their value in the array of the record, before `orderBy`. Without `multiple`, the row of the first value that has a row is used."
+                    "description": "Only with `op: in`, and in one entry at most: sorts the rows by the position of their value in the array of the record, before `orderBy`. Without `multiple`, the row of the first value that has a row is used. Each value is passed twice (in the IN list and in the order), which halves the number of values the database accepts in one query, e.g. about 32000 on PostgreSQL (65535 parameters) and about 500 on SQLite before 3.32 (999 parameters)."
                 }
             },
             "if": {
@@ -289,6 +289,10 @@
                 {
                     "column": "uid",
                     "field": "l10n_parent"
+                },
+                {
+                    "column": "uid",
+                    "field": "l10n_source"
                 }
             ],
             "onMissing": "remove"
