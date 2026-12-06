@@ -12,7 +12,10 @@ scheduler run. See [Queue](../../../Developer/Persistence.md#queue).
 
 Each record becomes a queue item with the status new. The item is identified
 by a checksum of the queue name and the record, encoded as JSON
-(`QueueItem::checksum()`). The order of the fields is part of the checksum.
+(`QueueItem::checksum()`). The order of the fields is part of the checksum:
+the same fields in another order, e.g. from another source or after a
+change of the pre-processors, are another item, so the record is enqueued
+again.
 If an item with the same checksum is already in the queue, the record is
 skipped. With `allowUpdate`, the existing item is set back to new instead,
 whatever its status (new, processing, finished or failed), so it is
@@ -83,7 +86,7 @@ Errors while records are written:
 | Exception | Code | When |
 |---|---|---|
 | `UnexpectedValueException` | 1794400111 | The record is not an array, e.g. a converter returned an object. |
-| `JsonException` | | The record cannot be encoded as JSON, e.g. a string that is not valid UTF-8. |
+| `JsonException` | | The record cannot be encoded as JSON, e.g. a string that is not valid UTF-8. Thrown by the queue repository (`QueueItem::encode()`), not wrapped in a `PersistenceException`. |
 
 A skipped record is counted as skipped in the statistics of the result, not
 as persisted, and is not collected in the result. With `allowUpdate`, a

@@ -35,9 +35,15 @@ use CPSIT\ImportExportCore\Resource\PathResolverInterface;
  * returned none or all were filtered, the file is replaced with an empty one:
  * only the header row with `fields`, otherwise without content (only the byte
  * order mark with `bom`). So an export never keeps the rows of an earlier
- * run. Records must be arrays. Values that are not
- * scalar are written as JSON; `Stringable` objects as string. Fields missing
- * in a record are written as empty values.
+ * run. Records must be arrays.
+ *
+ * The columns are `fields`, or without `fields` the fields of the first
+ * record. Fields of later records that are not columns are dropped without
+ * a message; fields missing in a record are written as empty values. `null`
+ * is written as empty value, `true` and `false` as `1` and `0`, other scalar
+ * values and `Stringable` objects as string, other values as JSON. A value
+ * that cannot be encoded as JSON, e.g. a string inside an array that is not
+ * valid UTF-8, throws a `PersistenceException` (1795200704).
  *
  * `file` must have one of the allowed file types (`FileTypePolicy`), by
  * default `csv`, `tsv` or `txt`. The application can pass other types as
@@ -58,6 +64,7 @@ class DataTargetCSV implements DataTargetInterface, ConfigurableInterface, Empty
     public const string KEY_BOM = 'bom';
     public const int ERROR_INVALID_RECORD = 1795200701;
     public const int ERROR_WRITE_FAILED = 1795200702;
+    public const int ERROR_ENCODING_FAILED = 1795200704;
 
     protected readonly PathResolverInterface $pathResolver;
 
@@ -103,7 +110,7 @@ class DataTargetCSV implements DataTargetInterface, ConfigurableInterface, Empty
     }
 
     /**
-     * @throws PersistenceException if the file cannot be written
+     * @throws PersistenceException if the file cannot be written or a value cannot be encoded as JSON
      */
     public function persist(array|object $object, ?array $configuration = null): bool
     {
@@ -121,7 +128,15 @@ class DataTargetCSV implements DataTargetInterface, ConfigurableInterface, Empty
 
         $row = [];
         foreach ($this->fields as $field) {
-            $row[] = self::toString($object[$field] ?? null);
+            try {
+                $row[] = self::toString($object[$field] ?? null);
+            } catch (\JsonException $exception) {
+                throw new PersistenceException(
+                    \sprintf('The value of field "%s" cannot be encoded as JSON: %s', $field, $exception->getMessage()),
+                    self::ERROR_ENCODING_FAILED,
+                    $exception
+                );
+            }
         }
         $this->writeRow($row, $format);
 
@@ -206,6 +221,9 @@ class DataTargetCSV implements DataTargetInterface, ConfigurableInterface, Empty
         $this->fields = [];
     }
 
+    /**
+     * @throws \JsonException
+     */
     private static function toString(mixed $value): string
     {
         return match (true) {

@@ -33,13 +33,17 @@ use CPSIT\ImportExportCore\Resource\ResourceLoaderInterface;
  * Checks that fields of a record hold well-formed XML and, with `schema`,
  * that the XML is valid against an XML schema (XSD).
  *
- * A field is valid if it holds a string or a `DOMDocument` with XML. A
- * missing field, an empty string or a value of another type is invalid. The
+ * A field is valid if it holds a string or a `DOMDocument` with XML and
+ * libxml reports nothing for it: warnings (e.g. a namespace URI that is not
+ * absolute) make the field invalid like errors. This differs from the check
+ * of the schema itself, which ignores warnings. A missing field, an empty
+ * string or a value of another type is invalid. The
  * fields are checked in order; at the first invalid field, the record gets
  * the field `xmlValidationFailed` with the value true and the remaining
- * fields are not checked. Each error of the XML parser or the schema
- * validation is logged as error 1646304431, with the field, the record ID
- * and the error in the additional information. No message is logged for a
+ * fields are not checked. Each error or warning of the XML parser or the
+ * schema validation is logged as error 1646304431 (title "Validation
+ * Error", text "XML is invalid"), with the field, the record ID and the
+ * error in the additional information. No message is logged for a
  * missing or empty field. The record is passed on in any case; a filter or
  * a condition on `xmlValidationFailed` can leave it out.
  *

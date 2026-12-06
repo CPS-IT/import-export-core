@@ -66,7 +66,7 @@ store.
 - `escape` (string, default `\`): Escape character: one byte, i.e. one ASCII character, or `''` for none.
 - `encoding` (string, default `UTF-8`): Encoding of the file; values are converted to UTF-8. Encodings other than UTF-8 and ASCII require the PHP extension mbstring. The component also accepts these names in other letter case. Values: `UTF-8`, `ASCII`, `ISO-8859-1`, `ISO-8859-2`, `ISO-8859-3`, `ISO-8859-4`, `ISO-8859-5`, `ISO-8859-6`, `ISO-8859-7`, `ISO-8859-8`, `ISO-8859-9`, `ISO-8859-10`, `ISO-8859-13`, `ISO-8859-14`, `ISO-8859-15`, `ISO-8859-16`, `Windows-1251`, `Windows-1252`, `Windows-1254`, `CP850`.
 - `strict` (boolean, default `false`): A row with a wrong number of values ends the task with a `ParseException` instead of being skipped, and duplicate column names in the header row end it instead of being reported as warning 1795200504.
-- `recordNumberField` (string, not empty): Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map.
+- `recordNumberField` (string, not empty): Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map. Empty rows are not counted, but rows skipped for a wrong number of values are, so the numbers can have gaps.
 
 Exactly one of `file` and `url` is required.
 
@@ -141,8 +141,9 @@ import:
 ```
 
 The record number depends on the position of the row in the file. Use it as
-source ID only if rows are not inserted or removed between runs. Skipped
-rows with a wrong number of values are counted as well.
+source ID only if rows are not inserted or removed between runs. Empty rows
+are not counted. Skipped rows with a wrong number of values are counted, so
+the numbers have a gap where a row was skipped.
 
 See also the generated
 [reference](../../Components.md#datasourcecsv).

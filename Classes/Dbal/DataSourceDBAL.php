@@ -29,6 +29,14 @@ use Doctrine\DBAL\Query\QueryBuilder;
  * doctrine/dbal.
  *
  * The conditions of `filter` are checked and applied by {@see Filter}.
+ *
+ * With `cursorField`, the cursor is the value of that field in the last
+ * record read, as string. It is bound as string parameter in the condition
+ * `cursorField > :cursor`; how the database compares a string with the
+ * column depends on the database and the column type. Use a column whose
+ * values the database compares in their natural order with such a
+ * parameter, e.g. an integer column on MySQL, MariaDB or SQLite. The
+ * behaviour on PostgreSQL has not been verified.
  */
 #[AsComponent('source.database@1')]
 class DataSourceDBAL implements DataSourceInterface, ConfigurableInterface, ResumableSourceInterface
@@ -160,7 +168,8 @@ class DataSourceDBAL implements DataSourceInterface, ConfigurableInterface, Resu
 
     /**
      * Keyset pagination: each page starts after the cursor of the previous
-     * one, so the queries stay fast for large tables.
+     * one, so the queries stay fast for large tables. The cursor is always
+     * bound as string (`ParameterType::STRING`).
      *
      * @param array<string, mixed> $configuration
      * @return \Generator<array<string, mixed>>

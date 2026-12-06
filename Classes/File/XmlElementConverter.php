@@ -18,15 +18,20 @@ namespace CPSIT\ImportExportCore\File;
 /**
  * Converts an XML element into an array.
  *
- * - Attributes are collected in `@attributes` (name => value).
+ * - Attributes are collected in `@attributes` (local name => value).
  * - Child elements are fields, named by their local name. Repeated elements
- *   become a list, and elements named in `$lists` always do; such elements
- *   missing in the record element are an empty list. An element with only
- *   text becomes a string, an empty element ''.
+ *   become a list, and elements named in `$lists` always do, on every level
+ *   of the record, not only as direct children of the record element. An
+ *   element with only text becomes a string, untrimmed; an empty element ''.
+ * - Every name in `$lists` that is not a field of the record element is
+ *   added to the record as empty list, also if the elements of this name
+ *   occur only deeper in the record.
  * - Text of an element that also has attributes or child elements is kept
- *   in `@value`, if it is not only whitespace.
+ *   in `@value`, trimmed, if it is not only whitespace.
  *
- * Namespace prefixes are not part of the names.
+ * Namespace prefixes are not part of the names. Attributes with the same
+ * local name in different namespaces (e.g. `xml:lang` and `lang`) collide:
+ * the last one in the document order wins.
  *
  * @internal
  */

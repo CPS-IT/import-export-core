@@ -158,6 +158,16 @@ class DataSourceCSVTest extends TestCase
         );
     }
 
+    public function testRecordNumbersHaveGapsForSkippedRows(): void
+    {
+        $this->loader->set('a.csv', "uid,title\n1,One\n2\n\n3,Three\n");
+
+        self::assertSame(
+            [1, 3],
+            array_column($this->read(['file' => 'a.csv', 'recordNumberField' => 'n']), 'n')
+        );
+    }
+
     public function testSkipsAndReportsRowWithWrongNumberOfValues(): void
     {
         $this->loader->set('a.csv', "uid,title\n1,One\n2\n3,Three,extra\n4,Four\n");

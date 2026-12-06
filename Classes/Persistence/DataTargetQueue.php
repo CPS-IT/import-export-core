@@ -23,9 +23,15 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
 
 /**
  * Writes records into a queue. Records that are already in the queue (same
- * checksum) are skipped, or set back to new with `allowUpdate`. Skipped
- * records are counted as skipped in the statistics of the result, not as
- * persisted.
+ * checksum, see `QueueItem::checksum()`) are skipped, or set back to new with
+ * `allowUpdate`. The checksum depends on the order of the fields: the same
+ * values in another order are another record. Skipped records are counted
+ * as skipped in the statistics of the result, not as persisted.
+ *
+ * A record that cannot be encoded as JSON, e.g. with a string that is not
+ * valid UTF-8, throws the `JsonException` of the repository (the repositories
+ * of the core encode with `QueueItem::encode()`); it is not wrapped in a
+ * `PersistenceException`.
  *
  * Each record is written to the repository in `persist()`; the target has no
  * transaction. It is batch aware (`BatchAwareInterface`), so that the
@@ -75,6 +81,7 @@ class DataTargetQueue implements DataTargetInterface, ConfigurableInterface, Bat
     }
 
     /**
+     * @throws \JsonException if the repository cannot encode the record, e.g. `DbalQueueRepository` and `InMemoryQueueRepository`
      * @return bool whether the record was added or set back to new; `false`
      *              for a record already in the queue without `allowUpdate`,
      *              which the processor counts as skipped

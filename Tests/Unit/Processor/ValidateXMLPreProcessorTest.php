@@ -171,6 +171,19 @@ final class ValidateXMLPreProcessorTest extends TestCase
         self::assertStringContainsString('Message: ', $information);
     }
 
+    public function testMarksRecordForXmlWithLibxmlWarning(): void
+    {
+        $subject = $this->createSubject(['fields' => 'foo']);
+
+        $result = $subject->process(['uid' => 7, 'foo' => '<item xmlns="relative"/>']);
+
+        self::assertTrue($result[ValidateXMLPreProcessor::KEY_VALIDATION_FAILED]);
+        $message = $subject->getMessages()[0];
+        self::assertSame('Validation Error', $message->getTitle());
+        self::assertStringStartsWith('XML is invalid' . PHP_EOL . 'Message ID 1646304431', $message->getMessage());
+        self::assertStringContainsString('Level: ' . LIBXML_ERR_WARNING, self::firstInformation($message->getAdditionalInformation()));
+    }
+
     public function testUsesConfiguredIdentifierField(): void
     {
         $subject = $this->createSubject(['fields' => 'foo', 'identifier' => 'id']);

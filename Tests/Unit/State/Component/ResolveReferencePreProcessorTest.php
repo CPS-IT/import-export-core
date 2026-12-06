@@ -135,6 +135,13 @@ class ResolveReferencePreProcessorTest extends TestCase
         self::assertStringContainsString('The source ID is kept.', $messages[0]->getMessage());
     }
 
+    public function testTrimsIdForLookupButKeepsUntrimmedIdOfMissingMapping(): void
+    {
+        $subject = $this->createSubject(['onMissing' => 'keep', 'separator' => ',']);
+
+        self::assertSame(['category' => '30, 5 '], $subject->process(['category' => ' 3, 5 ']));
+    }
+
     public function testRemovesIdOfMissingMappingAndLogsWarning(): void
     {
         $subject = $this->createSubject(['onMissing' => 'empty']);

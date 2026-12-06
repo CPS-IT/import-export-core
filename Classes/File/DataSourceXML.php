@@ -37,7 +37,12 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * Each record element is converted into an array: attributes in
  * `@attributes`, child elements as fields named by their local name (lists
  * for repeated elements, strings for elements with only text), and text next
- * to attributes or child elements in `@value`.
+ * to attributes or child elements in `@value`. Text in `@value` is trimmed,
+ * the text of an element with only text is not. Namespace prefixes are
+ * dropped, so attributes with the same local name in different namespaces
+ * collide; the last one wins. `lists` applies on every level of the record,
+ * and each name in `lists` that is missing in the record element is added
+ * as empty list, also if the elements of this name occur only deeper.
  *
  * The source is resumable: the cursor is the number of the last record read.
  * A resumed task reads the file from the beginning again and skips the

@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:cpsit:import-export:component:processor.xml-mapper@1.base",
     "title": "XML mapper",
-    "description": "Marks fields of a record for writing as XML (class `CPSIT\\ImportExportCore\\Processor\\XMLMapperPreProcessor`): as attribute, as text or CDATA section of the parent element, under another element name, or as separate row. The markers are keys starting with `@` (`@attribute`, `@value`, `@cdata`, `@mapTo`, `@separateRow`), as read by an XML stream target of the application. Missing fields are skipped.",
+    "description": "Marks fields of a record for writing as XML (class `CPSIT\\ImportExportCore\\Processor\\XMLMapperPreProcessor`): as attribute, as text or CDATA section of the parent element, under another element name, or as separate row. The markers are keys starting with `@` (`@attribute`, `@value`, `@cdata`, `@mapTo`, `@separateRow`), as read by an XML stream target of the application. Missing fields are skipped, except by `@cdata`.",
     "type": "object",
     "required": [
         "fields"
@@ -10,7 +10,7 @@
     "properties": {
         "fields": {
             "$ref": "#/$defs/map",
-            "description": "Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning."
+            "description": "Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning."
         },
         "disable": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
@@ -20,7 +20,7 @@
         "map": {
             "type": "object",
             "minProperties": 1,
-            "description": "Field => rule. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.",
+            "description": "Field => rule. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.",
             "properties": {
                 "mapTo": {
                     "type": "string",
@@ -53,7 +53,7 @@
         "ruleString": {
             "type": "string",
             "pattern": "^(@attribute|@value|@cdata|@separateRow)(\\|(@attribute|@value|@cdata|@separateRow))*$",
-            "description": "A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect."
+            "description": "A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent; a field with `null` is not moved. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element; this includes `null`. `@cdata`: a field with a value that is not `null` and not an array becomes `{@value: value, @cdata: true}`; otherwise, also if the field is missing, the parent gets `@cdata: true` if it has `@value`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect."
         }
     },
     "examples": [

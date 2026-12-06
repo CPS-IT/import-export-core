@@ -37,10 +37,13 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * files are not held in memory. A DTD in the file is not used for
  * validation, and libxml loads no external entities or DTDs.
  *
- * The result is logged as notice: 1508914030 if the file is valid,
- * 1508776068 with the number of errors and the errors in the additional
- * information if it is not. A file that is missing or empty is logged as
- * error 1508914547. The finisher does not stop the task or change the file.
+ * The result is logged as notice: 1508914030 ("Validation succeeded", "XML
+ * is valid.") if the file is valid, 1508776068 ("Validation failed", "XML is
+ * invalid. There was 1 error." or "There were *n* errors.") with the errors
+ * in the additional information if it is not. A file that is missing or
+ * empty is logged as error 1508914547 ("Empty resource", "Could not load
+ * resource or resource empty"). The finisher does not stop the task or
+ * change the file.
  *
  * The schema is loaded and checked before the file is read. A schema that
  * cannot be loaded, is empty or includes a schema that cannot be loaded

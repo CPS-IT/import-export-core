@@ -183,6 +183,46 @@ final class XMLMapperPreProcessorTest extends TestCase
             ['foo' => ['mapTo' => 'bar']],
             ['foo' => ''],
         ];
+        yield 'null, false and empty list are not wrapped' => [
+            ['a' => null, 'b' => false, 'c' => []],
+            ['a' => ['mapTo' => 'x'], 'b' => ['mapTo' => 'x'], 'c' => ['mapTo' => 'x']],
+            ['a' => null, 'b' => false, 'c' => []],
+        ];
+        yield 'string zero is wrapped' => [
+            ['foo' => '0'],
+            ['foo' => ['mapTo' => 'bar']],
+            ['foo' => ['@value' => '0', '@mapTo' => 'bar']],
+        ];
+        yield 'integer zero is wrapped' => [
+            ['foo' => 0],
+            ['foo' => ['mapTo' => 'bar']],
+            ['foo' => ['@value' => 0, '@mapTo' => 'bar']],
+        ];
+        yield 'float zero is wrapped' => [
+            ['foo' => 0.0],
+            ['foo' => ['mapTo' => 'bar']],
+            ['foo' => ['@value' => 0.0, '@mapTo' => 'bar']],
+        ];
+        yield 'value moves null' => [
+            ['element' => ['content' => null]],
+            ['element' => ['content' => '@value']],
+            ['element' => ['@value' => null]],
+        ];
+        yield 'attribute does not move null' => [
+            ['id' => null],
+            ['id' => '@attribute'],
+            ['id' => null],
+        ];
+        yield 'cdata of an array field marks the parent value' => [
+            ['@value' => 'text', 'element' => ['a']],
+            ['element' => '@cdata'],
+            ['@value' => 'text', 'element' => ['a'], '@cdata' => true],
+        ];
+        yield 'cdata of a null field marks the parent value' => [
+            ['@value' => 'text', 'element' => null],
+            ['element' => '@cdata'],
+            ['@value' => 'text', 'element' => null, '@cdata' => true],
+        ];
     }
 
     /**

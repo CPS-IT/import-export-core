@@ -189,6 +189,30 @@ class DataTargetCSVTest extends TestCase
         $this->subject->persist(new \stdClass(), $this->subject->getConfiguration());
     }
 
+    public function testDropsFieldsThatAreNotColumns(): void
+    {
+        $this->write(['file' => 'a.csv'], [
+            ['uid' => 1],
+            ['uid' => 2, 'title' => 'only in a later record'],
+        ]);
+
+        self::assertSame("uid\n1\n2\n", $this->content('a.csv'));
+    }
+
+    public function testThrowsPersistenceExceptionForValueThatCannotBeEncoded(): void
+    {
+        $this->subject->setConfiguration(['file' => 'a.csv']);
+
+        try {
+            $this->subject->persist(['uid' => 1, 'data' => ["\xB1"]], $this->subject->getConfiguration());
+            self::fail('Expected a PersistenceException.');
+        } catch (PersistenceException $exception) {
+            self::assertSame(DataTargetCSV::ERROR_ENCODING_FAILED, $exception->getCode());
+            self::assertStringContainsString('"data"', $exception->getMessage());
+            self::assertInstanceOf(\JsonException::class, $exception->getPrevious());
+        }
+    }
+
     public function testThrowsForPathOutsideOfBaseDirectory(): void
     {
         $this->subject->setConfiguration(['file' => '../a.csv']);

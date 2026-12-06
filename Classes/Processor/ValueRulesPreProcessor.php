@@ -29,6 +29,11 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * A value is empty if the field is missing, null or ''. Every rule may have a
  * condition `when`: `{field, equals}`, `{field, in}` or `{field, empty}`.
  *
+ * Details: `copy` and `rename` from a missing field set the field to `null`.
+ * `wrap` changes scalar values that are not `''`, with `true` as `1` and
+ * `false` as `0`. In a path of `remove`, `*` stands for every element of
+ * any array, a list or a map.
+ *
  * @phpstan-type Condition array{field: string, equals?: scalar|null, in?: list<scalar|null>, empty?: bool}
  * @phpstan-type Rule array{rule: string, field?: string, from?: string|list<string>, value?: scalar|null, values?: array<scalar|null>, otherwise?: scalar|null, fields?: list<string>, separator?: string, prefix?: string, suffix?: string, when?: Condition}
  */
