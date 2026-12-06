@@ -32,7 +32,13 @@ pre-processor (`processor.lookup@1`, [#139](https://github.com/CPS-IT/import-exp
 interface for targets that report records they did not write
 ([#112](https://github.com/CPS-IT/import-export-core/issues/112)), and fixed [#219](https://github.com/CPS-IT/import-export-core/issues/219).
 
-## 0.10.0: components moved from the extension
+0.10.0 (2026-12-06) added `PartialBatchCompletableSourceInterface`, with
+which `DataSourceQueue` marks the items of records rejected by the target as
+failed ([#218](https://github.com/CPS-IT/import-export-core/issues/218)), and
+fixed [#226](https://github.com/CPS-IT/import-export-core/issues/226): the lookup
+pre-processors bind values by column type. See [UPGRADE.md](UPGRADE.md).
+
+## 0.11.0: components moved from the extension
 
 Components of t3import_export that need no TYPO3 move into the core. The
 extension keeps deprecated adapters and adds the TYPO3-specific parts (FAL,
