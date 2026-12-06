@@ -24,6 +24,7 @@ use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ArraySource;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\InMemoryTarget;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -140,6 +141,17 @@ class LookupPreProcessorTest extends TestCase
         $subject = $this->createSubject(['table' => 'codes', 'match' => [$column => 'value'], 'values' => [], 'columns' => ['title']]);
 
         self::assertSame(['value' => $value, 'title' => $title], $subject->process(['value' => $value]));
+    }
+
+    public function testMatchesNegativeIntegerStringAsString(): void
+    {
+        // A column without type affinity compares a string and an integer as different values
+        $this->connection->executeStatement('CREATE TABLE signed (code, title TEXT)');
+        $this->connection->insert('signed', ['code' => '-5', 'title' => 'string'], [ParameterType::STRING, ParameterType::STRING]);
+        $this->connection->insert('signed', ['code' => -5, 'title' => 'integer'], [ParameterType::INTEGER, ParameterType::STRING]);
+        $subject = $this->createSubject(['table' => 'signed', 'match' => ['code' => 'value'], 'values' => [], 'columns' => ['title']]);
+
+        self::assertSame(['value' => '-5', 'title' => 'string'], $subject->process(['value' => '-5']));
     }
 
     public function testDoesNotMatchIntegerOutOfRange(): void

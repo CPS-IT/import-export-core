@@ -123,7 +123,7 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
 
                 return [];
             }
-            $conditions[$column] = \is_string($value) && (string)(int)$value === $value ? (int)$value : $value;
+            $conditions[$column] = \is_string($value) ? Conditions::integerOrString($value) : $value;
         }
         /** @var array<string, int|float|string|bool> $values */
         $values = $this->configuration['values'] ?? [];
