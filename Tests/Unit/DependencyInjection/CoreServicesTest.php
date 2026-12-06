@@ -65,6 +65,7 @@ class CoreServicesTest extends TestCase
         'processor.target-id@1',
         'processor.resolve-reference@1',
         'processor.relation-list@1',
+        'processor.lookup@1',
         'processor.set-values@1',
         'processor.value-rules@1',
         'processor.clean@1',

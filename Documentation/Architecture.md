@@ -80,7 +80,9 @@ inserts. The target table needs no columns for the source ID
 
 Generic pre-processors without TYPO3 are in `Processor\`
 (`SetValuesPreProcessor`, `ValueRulesPreProcessor`); `Dbal\RelationListPreProcessor` reads related IDs
-from a relation table ([#58](https://github.com/CPS-IT/import-export-core/issues/58)).
+from a relation table ([#58](https://github.com/CPS-IT/import-export-core/issues/58)),
+`Dbal\LookupPreProcessor` copies columns of a row of another table into the
+record ([#139](https://github.com/CPS-IT/import-export-core/issues/139)).
 The generic pre-processors of the extension (`AddArrays`, `Clean`,
 `ImplodeArray`, `StringToTime`, `UnsetEmptyFields`) moved there with their
 test cases ([#68](https://github.com/CPS-IT/import-export-core/issues/68));
@@ -136,7 +138,7 @@ if there is one.
 | `Component\`           | `ComponentInterface`, `DisableableInterface`; deprecated component interfaces (see [Legacy](Developer/Legacy.md)) |
 | `Condition\`           | `ConditionEvaluator` for the option `disable` |
 | `Configuration\`       | `ConfigurationHandler`, `YamlConfigurationLoader`, `YamlConfigurationProvider` |
-| `Dbal\`                | `DataSourceDBAL`, `DataTargetDBAL`, `RelationListPreProcessor`, connections, structured query filters; DBAL implementations of the queue and state stores, schema installer |
+| `Dbal\`                | `DataSourceDBAL`, `DataTargetDBAL`, `RelationListPreProcessor`, `LookupPreProcessor`, connections, structured query filters; DBAL implementations of the queue and state stores, schema installer |
 | `DependencyInjection\` | `ComponentPass`, `CoreServices`, `ContainerFactory` |
 | `Domain\Model\`        | `TransferTask`, `TransferSet`, `TaskResult`, `TransferStatistics`, `DataStream`; `Dto\TaskDemand`, the input of `DemandProcessor` |
 | `Event\`               | `TaskStarted`, `BatchProcessed`, `TaskFinished`, `TaskFailed` |

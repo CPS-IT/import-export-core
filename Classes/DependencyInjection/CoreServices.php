@@ -21,6 +21,7 @@ use CPSIT\ImportExportCore\Dbal\ConnectionProviderInterface;
 use CPSIT\ImportExportCore\Dbal\ConnectionRegistry;
 use CPSIT\ImportExportCore\Dbal\DataSourceDBAL;
 use CPSIT\ImportExportCore\Dbal\DataTargetDBAL;
+use CPSIT\ImportExportCore\Dbal\LookupPreProcessor;
 use CPSIT\ImportExportCore\Dbal\RelationListPreProcessor;
 use CPSIT\ImportExportCore\Expression\ExpressionEvaluator;
 use CPSIT\ImportExportCore\Expression\ExpressionEvaluatorInterface;
@@ -121,6 +122,7 @@ final class CoreServices
         TargetIdPreProcessor::class,
         ResolveReferencePreProcessor::class,
         RelationListPreProcessor::class,
+        LookupPreProcessor::class,
         SetValuesPreProcessor::class,
         ValueRulesPreProcessor::class,
         CleanPreProcessor::class,

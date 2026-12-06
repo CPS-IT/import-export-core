@@ -366,6 +366,71 @@ config: {}
 
 Key in the task: `preProcessors`
 
+### LookupPreProcessor
+
+`CPSIT\ImportExportCore\Dbal\LookupPreProcessor`
+
+Identifier: `processor.lookup@1`
+
+Looks up one row of a table for each record and copies selected columns
+into the record, e.g. the metadata of a file. Requires the package
+doctrine/dbal.
+
+Runs one query per record. The row is found by equality conditions on
+values of the record (`match`) and on constants (`values`), combined with
+AND. There are no implicit restrictions (e.g. on deleted or hidden rows);
+state them as conditions. Without `orderBy`, the conditions should match at
+most one row. If no row is found, or a field of `match` is empty in the
+record, the record is kept unchanged (`onMissing: keep`) or an exception is
+thrown (`onMissing: fail`).
+
+Options (schema `processor.lookup@1`):
+
+- `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
+- `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
+- `match` (map, required, not empty): Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). A string holding an integer without leading zeros (e.g. `'42'`, not `'007'`) is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.
+- `values` (map): Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` by AND. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.
+- `columns` (list of strings, required, not empty): Columns to copy into the record; a column must not occur twice (in any letter case). Existing values in the record are replaced; the values are set as returned by the database driver. Letters, digits and `_`, not starting with a digit.
+- `prefix` (string, default `''`): Prefix of the fields that receive the columns: the field of a column is prefix + column name. Note that without prefix, a column with the name of a field of the record replaces its value, e.g. `uid` replaces the source ID of the record.
+- `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive). The first row in this order is used. Without `orderBy`, the conditions should match at most one row; otherwise the database decides which row is used. Column names: letters, digits and `_`, not starting with a digit.
+- `onMissing` (string, default `keep`): What happens if no row is found or a field of `match` is empty: `keep` leaves the record unchanged, `fail` throws an exception (code 1794700041 for an empty field, 1794700042 if no row is found) and the task fails. Values: `keep`, `fail`.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+Examples:
+
+```yaml
+component: processor.lookup@1
+config:
+  table: sys_file_metadata
+  match:
+    file: uid
+  values:
+    sys_language_uid: 0
+  columns:
+    - title
+    - alternative
+    - description
+  prefix: metadata_
+```
+
+```yaml
+component: processor.lookup@1
+config:
+  connection: legacy
+  table: tx_persons_address
+  match:
+    person: uid
+  values:
+    deleted: 0
+  columns:
+    - street
+    - city
+  prefix: address_
+  orderBy:
+    tstamp: desc
+  onMissing: fail
+```
+
 ### RelationListPreProcessor
 
 `CPSIT\ImportExportCore\Dbal\RelationListPreProcessor`

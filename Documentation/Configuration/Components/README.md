@@ -87,6 +87,7 @@ Key in the task: `preProcessors`. Change the record array.
 | [ValueRulesPreProcessor](PreProcessors/ValueRulesPreProcessor.md) | applies declarative rules (fallback, default, copy, map, ...) |
 | [ValidateXMLPreProcessor](PreProcessors/ValidateXMLPreProcessor.md) | checks that fields hold well-formed or valid XML |
 | [XMLMapperPreProcessor](PreProcessors/XMLMapperPreProcessor.md) | marks fields for writing as XML |
+| [LookupPreProcessor](PreProcessors/LookupPreProcessor.md) | copies columns of a row of another table into the record |
 | [RelationListPreProcessor](PreProcessors/RelationListPreProcessor.md) | reads related IDs from a relation table |
 | [ResolveReferencePreProcessor](PreProcessors/ResolveReferencePreProcessor.md) | replaces source IDs with target IDs from the ID map |
 | [TargetIdPreProcessor](PreProcessors/TargetIdPreProcessor.md) | sets the target ID of a record written before (upsert) |

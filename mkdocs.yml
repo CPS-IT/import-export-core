@@ -35,6 +35,7 @@ nav:
           - Configuration/Components/PreProcessors/CleanPreProcessor.md
           - Configuration/Components/PreProcessors/EvaluateExpressionsPreProcessor.md
           - Configuration/Components/PreProcessors/ImplodeArrayPreProcessor.md
+          - Configuration/Components/PreProcessors/LookupPreProcessor.md
           - Configuration/Components/PreProcessors/RelationListPreProcessor.md
           - Configuration/Components/PreProcessors/ResolveReferencePreProcessor.md
           - Configuration/Components/PreProcessors/SetValuesPreProcessor.md
