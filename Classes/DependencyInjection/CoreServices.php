@@ -45,6 +45,7 @@ use CPSIT\ImportExportCore\Processor\AddArraysPreProcessor;
 use CPSIT\ImportExportCore\Processor\CleanPreProcessor;
 use CPSIT\ImportExportCore\Processor\EvaluateExpressionsPreProcessor;
 use CPSIT\ImportExportCore\Processor\ImplodeArrayPreProcessor;
+use CPSIT\ImportExportCore\Processor\NotEmptyFilter;
 use CPSIT\ImportExportCore\Processor\SetValuesPreProcessor;
 use CPSIT\ImportExportCore\Processor\StringToTimePreProcessor;
 use CPSIT\ImportExportCore\Processor\UnsetEmptyFieldsPreProcessor;
@@ -116,6 +117,7 @@ final class CoreServices
         DataSourceQueue::class,
         NullDataSource::class,
         UnchangedRecordFilter::class,
+        NotEmptyFilter::class,
         TargetIdPreProcessor::class,
         ResolveReferencePreProcessor::class,
         RelationListPreProcessor::class,

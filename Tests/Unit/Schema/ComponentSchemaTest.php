@@ -283,6 +283,13 @@ class ComponentSchemaTest extends TestCase
                 'without sourceIdField' => '{"namespace": "news"}',
                 'empty namespace' => '{"namespace": "", "sourceIdField": "uid"}',
             ],
+            'filter.not-empty@1' => [
+                'without fields' => '{}',
+                'empty list' => '{"fields": []}',
+                'only separators' => '{"fields": " , "}',
+                'list of integers' => '{"fields": [1, 2]}',
+                'map' => '{"fields": {"a": "b"}}',
+            ],
             'processor.target-id@1' => [
                 'empty targetIdField' => '{"namespace": "pages", "sourceIdField": "uid", "targetIdField": ""}',
             ],

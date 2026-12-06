@@ -28,6 +28,7 @@ nav:
           - Configuration/Components/Sources/DataSourceXML.md
           - Configuration/Components/Sources/NullDataSource.md
       - Filters:
+          - Configuration/Components/Filters/NotEmptyFilter.md
           - Configuration/Components/Filters/UnchangedRecordFilter.md
       - Pre-processors:
           - Configuration/Components/PreProcessors/AddArraysPreProcessor.md

@@ -68,6 +68,7 @@ Key in the task: `filters`. Decide whether a record is processed.
 
 | Component | Purpose |
 |---|---|
+| [NotEmptyFilter](Filters/NotEmptyFilter.md) | skips records in which one of the given fields is empty after the pre-processors |
 | [UnchangedRecordFilter](Filters/UnchangedRecordFilter.md) | skips records that did not change since the last run (incremental mode) |
 
 ## Pre-processors

@@ -20,6 +20,7 @@ use CPSIT\ImportExportCore\Domain\Model\TransferTask;
 use CPSIT\ImportExportCore\Event\NullEventDispatcher;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
+use CPSIT\ImportExportCore\Processor\NotEmptyFilter;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
@@ -241,6 +242,28 @@ class DataTransferProcessorIdMapTest extends TestCase
         $this->subject->process($task);
 
         self::assertSame(['uid' => 2, 'pid' => '100'], $target->records['101']);
+    }
+
+    public function testNotEmptyFilterSkipsRecordsWithUnresolvedReferences(): void
+    {
+        $this->idMap->set(new IdMapping('pages', '5', '50', 'checksum'));
+        $target = new IdentifyingTarget();
+        $task = $this->createTask([['uid' => 1, 'pid' => 5], ['uid' => 2, 'pid' => 9]], $target);
+        $resolver = new ResolveReferencePreProcessor($this->idMap);
+        $resolver->setConfiguration(['field' => 'pid', 'namespace' => 'pages', 'onMissing' => 'empty']);
+        $task->setPreProcessors([$resolver]);
+        $filter = new NotEmptyFilter();
+        $filter->setConfiguration(['fields' => ['pid']]);
+        $task->setFilters([$filter]);
+        $result = new TaskResult();
+
+        $this->subject->process($task, $result);
+
+        self::assertSame(['100' => ['uid' => 1, 'pid' => '50']], $target->records);
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertTrue($this->idMap->has('pages', '1'));
+        self::assertFalse($this->idMap->has('pages', '2'));
+        self::assertSame([1794600013], array_map(static fn ($message) => $message->getId(), $result->getMessages()));
     }
 
     public function testRecordsMappingsOfBatchAwareTargetAfterFlush(): void
