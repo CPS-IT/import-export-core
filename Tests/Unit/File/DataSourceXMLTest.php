@@ -164,6 +164,36 @@ class DataSourceXMLTest extends TestCase
         );
     }
 
+    public function testTrimsValueButNotTextOfTextOnlyElements(): void
+    {
+        $this->loader->set('text.xml', '<r><item id="1"> value <title> Title </title></item></r>');
+
+        self::assertSame(
+            [['@attributes' => ['id' => '1'], 'title' => ' Title ', '@value' => 'value']],
+            $this->read(['file' => 'text.xml', 'element' => 'item'])
+        );
+    }
+
+    public function testAttributesWithTheSameLocalNameCollide(): void
+    {
+        $this->loader->set('lang.xml', '<r><item lang="de" xml:lang="en"/></r>');
+
+        self::assertSame(
+            [['@attributes' => ['lang' => 'en']]],
+            $this->read(['file' => 'lang.xml', 'element' => 'item'])
+        );
+    }
+
+    public function testAddsListNamesOnlyFoundInNestedElementsAsEmptyFields(): void
+    {
+        $this->loader->set('nested.xml', '<r><item><author><tag>x</tag></author></item></r>');
+
+        self::assertSame(
+            [['author' => ['tag' => ['x']], 'tag' => []]],
+            $this->read(['file' => 'nested.xml', 'element' => 'item', 'lists' => ['tag']])
+        );
+    }
+
     public function testAddsRecordNumber(): void
     {
         $records = $this->read(['file' => 'news.xml', 'element' => 'title', 'recordNumberField' => 'n']);

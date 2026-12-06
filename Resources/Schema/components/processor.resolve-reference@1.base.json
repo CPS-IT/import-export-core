@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:cpsit:import-export:component:processor.resolve-reference@1.base",
     "title": "Resolve reference",
-    "description": "Replaces source IDs in a field with the target IDs from the ID map, e.g. the parent page of a page or the category of an event (class `CPSIT\\ImportExportCore\\State\\Component\\ResolveReferencePreProcessor`). The field may also hold a list of IDs. Empty values (`null`, `''`, `0`) are left unchanged. Requires the ID map of the application.",
+    "description": "Replaces source IDs in a field with the target IDs from the ID map, e.g. the parent page of a page or the category of an event (class `CPSIT\\ImportExportCore\\State\\Component\\ResolveReferencePreProcessor`). The field may also hold a list of IDs. Empty values (`null`, `''`, `0`, `'0'`, `[]`) are left unchanged. Requires the ID map of the application.",
     "type": "object",
     "required": [
         "field",
@@ -31,7 +31,7 @@
                 "empty"
             ],
             "default": "fail",
-            "description": "What happens if a referenced ID has no mapping: `fail` throws an exception and the task fails, `keep` keeps the source ID, `empty` removes it (a single ID becomes `''`). `keep` and `empty` log warning 1794600013."
+            "description": "What happens if a referenced ID has no mapping: `fail` throws an exception and the task fails, `keep` keeps the source ID as it was, untrimmed, `empty` removes it (a single ID becomes `''`). `keep` and `empty` log warning 1794600013."
         },
         "disable": {
             "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"

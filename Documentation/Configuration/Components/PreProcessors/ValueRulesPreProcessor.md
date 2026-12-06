@@ -50,11 +50,11 @@ None.
     - `field` (string, required, not empty): Field to fill.
     - `value` (string, number, boolean or null, required): The default value.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: copy`: `field` gets the value of `from`; an existing value is replaced.
+  - with `rule: copy`: `field` gets the value of `from`; an existing value is replaced. If `from` is missing, `field` is set to `null`.
     - `field` (string, required, not empty): Target field.
     - `from` (string, required, not empty): Source field.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: rename`: `field` gets the value of `from`, and `from` is removed.
+  - with `rule: rename`: `field` gets the value of `from`, and `from` is removed. If `from` is missing, `field` is set to `null`.
     - `field` (string, required, not empty): New field name.
     - `from` (string, required, not empty): Old field name.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
@@ -63,13 +63,13 @@ None.
     - `values` (map, required, not empty): The mapping, value => new value. The new values must be scalar or `null`.
     - `otherwise` (string, number, boolean or null): Value for values without mapping; `otherwise: null` sets them to `null`.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: remove`: The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of a list, e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.
+  - with `rule: remove`: The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of an array (a list or a map), e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.
     - `fields` (list of strings, required, not empty): The fields or paths to remove.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: trim`: Whitespace around the string in `field` is removed.
     - `field` (string, required, not empty): Field to trim.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: wrap`: A non-empty value of `field` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped.
+  - with `rule: wrap`: A scalar value of `field` that is not `''` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped; `true` is wrapped as `1`, `false` as `0`.
     - `field` (string, required, not empty): Field to wrap.
     - `prefix` (string, default `''`): Text before the value.
     - `suffix` (string, default `''`): Text after the value.
@@ -124,9 +124,10 @@ given. A field that is missing, `null` or not scalar is not mapped; with
 
 Removes fields. A name with dots is a path into nested arrays; `*` stands
 for every element of an array, e.g. `address.street` or
-`children.*.hidden`. If the record has a field whose name is the whole
-path, e.g. `address.street`, that field is removed instead. Missing fields
-and paths are ignored.
+`children.*.hidden`. This applies to every array, not only to lists: in a
+map with keys, `*` stands for every value. If the record has a field whose
+name is the whole path, e.g. `address.street`, that field is removed
+instead. Missing fields and paths are ignored.
 
 ### trim
 

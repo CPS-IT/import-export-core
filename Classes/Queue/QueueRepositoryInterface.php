@@ -30,6 +30,9 @@ interface QueueRepositoryInterface
      * Adds a record unless an item with the same checksum exists in the queue.
      * With `$requeue`, an existing item is set back to new.
      *
+     * The repositories of the core identify items by `QueueItem::checksum()`
+     * and throw its `\JsonException` for data that cannot be encoded.
+     *
      * @param array<mixed> $data
      * @return bool whether an item was added or set back to new
      */

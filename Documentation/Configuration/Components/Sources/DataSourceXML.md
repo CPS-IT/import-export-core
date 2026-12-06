@@ -19,18 +19,29 @@ are selected in one of two ways:
 
 Each record element is converted into an array:
 
-* Attributes are in the field `@attributes` (name => value).
+* Attributes are in the field `@attributes` (local name => value), without
+  namespace prefix. Attributes with the same local name in different
+  namespaces, e.g. `xml:lang` and `lang`, collide: the last one in the
+  element wins.
 * Child elements are fields, named by their local name, without namespace
   prefix. An element with only text becomes a string, an empty element
   `''`. A repeated element becomes a list.
 * Text next to attributes or child elements is kept in `@value`, trimmed,
-  if it is not only whitespace.
+  if it is not only whitespace. The text of an element with only text is
+  not trimmed: `<title> News </title>` becomes `' News '`.
 * CDATA sections are read as text.
 
 Example: `<item id="5"><title>News</title><tag>a</tag><tag>b</tag></item>`
 becomes `{'@attributes': {id: '5'}, title: 'News', tag: ['a', 'b']}`. With a
 single `<tag>`, `tag` would be the string `'a'`. Name such elements in
 `lists`, so that the field is a list in all records.
+
+A name in `lists` applies on every level of the record, not only to direct
+children of the record element: `<author><tag>x</tag></author>` gives
+`author: {tag: ['x']}` with `lists: [tag]`. Each name in `lists` that is not
+a child of the record element is added to the record as empty list, also if
+elements of this name occur deeper in the record. In the example, the
+record gets `tag: []` next to `author`.
 
 The source is resumable: the cursor is the number of the last record read.
 A resumed task reads the file from the beginning again and skips the records

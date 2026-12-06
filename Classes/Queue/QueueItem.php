@@ -50,7 +50,11 @@ final readonly class QueueItem
     }
 
     /**
-     * Identifies equal records in a queue.
+     * Identifies equal records in a queue: the SHA-1 hash of the queue name
+     * and the data encoded with `encode()`. The order of the fields is part
+     * of the encoding, so the same fields in another order give another
+     * checksum. Checksums are stored with the items; a change of this
+     * method would make stored items unrecognisable.
      *
      * @param array<mixed> $data
      * @throws \JsonException if the data cannot be encoded

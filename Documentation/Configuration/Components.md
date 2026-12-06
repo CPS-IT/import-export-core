@@ -37,6 +37,14 @@ doctrine/dbal.
 
 The conditions of `filter` are checked and applied by `Filter`.
 
+With `cursorField`, the cursor is the value of that field in the last
+record read, as string. It is bound as string parameter in the condition
+`cursorField > :cursor`; how the database compares a string with the
+column depends on the database and the column type. Use a column whose
+values the database compares in their natural order with such a
+parameter, e.g. an integer column on MySQL, MariaDB or SQLite. The
+behaviour on PostgreSQL has not been verified.
+
 Options (schema `source.database@1`):
 
 - `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
@@ -149,6 +157,11 @@ name is used; this is reported once per read as warning 1795200504 with
 the names. With `strict`, duplicate column names end the task with a
 `ParseException` (1795200505) before the first record is read.
 
+With `recordNumberField`, each record gets its number: 1 for the first
+row that is not empty after the header. Empty rows are not counted; rows
+skipped for a wrong number of values are counted, so the numbers can have
+gaps.
+
 The source is resumable: the cursor holds the number and the position of
 the last record read, so an interrupted task continues after it.
 
@@ -167,7 +180,7 @@ Options (schema `source.csv@1`):
 - `escape` (string, default `\`): Escape character: one byte, i.e. one ASCII character, or `''` for none.
 - `encoding` (string, default `UTF-8`): Encoding of the file; values are converted to UTF-8. Encodings other than UTF-8 and ASCII require the PHP extension mbstring. The component also accepts these names in other letter case. Values: `UTF-8`, `ASCII`, `ISO-8859-1`, `ISO-8859-2`, `ISO-8859-3`, `ISO-8859-4`, `ISO-8859-5`, `ISO-8859-6`, `ISO-8859-7`, `ISO-8859-8`, `ISO-8859-9`, `ISO-8859-10`, `ISO-8859-13`, `ISO-8859-14`, `ISO-8859-15`, `ISO-8859-16`, `Windows-1251`, `Windows-1252`, `Windows-1254`, `CP850`.
 - `strict` (boolean, default `false`): A row with a wrong number of values ends the task with a `ParseException` instead of being skipped, and duplicate column names in the header row end it instead of being reported as warning 1795200504.
-- `recordNumberField` (string, not empty): Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map.
+- `recordNumberField` (string, not empty): Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map. Empty rows are not counted, but rows skipped for a wrong number of values are, so the numbers can have gaps.
 
 Exactly one of `file` and `url` is required.
 
@@ -208,7 +221,12 @@ loaded and the records are selected with XPath.
 Each record element is converted into an array: attributes in
 `@attributes`, child elements as fields named by their local name (lists
 for repeated elements, strings for elements with only text), and text next
-to attributes or child elements in `@value`.
+to attributes or child elements in `@value`. Text in `@value` is trimmed,
+the text of an element with only text is not. Namespace prefixes are
+dropped, so attributes with the same local name in different namespaces
+collide; the last one wins. `lists` applies on every level of the record,
+and each name in `lists` that is missing in the record element is added
+as empty list, also if the elements of this name occur only deeper.
 
 The source is resumable: the cursor is the number of the last record read.
 A resumed task reads the file from the beginning again and skips the
@@ -683,13 +701,17 @@ Identifier: `processor.validate-xml@1`
 Checks that fields of a record hold well-formed XML and, with `schema`,
 that the XML is valid against an XML schema (XSD).
 
-A field is valid if it holds a string or a `DOMDocument` with XML. A
-missing field, an empty string or a value of another type is invalid. The
+A field is valid if it holds a string or a `DOMDocument` with XML and
+libxml reports nothing for it: warnings (e.g. a namespace URI that is not
+absolute) make the field invalid like errors. This differs from the check
+of the schema itself, which ignores warnings. A missing field, an empty
+string or a value of another type is invalid. The
 fields are checked in order; at the first invalid field, the record gets
 the field `xmlValidationFailed` with the value true and the remaining
-fields are not checked. Each error of the XML parser or the schema
-validation is logged as error 1646304431, with the field, the record ID
-and the error in the additional information. No message is logged for a
+fields are not checked. Each error or warning of the XML parser or the
+schema validation is logged as error 1646304431 (title "Validation
+Error", text "XML is invalid"), with the field, the record ID and the
+error in the additional information. No message is logged for a
 missing or empty field. The record is passed on in any case; a filter or
 a condition on `xmlValidationFailed` can leave it out.
 
@@ -751,6 +773,11 @@ trim, wrap and join (ConcatenateFields). No expressions, so no code from a pipel
 A value is empty if the field is missing, null or ''. Every rule may have a
 condition `when`: `{field, equals}`, `{field, in}` or `{field, empty}`.
 
+Details: `copy` and `rename` from a missing field set the field to `null`.
+`wrap` changes scalar values that are not `''`, with `true` as `1` and
+`false` as `0`. In a path of `remove`, `*` stands for every element of
+any array, a list or a map.
+
 Options (schema `processor.value-rules@1`):
 
 - `rules` (list of maps, required, not empty): The rules, in order. A list (`- rule: ...`), not a map.
@@ -767,11 +794,11 @@ Options (schema `processor.value-rules@1`):
     - `field` (string, required, not empty): Field to fill.
     - `value` (string, number, boolean or null, required): The default value.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: copy`: `field` gets the value of `from`; an existing value is replaced.
+  - with `rule: copy`: `field` gets the value of `from`; an existing value is replaced. If `from` is missing, `field` is set to `null`.
     - `field` (string, required, not empty): Target field.
     - `from` (string, required, not empty): Source field.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: rename`: `field` gets the value of `from`, and `from` is removed.
+  - with `rule: rename`: `field` gets the value of `from`, and `from` is removed. If `from` is missing, `field` is set to `null`.
     - `field` (string, required, not empty): New field name.
     - `from` (string, required, not empty): Old field name.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
@@ -780,13 +807,13 @@ Options (schema `processor.value-rules@1`):
     - `values` (map, required, not empty): The mapping, value => new value. The new values must be scalar or `null`.
     - `otherwise` (string, number, boolean or null): Value for values without mapping; `otherwise: null` sets them to `null`.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: remove`: The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of a list, e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.
+  - with `rule: remove`: The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of an array (a list or a map), e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.
     - `fields` (list of strings, required, not empty): The fields or paths to remove.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
   - with `rule: trim`: Whitespace around the string in `field` is removed.
     - `field` (string, required, not empty): Field to trim.
     - `when` (map, exactly 2 keys): The rule applies only if the condition holds: `field` and exactly one of `equals`, `in` or `empty`.
-  - with `rule: wrap`: A non-empty value of `field` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped.
+  - with `rule: wrap`: A scalar value of `field` that is not `''` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped; `true` is wrapped as `1`, `false` as `0`.
     - `field` (string, required, not empty): Field to wrap.
     - `prefix` (string, default `''`): Text before the value.
     - `suffix` (string, default `''`): Text after the value.
@@ -859,16 +886,25 @@ Marks fields of a record for writing as XML: as attribute, as text or
 CDATA section of the parent element, under another element name, or as
 separate row. The markers are keys starting with `@` (`@attribute`,
 `@value`, `@cdata`, `@mapTo`, `@separateRow`), as read by the XML stream
-target of t3import_export. Missing fields are skipped.
+target of t3import_export.
+
+Missing fields are skipped, with one exception: if the field is missing,
+`null` or an array, `@cdata` marks the parent with `@cdata: true`, but only
+if the parent has `@value` and it is not `null`. Another value of the
+field is wrapped as `{@value: value, @cdata: true}`. So `@value|@cdata` on
+a field with `null` gives `@value: null` without `@cdata`. A field with `null` is moved by `@value`
+(the parent gets `@value: null`), but not by `@attribute`. A map of rules
+applies to a field that is set and not `false`, `''` or `[]`; `0` and `'0'`
+are wrapped as `{@value: value}` like other scalar values.
 
 Moved from PreProcessor\XMLMapper of t3import_export.
 
 Options (schema `processor.xml-mapper@1`):
 
-- `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
+- `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - any key except the ones below (string or map)
-    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element. `@cdata`: a field that is not an array becomes `{@value: value, @cdata: true}`; otherwise, if the parent has `@value`, the parent gets `@cdata: true`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
-    - map: Field => rule. A field with a string or number becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
+    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent; a field with `null` is not moved. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element; this includes `null`. `@cdata`: a field with a value that is not `null` and not an array becomes `{@value: value, @cdata: true}`; otherwise, also if the field is missing, the parent gets `@cdata: true` if it has `@value` that is not `null`. `@value|@cdata` on a field with `null` therefore gives `@value: null` without `@cdata`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+    - map: Field => rule. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - `mapTo` (string, not empty): Adds `@mapTo: name`, the element name in the XML.
   - `@separateRow` (boolean): Adds `@separateRow: true`. Value: `true`.
   - `children` (string or map): A map of field => rule that applies to every array in the field, e.g. to every element of a list.
@@ -906,15 +942,22 @@ Identifier: `processor.resolve-reference@1`
 Replaces source IDs in a field with the target IDs from the ID map, e.g. the
 parent page of a page or the category of an event.
 
-The field may also hold a list of IDs. Empty values (`null`, `''`, `0`) are
-left unchanged.
+The field may also hold a list of IDs, or several IDs in a string with
+`separator`. Empty values (`null`, `''`, `0`, `'0'`, `[]`) and a missing
+field are left unchanged. In a list or a separated string, IDs that are
+`null`, `''`, `0` or `'0'` are dropped. IDs with only whitespace (e.g. the
+middle one of `'1, ,2'`) are not dropped: they are looked up as `''` and
+handled by `onMissing` like other IDs without mapping.
+
+IDs are trimmed for the lookup. With `onMissing: keep`, an ID without
+mapping is kept as it was, untrimmed.
 
 Options (schema `processor.resolve-reference@1`):
 
 - `field` (string, required, not empty): Field holding the reference.
 - `namespace` (string, required, not empty): Namespace of the referenced records in the ID map.
 - `separator` (string, not empty): For fields holding several IDs as a string, e.g. `,`. Without it, a string is one ID.
-- `onMissing` (string, default `fail`): What happens if a referenced ID has no mapping: `fail` throws an exception and the task fails, `keep` keeps the source ID, `empty` removes it (a single ID becomes `''`). `keep` and `empty` log warning 1794600013. Values: `fail`, `keep`, `empty`.
+- `onMissing` (string, default `fail`): What happens if a referenced ID has no mapping: `fail` throws an exception and the task fails, `keep` keeps the source ID as it was, untrimmed, `empty` removes it (a single ID becomes `''`). `keep` and `empty` log warning 1794600013. Values: `fail`, `keep`, `empty`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -1000,6 +1043,16 @@ pre-processed record, so changes in values that pre-processors add, e.g.
 relation lists or resolved references, are detected. The source ID is taken
 from the record as read from the source. Converters and post-processors are
 not covered: after changing them, run the task without this filter once.
+The same applies to changes of the target configuration, e.g. other
+fields or another table: they do not change the checksum and are not
+detected.
+
+Cost: the filter reads the mapping of each record with a source ID (one
+query with `DbalIdMap`). For each written record, the processor stores the
+mapping (`DbalIdMap::set()`: one query to check whether it exists and one
+insert or update). With `processor.target-id@1`, which reads the mapping
+once more, this is four queries per written record and two per skipped
+record; without it three and one.
 
 Options (schema `filter.unchanged@1`):
 
@@ -1119,9 +1172,15 @@ closed in `persistAll()`. If no record was written, e.g. because the source
 returned none or all were filtered, the file is replaced with an empty one:
 only the header row with `fields`, otherwise without content (only the byte
 order mark with `bom`). So an export never keeps the rows of an earlier
-run. Records must be arrays. Values that are not
-scalar are written as JSON; `Stringable` objects as string. Fields missing
-in a record are written as empty values.
+run. Records must be arrays.
+
+The columns are `fields`, or without `fields` the fields of the first
+record. Fields of later records that are not columns are dropped without
+a message; fields missing in a record are written as empty values. `null`
+is written as empty value, `true` and `false` as `1` and `0`, other scalar
+values and `Stringable` objects as string, other values as JSON. A value
+that cannot be encoded as JSON, e.g. a string inside an array that is not
+valid UTF-8, throws a `PersistenceException` (1795200704).
 
 `file` must have one of the allowed file types (`FileTypePolicy`), by
 default `csv`, `tsv` or `txt`. The application can pass other types as
@@ -1165,9 +1224,15 @@ config:
 Identifier: `target.queue@1`
 
 Writes records into a queue. Records that are already in the queue (same
-checksum) are skipped, or set back to new with `allowUpdate`. Skipped
-records are counted as skipped in the statistics of the result, not as
-persisted.
+checksum, see `QueueItem::checksum()`) are skipped, or set back to new with
+`allowUpdate`. The checksum depends on the order of the fields: the same
+values in another order are another record. Skipped records are counted
+as skipped in the statistics of the result, not as persisted.
+
+A record that cannot be encoded as JSON, e.g. with a string that is not
+valid UTF-8, throws the `JsonException` of the repository (the repositories
+of the core encode with `QueueItem::encode()`); it is not wrapped in a
+`PersistenceException`.
 
 Each record is written to the repository in `persist()`; the target has no
 transaction. It is batch aware (`BatchAwareInterface`), so that the
@@ -1248,10 +1313,13 @@ target, is well-formed and, with `schema`, valid against an XML schema
 files are not held in memory. A DTD in the file is not used for
 validation, and libxml loads no external entities or DTDs.
 
-The result is logged as notice: 1508914030 if the file is valid,
-1508776068 with the number of errors and the errors in the additional
-information if it is not. A file that is missing or empty is logged as
-error 1508914547. The finisher does not stop the task or change the file.
+The result is logged as notice: 1508914030 ("Validation succeeded", "XML
+is valid.") if the file is valid, 1508776068 ("Validation failed", "XML is
+invalid. There was 1 error." or "There were *n* errors.") with the errors
+in the additional information if it is not. A file that is missing or
+empty is logged as error 1508914547 ("Empty resource", "Could not load
+resource or resource empty"). The finisher does not stop the task or
+change the file.
 
 The schema is loaded and checked before the file is read. A schema that
 cannot be loaded, is empty or includes a schema that cannot be loaded

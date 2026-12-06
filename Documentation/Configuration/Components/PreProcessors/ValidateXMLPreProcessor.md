@@ -10,21 +10,26 @@ Checks that fields of a record hold well-formed XML and, with `schema`, that
 the XML is valid against an XML schema (XSD).
 
 A field is valid if it holds a string or a `DOMDocument` with XML, and libxml
-reports no error or warning for it. A missing field, an empty string (also
-only whitespace) or a value of another type is invalid.
+reports no error or warning for it. A warning, e.g. for a namespace URI that
+is not absolute, makes the field invalid like an error. This differs from
+the check of the schema itself, which ignores warnings of libxml. A missing
+field, an empty string (also only whitespace) or a value of another type is
+invalid.
 
 The fields are checked in the configured order. At the first invalid field,
 the record gets the field `xmlValidationFailed` with the value `true`, and the
 remaining fields are not checked. The record is passed on in any case; a
 condition on `xmlValidationFailed` can leave it out of later components.
 
-Each error of the XML parser or the schema validation is logged:
+Each error or warning of the XML parser or the schema validation is logged:
 
-| Code | Type | When |
-|---|---|---|
-| 1646304431 | error | An error in the XML of a field. The additional information names the field, the record ID (from `identifier`), the libxml code and level, the message, line and column. |
+| Code | Type | Title | Text | When |
+|---|---|---|---|---|
+| 1646304431 | error | Validation Error | XML is invalid | An error or warning of libxml for the XML of a field. The additional information names the field, the record ID (from `identifier`), the libxml code and level, the message, line and column. |
 
-No message is logged for a missing or empty field.
+The text of the message is followed by a line `Message ID 1646304431 in
+component CPSIT\ImportExportCore\Processor\ValidateXMLPreProcessor`. No
+message is logged for a missing or empty field.
 
 The schema is loaded and checked once per task, when the first record is
 processed. Schemas it names in `xs:include`, `xs:import`, `xs:redefine` or

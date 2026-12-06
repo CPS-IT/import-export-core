@@ -28,6 +28,15 @@ aware, e.g. `DataTargetDBAL`, and the processor has a checkpoint store.
 Without `cursorField` the cursor is always empty, and a resumed run reads
 the table from the beginning and skips the records already processed.
 
+The cursor is the value of `cursorField` in the last record read, as a
+string. The next page is read with the condition `cursorField > :cursor`,
+and the cursor is always bound as a string parameter. How the database
+compares this string with the column depends on the database and the type
+of the column. MySQL, MariaDB and SQLite convert the string for an integer
+column, so the comparison is numeric. The behaviour on PostgreSQL has not
+been verified; it might compare as text there. Use an integer column, e.g.
+`uid`, as `cursorField`.
+
 ## When to use
 
 * Reading records from a database without TYPO3, e.g. migrating data from a

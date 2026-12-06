@@ -62,7 +62,7 @@
         "recordNumberField": {
             "type": "string",
             "minLength": 1,
-            "description": "Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map."
+            "description": "Adds the number of the record (1 for the first row after the header) as this field, e.g. as source ID for the ID map. Empty rows are not counted, but rows skipped for a wrong number of values are, so the numbers can have gaps."
         }
     },
     "oneOf": [

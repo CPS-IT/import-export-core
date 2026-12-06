@@ -25,7 +25,16 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * CDATA section of the parent element, under another element name, or as
  * separate row. The markers are keys starting with `@` (`@attribute`,
  * `@value`, `@cdata`, `@mapTo`, `@separateRow`), as read by the XML stream
- * target of t3import_export. Missing fields are skipped.
+ * target of t3import_export.
+ *
+ * Missing fields are skipped, with one exception: if the field is missing,
+ * `null` or an array, `@cdata` marks the parent with `@cdata: true`, but only
+ * if the parent has `@value` and it is not `null`. Another value of the
+ * field is wrapped as `{@value: value, @cdata: true}`. So `@value|@cdata` on
+ * a field with `null` gives `@value: null` without `@cdata`. A field with `null` is moved by `@value`
+ * (the parent gets `@value: null`), but not by `@attribute`. A map of rules
+ * applies to a field that is set and not `false`, `''` or `[]`; `0` and `'0'`
+ * are wrapped as `{@value: value}` like other scalar values.
  *
  * Moved from PreProcessor\XMLMapper of t3import_export.
  */
@@ -145,13 +154,16 @@ final class XMLMapperPreProcessor implements PreProcessorInterface, Configurable
     }
 
     /**
-     * Whether the field is set and not empty, see empty()
+     * Whether a map applies to the field: it is set and not `false`, `''` or
+     * `[]`. Zero (`0`, `0.0`, `'0'`) is a value.
      *
      * @param array<array-key, mixed> $record
      */
     private static function isFilled(array $record, int|string $key): bool
     {
-        return !empty($record[$key]);
+        $value = $record[$key] ?? null;
+
+        return $value !== null && $value !== false && $value !== '' && $value !== [];
     }
 
     /**

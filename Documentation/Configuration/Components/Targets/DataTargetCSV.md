@@ -18,7 +18,10 @@ export never keeps the rows of an earlier run.
 
 Records must be arrays. The columns are `fields`, or the fields of the first
 record. Fields missing in a record are written as empty values; fields of a
-record that are not columns are not written. Values are written as follows:
+record that are not columns are not written. Without `fields`, a field that
+only later records have is therefore dropped, without a message. Give
+`fields` if the records do not all have the same fields. Values are written
+as follows:
 
 | Value | Written as |
 |---|---|
@@ -71,7 +74,7 @@ Errors while records are written:
 | `InvalidConfigurationException` | 1795200801 | `file` has a type that is not allowed. |
 | `PersistenceException` | 1795200702 | The path is not allowed by the path resolver, or the directory or the file cannot be created or written. |
 | `UnexpectedValueException` | 1795200701 | The record is not an array, e.g. a converter returned an object. |
-| `JsonException` | | A value cannot be encoded as JSON, e.g. a string that is not valid UTF-8 inside an array. |
+| `PersistenceException` | 1795200704 | A value cannot be encoded as JSON, e.g. a string that is not valid UTF-8 inside an array. The `JsonException` is the previous exception. Up to version 0.8.2, the `JsonException` was thrown unwrapped. |
 
 ## Simple example
 

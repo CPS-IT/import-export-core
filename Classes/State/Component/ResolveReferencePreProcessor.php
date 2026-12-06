@@ -28,8 +28,15 @@ use CPSIT\ImportExportCore\State\IdMapInterface;
  * Replaces source IDs in a field with the target IDs from the ID map, e.g. the
  * parent page of a page or the category of an event.
  *
- * The field may also hold a list of IDs. Empty values (`null`, `''`, `0`) are
- * left unchanged.
+ * The field may also hold a list of IDs, or several IDs in a string with
+ * `separator`. Empty values (`null`, `''`, `0`, `'0'`, `[]`) and a missing
+ * field are left unchanged. In a list or a separated string, IDs that are
+ * `null`, `''`, `0` or `'0'` are dropped. IDs with only whitespace (e.g. the
+ * middle one of `'1, ,2'`) are not dropped: they are looked up as `''` and
+ * handled by `onMissing` like other IDs without mapping.
+ *
+ * IDs are trimmed for the lookup. With `onMissing: keep`, an ID without
+ * mapping is kept as it was, untrimmed.
  */
 #[AsComponent('processor.resolve-reference@1')]
 final class ResolveReferencePreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface

@@ -21,10 +21,29 @@ after the pre-processors, so changes in values that pre-processors add, e.g.
 relation lists or resolved references, are detected. The source ID is taken
 from the record as read from the source. Converters and post-processors are
 not covered: after changing them, run the task once without this filter.
+Changes to the configuration of the target, e.g. other fields, another
+table or another key, are not detected either: they do not change the
+checksum. Run the task once without this filter after such a change, too.
 
 Records without a source ID (missing field, `null`, `''` or a value that is
 not scalar) are accepted. Skipped records are counted as skipped in the
 statistics of the result.
+
+## Cost
+
+The ID map is read and written for every record. With `DbalIdMap`, a
+written record needs about four queries:
+
+* one query in this filter, which reads the mapping;
+* one query in `processor.target-id@1`, if the task uses it to set the
+  target ID;
+* two queries when the processor stores the mapping after the record was
+  written: one to check whether a mapping exists, and one insert or update.
+
+A skipped record needs the query of the filter, and the query of
+`processor.target-id@1` if the task uses it (pre-processors run before the
+filter). Without `processor.target-id@1`, a written record needs three
+queries and a skipped record one.
 
 ## When to use
 

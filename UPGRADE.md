@@ -13,6 +13,42 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
+## Unreleased
+
+### `DataTargetCSV`: values that cannot be encoded throw a `PersistenceException`
+
+Issue: [#152](https://github.com/CPS-IT/import-export-core/issues/152)
+
+**Affects**: code that calls `DataTargetCSV::persist()` and catches
+`\JsonException`.
+
+**Change**: a value that cannot be encoded as JSON, e.g. an array with a
+string that is not valid UTF-8, throws a `PersistenceException` with code
+1795200704 (`DataTargetCSV::ERROR_ENCODING_FAILED`) instead of the
+`\JsonException`. The `\JsonException` is the previous exception.
+`DataTransferProcessor` handles both the same way; tasks run as before.
+
+**Migration**: catch `PersistenceException` instead of `\JsonException`,
+or use `getPrevious()`.
+
+### `XMLMapperPreProcessor`: rule maps apply to `0` and `'0'`
+
+Issue: [#152](https://github.com/CPS-IT/import-export-core/issues/152)
+
+**Affects**: configurations of `processor.xml-mapper@1` with a map of rules
+for a field that can hold `0`, `0.0` or `'0'`.
+
+**Change**: a map of rules applies to a field that is set and not `false`,
+`''` or `[]`. Before, it did not apply to fields that are empty in the
+sense of PHP's `empty()`, which includes `0` and `'0'`. Such a field is now
+wrapped as `{@value: 0}` and gets the markers of the map, e.g. `@mapTo`,
+like every other number.
+
+**Migration**: none in most cases; the XML of such records now has the
+element name and markers of the map. If the old output is needed, set the
+field to `''` or remove it before the pre-processor, e.g. with
+`processor.value-rules@1`.
+
 ## 0.8.2
 
 ### Custom sources that claim records: implement `NonResumableSourceInterface`

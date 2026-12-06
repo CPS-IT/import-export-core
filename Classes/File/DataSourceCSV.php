@@ -44,6 +44,11 @@ use CPSIT\ImportExportCore\Stream\ResourceStream;
  * the names. With `strict`, duplicate column names end the task with a
  * `ParseException` (1795200505) before the first record is read.
  *
+ * With `recordNumberField`, each record gets its number: 1 for the first
+ * row that is not empty after the header. Empty rows are not counted; rows
+ * skipped for a wrong number of values are counted, so the numbers can have
+ * gaps.
+ *
  * The source is resumable: the cursor holds the number and the position of
  * the last record read, so an interrupted task continues after it.
  *

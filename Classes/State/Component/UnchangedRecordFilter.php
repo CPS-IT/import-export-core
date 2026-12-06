@@ -34,6 +34,16 @@ use CPSIT\ImportExportCore\State\IdMapping;
  * relation lists or resolved references, are detected. The source ID is taken
  * from the record as read from the source. Converters and post-processors are
  * not covered: after changing them, run the task without this filter once.
+ * The same applies to changes of the target configuration, e.g. other
+ * fields or another table: they do not change the checksum and are not
+ * detected.
+ *
+ * Cost: the filter reads the mapping of each record with a source ID (one
+ * query with `DbalIdMap`). For each written record, the processor stores the
+ * mapping (`DbalIdMap::set()`: one query to check whether it exists and one
+ * insert or update). With `processor.target-id@1`, which reads the mapping
+ * once more, this is four queries per written record and two per skipped
+ * record; without it three and one.
  */
 #[AsComponent('filter.unchanged@1')]
 final class UnchangedRecordFilter implements ProcessedRecordFilterInterface, ConfigurableInterface

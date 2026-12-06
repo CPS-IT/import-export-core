@@ -20,14 +20,18 @@ The field may hold:
 
 IDs are trimmed before the lookup. Target IDs are strings. Empty values
 (`null`, `''`, `0`, `'0'`, `[]`) are left unchanged, also a missing field.
-Empty IDs inside a list or a separated string are dropped.
+Inside a list or a separated string, IDs that are `null`, `''`, `0` or
+`'0'` are dropped. IDs with only whitespace, e.g. the middle one of
+`'1, ,2'`, are not dropped: they are looked up as `''` and handled by
+`onMissing` like other IDs without mapping (with `keep`, the whitespace is
+kept).
 
 If an ID has no mapping, `onMissing` decides:
 
 | `onMissing` | Effect |
 |---|---|
 | `fail` | throws an `UnexpectedValueException` (code 1794600012); the task fails |
-| `keep` | the source ID is kept; a warning 1794600013 is logged |
+| `keep` | the source ID is kept as it was, without trimming (`' 5'` stays `' 5'`); a warning 1794600013 is logged |
 | `empty` | the ID is removed (a single ID becomes `''`); a warning 1794600013 is logged |
 
 A list that contains a value that is not scalar, e.g. a nested array, throws
@@ -61,7 +65,7 @@ Use a batch size of 1 or a second task for such references, see
 - `field` (string, required, not empty): Field holding the reference.
 - `namespace` (string, required, not empty): Namespace of the referenced records in the ID map.
 - `separator` (string, not empty): For fields holding several IDs as a string, e.g. `,`. Without it, a string is one ID.
-- `onMissing` (string, default `fail`): What happens if a referenced ID has no mapping: `fail` throws an exception and the task fails, `keep` keeps the source ID, `empty` removes it (a single ID becomes `''`). `keep` and `empty` log warning 1794600013. Values: `fail`, `keep`, `empty`.
+- `onMissing` (string, default `fail`): What happens if a referenced ID has no mapping: `fail` throws an exception and the task fails, `keep` keeps the source ID as it was, untrimmed, `empty` removes it (a single ID becomes `''`). `keep` and `empty` log warning 1794600013. Values: `fail`, `keep`, `empty`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 <!-- /generated:options -->

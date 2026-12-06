@@ -227,7 +227,7 @@
             }
         },
         "copy": {
-            "description": "`field` gets the value of `from`; an existing value is replaced.",
+            "description": "`field` gets the value of `from`; an existing value is replaced. If `from` is missing, `field` is set to `null`.",
             "type": "object",
             "required": [
                 "rule",
@@ -253,7 +253,7 @@
             }
         },
         "rename": {
-            "description": "`field` gets the value of `from`, and `from` is removed.",
+            "description": "`field` gets the value of `from`, and `from` is removed. If `from` is missing, `field` is set to `null`.",
             "type": "object",
             "required": [
                 "rule",
@@ -313,7 +313,7 @@
             }
         },
         "remove": {
-            "description": "The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of a list, e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.",
+            "description": "The fields `fields` are removed. A name with dots is a path into nested arrays, `*` stands for every element of an array (a list or a map), e.g. `address.street` or `children.*.hidden`; a field whose name is the whole path is removed instead.",
             "type": "object",
             "required": [
                 "rule",
@@ -355,7 +355,7 @@
             }
         },
         "wrap": {
-            "description": "A non-empty value of `field` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped.",
+            "description": "A scalar value of `field` that is not `''` gets `prefix` before and `suffix` after it. `'0'` is not empty and is wrapped; `true` is wrapped as `1`, `false` as `0`.",
             "type": "object",
             "required": [
                 "rule",

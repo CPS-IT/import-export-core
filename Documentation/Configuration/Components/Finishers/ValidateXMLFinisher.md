@@ -68,11 +68,14 @@ An invalid configuration throws an `InvalidConfigurationException` (code
 
 Messages:
 
-| Code | Type | When |
-|---|---|---|
-| 1508914030 | notice | The file is valid. |
-| 1508776068 | notice | The file is not valid. The message gives the number of errors; the errors (line, column, text) are in the additional information. |
-| 1508914547 | error | The file cannot be loaded or is empty. |
+| Code | Type | Title | Text | When |
+|---|---|---|---|---|
+| 1508914030 | notice | Validation succeeded | XML is valid. | The file is valid. |
+| 1508776068 | notice | Validation failed | XML is invalid. There was 1 error. / XML is invalid. There were *n* errors. | The file is not valid. The errors (line, column, text) are in the additional information. |
+| 1508914547 | error | Empty resource | Could not load resource or resource empty | The file cannot be loaded or is empty. The location of the file is in the additional information. |
+
+Each text is followed by a line `Message ID <code> in component
+CPSIT\ImportExportCore\File\ValidateXMLFinisher`.
 
 Errors while the finisher runs:
 
