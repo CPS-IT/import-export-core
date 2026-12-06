@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:filter.not-empty@1.base",
+    "title": "Records without empty fields",
+    "description": "Skips records in which one of the configured fields is empty (class `CPSIT\\ImportExportCore\\Processor\\NotEmptyFilter`). A field is empty if it is missing or its value is `null`, `''`, `0`, `'0'` or `[]`; other values, e.g. `false`, `0.0` or `' '`, are not empty. The filter runs after the pre-processors, so it checks the pre-processed record. Skipped records are counted as skipped and get no ID mapping. Sources that return all records in each run return them again in the next run; with `source.queue@1`, the items of skipped records are marked as finished like the others.",
+    "type": "object",
+    "required": [
+        "fields"
+    ],
+    "properties": {
+        "fields": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/fieldList",
+            "description": "Fields that must not be empty: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "fields": [
+                "uid_local",
+                "uid_foreign"
+            ]
+        },
+        {
+            "fields": "title"
+        }
+    ]
+}

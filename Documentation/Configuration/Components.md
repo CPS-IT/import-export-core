@@ -983,6 +983,44 @@ config:
 
 Key in the task: `filters`
 
+### NotEmptyFilter
+
+`CPSIT\ImportExportCore\Processor\NotEmptyFilter`
+
+Identifier: `filter.not-empty@1`
+
+Skips records in which one of the configured fields is empty. A field is
+empty if it is missing or its value is `null`, `''`, `0`, `'0'` or `[]`.
+Other values, e.g. `false`, `0.0` or `' '`, are not empty.
+
+The filter runs after the pre-processors, so it checks the pre-processed
+record, e.g. a reference that `processor.resolve-reference@1` with
+`onMissing: empty` could not resolve. Skipped records are counted as
+skipped and get no ID mapping. Sources that return all records in each run
+return them again in the next run; with `source.queue@1`, the items of
+skipped records are marked as finished like the others.
+
+Options (schema `filter.not-empty@1`):
+
+- `fields` (list of strings or string, required): Fields that must not be empty: a list of strings or a comma-separated string. Names are trimmed and empty names are dropped; at least one name is needed.
+- `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
+
+Examples:
+
+```yaml
+component: filter.not-empty@1
+config:
+  fields:
+    - uid_local
+    - uid_foreign
+```
+
+```yaml
+component: filter.not-empty@1
+config:
+  fields: title
+```
+
 ### UnchangedRecordFilter
 
 `CPSIT\ImportExportCore\State\Component\UnchangedRecordFilter`

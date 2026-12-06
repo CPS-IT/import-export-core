@@ -61,6 +61,7 @@ class CoreServicesTest extends TestCase
         'source.queue@1',
         'source.null@1',
         'filter.unchanged@1',
+        'filter.not-empty@1',
         'processor.target-id@1',
         'processor.resolve-reference@1',
         'processor.relation-list@1',

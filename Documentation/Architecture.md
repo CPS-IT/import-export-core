@@ -147,7 +147,7 @@ if there is one.
 | `Messaging\`           | `Message`, `MessageContainer` and interfaces |
 | `Persistence\`         | `DataSourceInterface`, `DataTargetInterface` and their optional interfaces; `DataSourceQueue`, `DataTargetQueue`, `NullDataSource`, `NullDataTarget` |
 | `Pipeline\`            | the pipeline contracts and `TaskContext`; adapters for deprecated components (`Legacy\`) |
-| `Processor\`           | generic pre-processors |
+| `Processor\`           | generic pre-processors; `NotEmptyFilter` |
 | `Queue\`               | `QueueRepositoryInterface`, `ClaimAwareQueueRepositoryInterface`, `ClaimReleasingQueueRepositoryInterface`, `QueueItem`, `InMemoryQueueRepository` |
 | `Resource\`            | resource loaders and path resolution |
 | `Schema\`              | `ComponentSchemaRegistry` and `JsonSchemaConfigurationValidator`: validation of component configurations against the JSON schemas (opt-in) |
