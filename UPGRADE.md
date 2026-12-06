@@ -13,7 +13,7 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
-## Unreleased
+## 0.12.0
 
 ### `getTargetId()` and `isRejected()` identify records by position
 

@@ -43,7 +43,12 @@ pre-processors bind values by column type. See [UPGRADE.md](UPGRADE.md).
 `processor.lookup@1`, `in` with `keepOrder`, value prefixes, free target
 fields, lists of rows and `onMissing: remove`.
 
-## 0.12.0: components moved from the extension
+0.12.0 (2026-12-06) identifies the records written by a target by their
+position, so equal records of one batch get their own target IDs
+([#232](https://github.com/CPS-IT/import-export-core/issues/232)); `getTargetId()` and `isRejected()` get a
+position parameter. See [UPGRADE.md](UPGRADE.md).
+
+## 0.13.0: components moved from the extension
 
 Components of t3import_export that need no TYPO3 move into the core. The
 extension keeps deprecated adapters and adds the TYPO3-specific parts (FAL,
