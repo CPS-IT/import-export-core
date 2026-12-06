@@ -224,6 +224,48 @@ class DbalTransferTest extends TestCase
     }
 
     /**
+     * Regression test for issue #232: two new records of one batch that are
+     * equal after `TargetIdPreProcessor` removed the ID get the IDs of their
+     * own rows, and the next run updates the right rows.
+     */
+    public function testEqualNewRecordsOfOneBatchGetTheIdsOfTheirOwnRows(): void
+    {
+        // 11 and 13 are read in the first batch (batch size 2).
+        $this->legacy->update('news', ['headline' => 'Weekly meeting'], ['id' => 11]);
+        $this->legacy->update('news', ['headline' => 'Weekly meeting'], ['id' => 13]);
+        $this->target->executeStatement('CREATE TABLE plain_news (uid INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)');
+        $createTask = function (): TransferTask {
+            $task = $this->createTask();
+            $target = new DataTargetDBAL($this->connections);
+            $target->setConfiguration(['table' => 'plain_news', 'key' => ['uid'], 'idField' => 'uid']);
+            $task->setTarget($target);
+            $targetId = new TargetIdPreProcessor($this->idMap);
+            $targetId->setConfiguration(['namespace' => 'news', 'sourceIdField' => 'id', 'targetIdField' => 'uid']);
+            $task->setPreProcessors([$targetId, new class implements PreProcessorInterface {
+                public function process(array $record): array
+                {
+                    return array_intersect_key($record, ['uid' => true]) + ['title' => $record['headline']];
+                }
+            }]);
+
+            return $task;
+        };
+
+        $this->createProcessor()->process($createTask(), new TaskResult());
+
+        self::assertSame('1', $this->idMap->get('news', '11')->targetId);
+        self::assertSame('2', $this->idMap->get('news', '13')->targetId);
+
+        $this->legacy->update('news', ['headline' => 'Weekly meeting, moved'], ['id' => 13]);
+        $this->createProcessor()->process($createTask(), new TaskResult());
+
+        self::assertSame(
+            [[1, 'Weekly meeting'], [2, 'Weekly meeting, moved'], [3, 'Four'], [4, 'Five']],
+            array_map(array_values(...), $this->target->fetchAllAssociative('SELECT uid, title FROM plain_news ORDER BY uid'))
+        );
+    }
+
+    /**
      * A second task that updates the titles of the rows written by the first
      * task (`createTask()`), with the target IDs from its ID map.
      */

@@ -542,7 +542,10 @@ final class FailingBatchTarget implements DataTargetInterface, BatchAwareInterfa
 
 /**
  * Target that assigns IDs starting at 100 and keeps the written records.
- * Records whose field "uid" is in `$skippedIds` are not written.
+ * Records whose field "uid" is in `$skippedIds` are not written. Identifies
+ * records by the position of their `persist()` call since the start of the
+ * transfer (it is not batch aware) and checks that the record at the
+ * position is the one asked for.
  */
 final class IdentifyingTarget implements DataTargetInterface, IdentifyingTargetInterface
 {
@@ -556,43 +559,59 @@ final class IdentifyingTarget implements DataTargetInterface, IdentifyingTargetI
      */
     public array $skippedIds = [];
 
+    /**
+     * @var list<string>
+     */
+    public array $log = [];
+
+    /**
+     * @var array<int, string> position of the `persist()` call => target ID
+     */
+    private array $idsByPosition = [];
+
+    private int $position = 0;
+
     private int $lastId = 99;
 
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        $position = $this->position++;
         if (\is_array($object) && \in_array($object['uid'] ?? null, $this->skippedIds, true)) {
             return false;
         }
-        $this->records[(string)++$this->lastId] = $object;
+        $id = (string)++$this->lastId;
+        $this->records[$id] = $object;
+        $this->idsByPosition[$position] = $id;
 
         return true;
     }
 
     public function persistAll(mixed $result = null, ?array $configuration = null): bool
     {
+        $this->position = 0;
+        $this->idsByPosition = [];
+
         return true;
     }
 
-    public function getTargetId(array|object $record): string
+    public function getTargetId(array|object $record, int $position): string
     {
-        $id = array_search($record, $this->records, true);
-        if ($id === false) {
-            throw new \OutOfBoundsException('Record was not persisted', 1794600101);
-        }
+        $this->log[] = 'getTargetId:' . (string)uidOf($record) . '@' . $position;
 
-        return (string)$id;
+        return idAtPosition($this->idsByPosition, $this->records, $record, $position, 1794600101);
     }
 }
 
 /**
  * Batch aware target that assigns IDs (starting at 100) only when the batch is
  * flushed, like an ORM that writes on flush. Records whose field "uid" is in
- * `$skippedIds` are not written.
+ * `$skippedIds` are not written. Identifies records by the position of their
+ * `persist()` call since the last `flushBatch()`.
  */
 final class FlushingIdentifyingTarget implements DataTargetInterface, BatchAwareInterface, IdentifyingTargetInterface
 {
     /**
-     * @var list<array<mixed>|object>
+     * @var array<int, array<mixed>|object> position => record
      */
     private array $pending = [];
 
@@ -606,14 +625,27 @@ final class FlushingIdentifyingTarget implements DataTargetInterface, BatchAware
      */
     public array $skippedIds = [];
 
+    /**
+     * @var list<string>
+     */
+    public array $log = [];
+
+    /**
+     * @var array<int, string> position in the flushed batch => target ID
+     */
+    private array $idsByPosition = [];
+
+    private int $position = 0;
+
     private int $lastId = 99;
 
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        $position = $this->position++;
         if (\is_array($object) && \in_array($object['uid'] ?? null, $this->skippedIds, true)) {
             return false;
         }
-        $this->pending[] = $object;
+        $this->pending[$position] = $object;
 
         return true;
     }
@@ -625,20 +657,21 @@ final class FlushingIdentifyingTarget implements DataTargetInterface, BatchAware
 
     public function flushBatch(ResultInterface $result): void
     {
-        foreach ($this->pending as $record) {
-            $this->records[(string)++$this->lastId] = $record;
+        $this->idsByPosition = [];
+        foreach ($this->pending as $position => $record) {
+            $id = (string)++$this->lastId;
+            $this->records[$id] = $record;
+            $this->idsByPosition[$position] = $id;
         }
         $this->pending = [];
+        $this->position = 0;
     }
 
-    public function getTargetId(array|object $record): string
+    public function getTargetId(array|object $record, int $position): string
     {
-        $id = array_search($record, $this->records, true);
-        if ($id === false) {
-            throw new \OutOfBoundsException('Record was not flushed yet', 1794600102);
-        }
+        $this->log[] = 'getTargetId:' . (string)uidOf($record) . '@' . $position;
 
-        return (string)$id;
+        return idAtPosition($this->idsByPosition, $this->records, $record, $position, 1794600102);
     }
 }
 
@@ -653,15 +686,39 @@ function uidOf(array|object $record): mixed
 }
 
 /**
+ * Returns the target ID written at the position, and checks that the record
+ * written there is the one asked for.
+ *
+ * @param array<int, string> $idsByPosition
+ * @param array<string, array<mixed>|object> $records target ID => record
+ * @param array<mixed>|object $record
+ */
+function idAtPosition(array $idsByPosition, array $records, array|object $record, int $position, int $code): string
+{
+    $id = $idsByPosition[$position] ?? null;
+    if ($id === null) {
+        throw new \OutOfBoundsException(\sprintf('No record was written at position %d', $position), $code);
+    }
+    if ($records[$id] !== $record) {
+        throw new \LogicException(\sprintf('Another record was written at position %d', $position), 1794600108);
+    }
+
+    return $id;
+}
+
+/**
  * Batch aware target that assigns IDs (starting at 100) when the batch is
  * flushed. Records whose field "uid" is in `$skippedIds` are not accepted
  * (`persist()` returns `false`); records whose "uid" is in `$rejectedIds` are
- * accepted, but not written on flush and reported as rejected.
+ * accepted, but not written on flush and reported as rejected, as are the
+ * records of the `persist()` calls at `$rejectedPositions` of each batch.
+ * Identifies records by the position of their `persist()` call since the
+ * last `flushBatch()`.
  */
 final class RejectingFlushingTarget implements DataTargetInterface, BatchAwareInterface, IdentifyingTargetInterface, ReportsRejectedRecordsInterface, FailureAwareInterface
 {
     /**
-     * @var list<array<mixed>|object>
+     * @var array<int, array<mixed>|object> position => record
      */
     private array $pending = [];
 
@@ -681,6 +738,11 @@ final class RejectingFlushingTarget implements DataTargetInterface, BatchAwareIn
     public array $rejectedIds = [];
 
     /**
+     * @var list<int> positions of `persist()` calls in each batch
+     */
+    public array $rejectedPositions = [];
+
+    /**
      * @var list<mixed>
      */
     public array $skippedIds = [];
@@ -694,14 +756,27 @@ final class RejectingFlushingTarget implements DataTargetInterface, BatchAwareIn
      */
     public array $log = [];
 
+    /**
+     * @var array<int, string> position in the flushed batch => target ID
+     */
+    private array $idsByPosition = [];
+
+    /**
+     * @var array<int, array<mixed>|object> position in the flushed batch => rejected record
+     */
+    private array $rejectedByPosition = [];
+
+    private int $position = 0;
+
     private int $lastId = 99;
 
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        $position = $this->position++;
         if (\in_array(uidOf($object), $this->skippedIds, true)) {
             return false;
         }
-        $this->pending[] = $object;
+        $this->pending[$position] = $object;
 
         return true;
     }
@@ -721,39 +796,50 @@ final class RejectingFlushingTarget implements DataTargetInterface, BatchAwareIn
         if ($this->failOnFlush) {
             throw new \RuntimeException('flush failed', 1794600107);
         }
-        foreach ($this->pending as $record) {
-            if (\in_array(uidOf($record), $this->rejectedIds, true)) {
+        $this->idsByPosition = [];
+        $this->rejectedByPosition = [];
+        foreach ($this->pending as $position => $record) {
+            if (\in_array(uidOf($record), $this->rejectedIds, true) || \in_array($position, $this->rejectedPositions, true)) {
                 $this->rejected[] = $record;
+                $this->rejectedByPosition[$position] = $record;
                 continue;
             }
-            $this->records[(string)++$this->lastId] = $record;
+            $id = (string)++$this->lastId;
+            $this->records[$id] = $record;
+            $this->idsByPosition[$position] = $id;
         }
         $this->pending = [];
+        $this->position = 0;
     }
 
-    public function isRejected(array|object $record): bool
+    public function isRejected(array|object $record, int $position): bool
     {
         $this->log[] = 'isRejected:' . (string)uidOf($record);
-        if (\in_array($record, $this->pending, true)) {
+        if ($this->pending !== []) {
             throw new \LogicException('Asked before the batch was flushed', 1794600103);
         }
+        if (isset($this->rejectedByPosition[$position])) {
+            if ($this->rejectedByPosition[$position] !== $record) {
+                throw new \LogicException(\sprintf('Another record was rejected at position %d', $position), 1794600109);
+            }
 
-        return \in_array($record, $this->rejected, true);
+            return true;
+        }
+        idAtPosition($this->idsByPosition, $this->records, $record, $position, 1794600110);
+
+        return false;
     }
 
-    public function getTargetId(array|object $record): string
+    public function getTargetId(array|object $record, int $position): string
     {
-        $id = array_search($record, $this->records, true);
-        if ($id === false) {
-            throw new \OutOfBoundsException('Record was not written', 1794600104);
-        }
-
-        return (string)$id;
+        return idAtPosition($this->idsByPosition, $this->records, $record, $position, 1794600104);
     }
 
     public function fail(\Throwable $error): void
     {
         $this->log[] = 'fail';
+        $this->pending = [];
+        $this->position = 0;
     }
 }
 
@@ -761,10 +847,16 @@ final class RejectingFlushingTarget implements DataTargetInterface, BatchAwareIn
  * Target that is not batch aware and writes records at once. Records whose
  * field "uid" is in `$skippedIds` are not accepted (`persist()` returns
  * `false`); records whose "uid" is in `$rejectedIds` are accepted in
- * `persist()`, but not written and reported as rejected.
+ * `persist()`, but not written and reported as rejected, as are the records
+ * of the `persist()` calls at `$rejectedPositions`. A record whose "uid" is
+ * `$failOnId` makes `persist()` throw. Identifies records by the position of
+ * their `persist()` call since the start of the transfer; starts counting
+ * again after `persistAll()` and `fail()`.
  */
-final class RejectingIdentifyingTarget implements DataTargetInterface, IdentifyingTargetInterface, ReportsRejectedRecordsInterface
+final class RejectingIdentifyingTarget implements DataTargetInterface, IdentifyingTargetInterface, ReportsRejectedRecordsInterface, FailureAwareInterface
 {
+    public mixed $failOnId = null;
+
     /**
      * @var array<string, array<mixed>|object> target ID => record
      */
@@ -776,6 +868,11 @@ final class RejectingIdentifyingTarget implements DataTargetInterface, Identifyi
     public array $rejectedIds = [];
 
     /**
+     * @var list<int> positions of `persist()` calls since the start of the transfer
+     */
+    public array $rejectedPositions = [];
+
+    /**
      * @var list<mixed>
      */
     public array $skippedIds = [];
@@ -785,15 +882,35 @@ final class RejectingIdentifyingTarget implements DataTargetInterface, Identifyi
      */
     public array $log = [];
 
+    /**
+     * @var array<int, string> position => target ID
+     */
+    private array $idsByPosition = [];
+
+    /**
+     * @var array<int, array<mixed>|object> position => rejected record
+     */
+    private array $rejectedByPosition = [];
+
+    private int $position = 0;
+
     private int $lastId = 99;
 
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        $position = $this->position++;
         if (\in_array(uidOf($object), $this->skippedIds, true)) {
             return false;
         }
-        if (!\in_array(uidOf($object), $this->rejectedIds, true)) {
-            $this->records[(string)++$this->lastId] = $object;
+        if ($this->failOnId !== null && uidOf($object) === $this->failOnId) {
+            throw new \RuntimeException('persist failed', 1794600111);
+        }
+        if (\in_array(uidOf($object), $this->rejectedIds, true) || \in_array($position, $this->rejectedPositions, true)) {
+            $this->rejectedByPosition[$position] = $object;
+        } else {
+            $id = (string)++$this->lastId;
+            $this->records[$id] = $object;
+            $this->idsByPosition[$position] = $id;
         }
 
         return true;
@@ -801,24 +918,39 @@ final class RejectingIdentifyingTarget implements DataTargetInterface, Identifyi
 
     public function persistAll(mixed $result = null, ?array $configuration = null): bool
     {
+        $this->position = 0;
+        $this->idsByPosition = [];
+        $this->rejectedByPosition = [];
+
         return true;
     }
 
-    public function isRejected(array|object $record): bool
+    public function isRejected(array|object $record, int $position): bool
     {
-        $this->log[] = 'isRejected:' . (string)uidOf($record);
+        $this->log[] = 'isRejected:' . (string)uidOf($record) . '@' . $position;
+        if (isset($this->rejectedByPosition[$position])) {
+            if ($this->rejectedByPosition[$position] !== $record) {
+                throw new \LogicException(\sprintf('Another record was rejected at position %d', $position), 1794600109);
+            }
 
-        return !\in_array($record, $this->records, true);
+            return true;
+        }
+        idAtPosition($this->idsByPosition, $this->records, $record, $position, 1794600110);
+
+        return false;
     }
 
-    public function getTargetId(array|object $record): string
+    public function getTargetId(array|object $record, int $position): string
     {
-        $id = array_search($record, $this->records, true);
-        if ($id === false) {
-            throw new \OutOfBoundsException('Record was not written', 1794600105);
-        }
+        return idAtPosition($this->idsByPosition, $this->records, $record, $position, 1794600105);
+    }
 
-        return (string)$id;
+    public function fail(\Throwable $error): void
+    {
+        $this->log[] = 'fail';
+        $this->position = 0;
+        $this->idsByPosition = [];
+        $this->rejectedByPosition = [];
     }
 }
 

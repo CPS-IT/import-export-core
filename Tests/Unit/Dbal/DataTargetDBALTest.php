@@ -94,8 +94,8 @@ class DataTargetDBALTest extends TestCase
         self::assertTrue($this->subject->persist($news));
         $this->subject->flushBatch(new TaskResult());
 
-        self::assertSame('1', $this->subject->getTargetId($home));
-        self::assertSame('2', $this->subject->getTargetId($news));
+        self::assertSame('1', $this->subject->getTargetId($home, 0));
+        self::assertSame('2', $this->subject->getTargetId($news, 1));
         self::assertSame(
             [['uid' => 1, 'title' => 'Home', 'hidden' => 0], ['uid' => 2, 'title' => 'News', 'hidden' => 1]],
             $this->connection->fetchAllAssociative('SELECT uid, title, hidden FROM pages ORDER BY uid')
@@ -109,7 +109,7 @@ class DataTargetDBALTest extends TestCase
 
         $this->subject->persist($record);
 
-        self::assertSame('10', $this->subject->getTargetId($record));
+        self::assertSame('10', $this->subject->getTargetId($record, 0));
     }
 
     public function testUpdatesExistingRowByKey(): void
@@ -124,8 +124,8 @@ class DataTargetDBALTest extends TestCase
         self::assertTrue($this->subject->persist($inserted));
         $this->subject->persistAll();
 
-        self::assertSame('1', $this->subject->getTargetId($updated));
-        self::assertSame('3', $this->subject->getTargetId($inserted));
+        self::assertSame('1', $this->subject->getTargetId($updated, 0));
+        self::assertSame('3', $this->subject->getTargetId($inserted, 1));
         self::assertSame(
             ['New', 'Other', 'Added'],
             $this->connection->fetchFirstColumn('SELECT title FROM pages ORDER BY uid')
@@ -143,8 +143,8 @@ class DataTargetDBALTest extends TestCase
         self::assertTrue($this->subject->persist($inserted));
         $this->subject->persistAll();
 
-        self::assertSame('1', $this->subject->getTargetId($updated));
-        self::assertSame('2', $this->subject->getTargetId($inserted));
+        self::assertSame('1', $this->subject->getTargetId($updated, 0));
+        self::assertSame('2', $this->subject->getTargetId($inserted, 1));
         self::assertSame(['Start', 'News'], $this->connection->fetchFirstColumn('SELECT title FROM pages ORDER BY uid'));
     }
 
@@ -175,7 +175,7 @@ class DataTargetDBALTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionCode(1794700028);
 
-        $this->subject->getTargetId($record);
+        $this->subject->getTargetId($record, 0);
     }
 
     public function testCommitsEachBatch(): void
@@ -209,7 +209,7 @@ class DataTargetDBALTest extends TestCase
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionCode(1794700024);
-        $this->subject->getTargetId($news);
+        $this->subject->getTargetId($news, 0);
     }
 
     public function testFailWithoutOpenTransactionDoesNothing(): void
@@ -291,14 +291,95 @@ class DataTargetDBALTest extends TestCase
     {
         $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
         $home = ['title' => 'Home'];
+        $this->subject->persist(['title' => 'Start']);
         $this->subject->persist($home);
         $this->subject->flushBatch(new TaskResult());
-        $this->subject->persist(['title' => 'News']);
+        $news = ['title' => 'News'];
+        $this->subject->persist($news);
+
+        self::assertSame('3', $this->subject->getTargetId($news, 0));
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionCode(1794700024);
 
-        $this->subject->getTargetId($home);
+        $this->subject->getTargetId($home, 1);
+    }
+
+    public function testKeepsIdsOfFlushedBatchUntilTheNextPersist(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
+        $home = ['title' => 'Home'];
+        $this->subject->persist($home);
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('1', $this->subject->getTargetId($home, 0));
+    }
+
+    /**
+     * Regression test for issue #232: equal records of one batch, e.g. new
+     * records without ID, get the IDs of their own rows.
+     */
+    public function testReportsIdsOfEqualRecordsByPosition(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
+        $event = ['title' => 'Weekly meeting'];
+
+        self::assertTrue($this->subject->persist($event));
+        self::assertTrue($this->subject->persist($event));
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('1', $this->subject->getTargetId($event, 0));
+        self::assertSame('2', $this->subject->getTargetId($event, 1));
+        self::assertSame([1, 2], $this->connection->fetchFirstColumn('SELECT uid FROM pages ORDER BY uid'));
+    }
+
+    public function testPositionsStartAtZeroInEachBatch(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
+        $this->subject->persist(['title' => 'Home']);
+        $this->subject->persist(['title' => 'News']);
+        $this->subject->flushBatch(new TaskResult());
+        $this->subject->persist(['title' => 'Events']);
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('3', $this->subject->getTargetId(['title' => 'Events'], 0));
+    }
+
+    public function testCountsPositionsOfCallsThatThrow(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
+        try {
+            $this->subject->persist(new \stdClass());
+            self::fail('Expected exception');
+        } catch (\UnexpectedValueException $exception) {
+            self::assertSame(1794700021, $exception->getCode());
+        }
+        $this->subject->persist(['title' => 'Home']);
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('1', $this->subject->getTargetId(['title' => 'Home'], 1));
+    }
+
+    public function testPositionsStartAtZeroAfterPersistAll(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
+        $this->subject->persist(['title' => 'Home']);
+        $this->subject->persistAll();
+        $this->subject->persist(['title' => 'News']);
+        $this->subject->persistAll();
+
+        self::assertSame('2', $this->subject->getTargetId(['title' => 'News'], 0));
+    }
+
+    public function testPositionsStartAtZeroAfterFail(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
+        $this->subject->persist(['title' => 'Home']);
+        $this->subject->fail(new \RuntimeException('Task failed'));
+        $this->subject->persist(['title' => 'News']);
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('1', $this->subject->getTargetId(['title' => 'News'], 0));
     }
 
     public function testUsesConfigurationPassedToPersist(): void
@@ -323,7 +404,7 @@ class DataTargetDBALTest extends TestCase
         self::assertTrue($this->subject->persist($record));
         $this->subject->flushBatch(new TaskResult());
 
-        self::assertSame('1', $this->subject->getTargetId($record));
+        self::assertSame('1', $this->subject->getTargetId($record, 0));
         self::assertSame(
             [['uid' => 1, 'title' => 'Start', 'hidden' => 1]],
             $this->connection->fetchAllAssociative('SELECT uid, title, hidden FROM pages')
@@ -340,7 +421,7 @@ class DataTargetDBALTest extends TestCase
         $this->subject->persist($record);
         $this->subject->persistAll();
 
-        self::assertSame('1', $this->subject->getTargetId($record));
+        self::assertSame('1', $this->subject->getTargetId($record, 0));
         self::assertSame(['Start'], $this->connection->fetchFirstColumn('SELECT title FROM pages'));
     }
 
@@ -355,7 +436,7 @@ class DataTargetDBALTest extends TestCase
         self::assertTrue($this->subject->persist($record));
         $this->subject->flushBatch(new TaskResult());
 
-        self::assertSame('2', $this->subject->getTargetId($record));
+        self::assertSame('2', $this->subject->getTargetId($record, 0));
         self::assertSame(['Home', 'Latest news'], $this->connection->fetchFirstColumn('SELECT title FROM pages ORDER BY uid'));
     }
 
@@ -373,7 +454,7 @@ class DataTargetDBALTest extends TestCase
         $this->subject->persist($record);
         $this->subject->persistAll();
 
-        self::assertSame('2', $this->subject->getTargetId($record));
+        self::assertSame('2', $this->subject->getTargetId($record, 0));
         self::assertSame(
             [[1, 'Home'], [2, 'Latest news']],
             array_map(array_values(...), $this->connection->fetchAllAssociative('SELECT uid, title FROM pages ORDER BY uid'))
@@ -389,7 +470,7 @@ class DataTargetDBALTest extends TestCase
         self::assertTrue($this->subject->persist($record));
         $this->subject->persistAll();
 
-        self::assertSame('1', $this->subject->getTargetId($record));
+        self::assertSame('1', $this->subject->getTargetId($record, 0));
         self::assertSame(['Home'], $this->connection->fetchFirstColumn('SELECT title FROM pages'));
     }
 
@@ -485,7 +566,7 @@ class DataTargetDBALTest extends TestCase
         $this->subject->persist($record);
         $this->subject->persistAll();
 
-        self::assertSame('a-1', $this->subject->getTargetId($record));
+        self::assertSame('a-1', $this->subject->getTargetId($record, 0));
         self::assertSame(['New'], $this->connection->fetchFirstColumn('SELECT title FROM tags'));
     }
 
@@ -520,7 +601,7 @@ class DataTargetDBALTest extends TestCase
             '3 record(s) were not written: table "pages" has no row with "uid" = 98, 99, 98.',
             $messages[0]->getMessage()
         );
-        self::assertSame('1', $this->subject->getTargetId($existing));
+        self::assertSame('1', $this->subject->getTargetId($existing, 0));
 
         $this->subject->persist(['uid' => 97, 'title' => 'Next batch']);
         $this->subject->flushBatch(new TaskResult());
@@ -530,7 +611,28 @@ class DataTargetDBALTest extends TestCase
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionCode(1794700024);
-        $this->subject->getTargetId($missing);
+        $this->subject->getTargetId(['uid' => 97, 'title' => 'Next batch'], 0);
+    }
+
+    /**
+     * A `persist()` call that does not write the record counts for the
+     * positions as well.
+     */
+    public function testUpdateOnlyCountsPositionsOfRecordsNotWritten(): void
+    {
+        $this->connection->insert('pages', ['title' => 'Home']);
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid', 'mode' => 'update-only']);
+        $existing = ['uid' => 1, 'title' => 'Start'];
+
+        self::assertFalse($this->subject->persist(['uid' => 98, 'title' => 'Gone']));
+        self::assertTrue($this->subject->persist($existing));
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('1', $this->subject->getTargetId($existing, 1));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionCode(1794700024);
+        $this->subject->getTargetId($existing, 0);
     }
 
     public function testUpdateOnlyLimitsTheTargetIdsInTheWarning(): void

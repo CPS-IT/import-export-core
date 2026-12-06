@@ -63,6 +63,11 @@ use Doctrine\DBAL\Connection;
  * looks up the row again; a record whose row does not exist then is not
  * written either: `persist()` returns `false`, and the record is counted as
  * skipped and gets no ID mapping as well.
+ *
+ * `getTargetId()` returns the ID of the record written by the `persist()`
+ * call at the given position of the current batch (see
+ * `IdentifyingTargetInterface`): equal records of one batch, e.g. two new
+ * records without ID, get the IDs of their own rows.
  */
 #[AsComponent('target.database@1')]
 class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, BatchAwareInterface, IdentifyingTargetInterface, FailureAwareInterface, DisableableInterface, LoggingInterface
@@ -98,11 +103,19 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
     public const int MAX_IDS_IN_WARNING = 20;
 
     /**
-     * Records of the current batch with their IDs.
+     * IDs of the records written in the current batch, by position of the
+     * `persist()` call
      *
-     * @var list<array{array<mixed>, string}>
+     * @var array<int<0, max>, string>
      */
     protected array $written = [];
+
+    /**
+     * Position of the next `persist()` call in the current batch
+     *
+     * @var int<0, max>
+     */
+    protected int $position = 0;
 
     /**
      * Whether the next `persist()` starts a new batch.
@@ -226,6 +239,9 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
      */
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        // Every call counts for the positions, also one that throws.
+        $this->startBatchIfFlushed();
+        $position = $this->position++;
         if (!\is_array($object)) {
             throw new \UnexpectedValueException(
                 \sprintf('Only arrays can be written into a database table, got %s.', get_debug_type($object)),
@@ -241,7 +257,7 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
         /** @var string $table */
         $table = $configuration[self::KEY_TABLE];
         if (self::isUpdateOnly($configuration)) {
-            return $this->updateExisting($object, $configuration, $connectionName, $table);
+            return $this->updateExisting($object, $configuration, $connectionName, $table, $position);
         }
         $this->checkedRow = null;
         $this->assertValidRecord($object);
@@ -259,14 +275,14 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
             $existingId = $this->findExisting($connection, $table, $idField, $conditions);
             if ($existingId !== null) {
                 Queries::update($connection, $table, $object, $conditions);
-                $this->written[] = [$object, $existingId];
+                $this->written[$position] = $existingId;
 
                 return true;
             }
         }
 
         Queries::insert($connection, $table, $object);
-        $this->written[] = [$object, $this->insertedId($connection, $idField, $object)];
+        $this->written[$position] = $this->insertedId($connection, $idField, $object);
 
         return true;
     }
@@ -281,9 +297,14 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
         $this->reportSkipped();
     }
 
+    /**
+     * Commits the rows written since the last batch. The next `persist()`
+     * call starts a new batch at position 0.
+     */
     public function persistAll(mixed $result = null, ?array $configuration = null): void
     {
         $this->commit();
+        $this->batchFlushed = true;
         $this->reportSkipped();
     }
 
@@ -297,6 +318,7 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
         $transactions = $this->transactions;
         $this->transactions = [];
         $this->written = [];
+        $this->position = 0;
         $this->batchFlushed = false;
         $this->rowsNotFound = [];
         $this->withoutTargetId = [];
@@ -317,22 +339,23 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
     }
 
     /**
-     * Returns the ID of a record of the current batch.
+     * Returns the ID of the record written by the `persist()` call at
+     * `$position` of the current batch. The record itself is not compared.
      */
-    public function getTargetId(array|object $record): string
+    public function getTargetId(array|object $record, int $position): string
     {
-        foreach ($this->written as [$written, $id]) {
-            if ($written !== $record) {
-                continue;
-            }
-            if ($id === '') {
-                throw new \LogicException('The target did not get an ID for the record.', 1794700028);
-            }
-
-            return $id;
+        $id = $this->written[$position] ?? null;
+        if ($id === null) {
+            throw new \LogicException(
+                \sprintf('The record at position %d was not written in the current batch.', $position),
+                1794700024
+            );
+        }
+        if ($id === '') {
+            throw new \LogicException('The target did not get an ID for the record.', 1794700028);
         }
 
-        throw new \LogicException('The record was not written in the current batch.', 1794700024);
+        return $id;
     }
 
     /**
@@ -458,8 +481,9 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
      *
      * @param array<mixed> $record
      * @param array<mixed> $configuration
+     * @param int<0, max> $position position of the `persist()` call
      */
-    private function updateExisting(array $record, array $configuration, string $connectionName, string $table): bool
+    private function updateExisting(array $record, array $configuration, string $connectionName, string $table, int $position): bool
     {
         $checkedRow = $this->checkedRow;
         $this->checkedRow = null;
@@ -493,7 +517,7 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
             /** @var array<string, mixed> $columns checked by assertValidRecord() */
             Queries::update($connection, $table, $columns, [$idField => $existingId]);
         }
-        $this->written[] = [$record, $existingId];
+        $this->written[$position] = $existingId;
 
         return true;
     }
@@ -518,13 +542,24 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
      */
     private function beginBatch(string $connectionName, Connection $connection): void
     {
-        if ($this->batchFlushed) {
-            $this->written = [];
-            $this->batchFlushed = false;
-        }
+        $this->startBatchIfFlushed();
         if (!isset($this->transactions[$connectionName])) {
             $connection->beginTransaction();
             $this->transactions[$connectionName] = $connection;
+        }
+    }
+
+    /**
+     * Forgets the IDs of the previous batch and starts counting positions at
+     * 0, on the first lookup or `persist()` call after `flushBatch()`. Until
+     * then, `getTargetId()` returns the IDs of the flushed batch.
+     */
+    private function startBatchIfFlushed(): void
+    {
+        if ($this->batchFlushed) {
+            $this->written = [];
+            $this->position = 0;
+            $this->batchFlushed = false;
         }
     }
 

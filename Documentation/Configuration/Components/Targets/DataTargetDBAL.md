@@ -26,7 +26,10 @@ committed batch.
 
 The target reports the value of `idField` as target ID for the ID map: from
 the record, from the existing row on update, or the generated ID after an
-insert. So the target can be used with the task option `idMap`.
+insert. So the target can be used with the task option `idMap`. The ID is
+looked up by the position of the record in the batch, not by its value:
+equal records of one batch, e.g. two new records without ID, get the IDs of
+their own rows.
 
 With `mode: update-only`, the target only updates rows that exist and never
 inserts. See [Mode update-only](#mode-update-only).
@@ -82,7 +85,7 @@ Errors while records are written:
 | `UnexpectedValueException` | 1794700026 | The record is empty. |
 | `UnexpectedValueException` | 1794700027 | A value is not a scalar or `null`, e.g. a list. |
 | `LogicException` | 1794700028 | The task has `idMap`, but the target got no ID for a record, e.g. with `idField: ''`. |
-| `LogicException` | 1794700024 | `getTargetId()` was called for a record that the target did not write in the current batch, e.g. one for which `persist()` returned `false`. `DataTransferProcessor` does not ask for such records; only code that calls `getTargetId()` itself can get this exception. |
+| `LogicException` | 1794700024 | `getTargetId()` was called with a position at which the target did not write a record in the current batch, e.g. the position of a `persist()` call that returned `false`. `DataTransferProcessor` does not ask for such records; only code that calls `getTargetId()` itself can get this exception. |
 
 Errors of the database, e.g. a missing column, are passed on as exceptions
 of Doctrine DBAL.

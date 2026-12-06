@@ -42,11 +42,66 @@ Optional interfaces:
 | Interface | Purpose |
 |---|---|
 | `BatchAwareInterface` | `flushBatch($result)` is called after each batch, e.g. to write buffered records and commit a transaction. Checkpoints are saved only for batch aware targets, because only they are known to have written the batch. |
-| `IdentifyingTargetInterface` | `getTargetId($record)` returns the ID of a written record. Required for tasks with `idMap`, see [State](State.md#id-map). The processor asks after `flushBatch()` for batch aware targets, after `persist()` for others, and not for records for which `persist()` returned `false` or that the target rejected (`ReportsRejectedRecordsInterface`). |
-| `ReportsRejectedRecordsInterface` | `isRejected($record)` tells whether the target did not write a record it accepted in `persist()` (the record as passed to `persist()`), e.g. a file that the server rejected when the batch was written. The processor asks after `flushBatch()` for batch aware targets, right after `persist()` for others. A rejected record is counted as skipped, is not collected in the result and gets no ID mapping. With a source that returns all records in each run, an `idMap` and `filter.unchanged`, it is written again in the next run. `DataSourceQueue` marks its item as failed (with batch aware targets), so it can be enqueued again with `$requeue = true`; a source with its own change tracking decides itself. |
+| `IdentifyingTargetInterface` | `getTargetId($record, $position)` returns the ID of a written record. Required for tasks with `idMap`, see [State](State.md#id-map). The processor asks after `flushBatch()` for batch aware targets, after `persist()` for others, and not for records for which `persist()` returned `false` or that the target rejected (`ReportsRejectedRecordsInterface`). The target identifies the record by `$position`, see [Positions of written records](#positions-of-written-records). |
+| `ReportsRejectedRecordsInterface` | `isRejected($record, $position)` tells whether the target did not write a record it accepted in `persist()` (the record as passed to `persist()`), e.g. a file that the server rejected when the batch was written. The processor asks after `flushBatch()` for batch aware targets, right after `persist()` for others. A rejected record is counted as skipped, is not collected in the result and gets no ID mapping. With a source that returns all records in each run, an `idMap` and `filter.unchanged`, it is written again in the next run. `DataSourceQueue` marks its item as failed (with batch aware targets), so it can be enqueued again with `$requeue = true`; a source with its own change tracking decides itself. The target identifies the record by `$position`, see [Positions of written records](#positions-of-written-records). |
 | `Component\DisableableInterface` | `isDisabled($configuration, $record, $result)`: the target skips the record. |
 | `EmptyRunAwareInterface` | `persistEmptyRun($result, $configuration)` is called instead of `persistAll()` if the source returned no records, e.g. to replace the output of the previous run. Not called when a run resumed from a checkpoint. `DataTargetCSV` implements it. |
 | `FailureAwareInterface` | `fail($error)` is called if the task fails, see [Failed tasks](#failed-tasks). |
+
+## Positions of written records
+
+`IdentifyingTargetInterface::getTargetId()` and
+`ReportsRejectedRecordsInterface::isRejected()` receive the record as passed
+to `persist()` and its position: the 0-based index of the `persist()` call
+that received the record. Every call of `persist()` counts, also one that
+returned `false`; records skipped before `persist()`, e.g. by a filter or a
+disabled target, do not.
+
+* Batch aware targets: positions count from the last `flushBatch()`. The
+  first record of each batch passed to `persist()` has position 0.
+* Other targets: positions count from the start of the transfer (the task)
+  and continue across batches. A target used for several tasks starts again
+  at 0 after `persistAll()` and, implementing `FailureAwareInterface`, in
+  `fail()`: after a failed task, `persistAll()` is not called.
+
+The processor starts at 0 for each task, also after a failed task. A task
+run from a listener of another task, e.g. of `BatchProcessed`, must not use
+the target instance of the outer task: its `persistAll()` would reset the
+count of the target, while the processor continues the outer task. Equal
+records, e.g. two new records after `processor.target-id@1` removed the ID
+field, have different positions: identify records by position, not by
+value.
+
+A batch aware target, for example:
+
+```php
+public function persist(array|object $object, ?array $configuration = null): bool
+{
+    if ($this->flushed) {
+        // The processor asked for the IDs of the last batch after flushBatch().
+        $this->ids = [];
+        $this->position = 0;
+        $this->flushed = false;
+    }
+    $position = $this->position++; // also for records that are not written
+    // ... write the record, return false if it is not written ...
+    $this->ids[$position] = $id;
+
+    return true;
+}
+
+public function flushBatch(ResultInterface $result): void
+{
+    // ... commit ...
+    $this->flushed = true;
+}
+
+public function getTargetId(array|object $record, int $position): string
+{
+    return $this->ids[$position]
+        ?? throw new \LogicException('No record was written at this position.', 1700000001);
+}
+```
 
 ## Failed tasks
 

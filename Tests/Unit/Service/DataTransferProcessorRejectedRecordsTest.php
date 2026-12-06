@@ -26,6 +26,7 @@ use CPSIT\ImportExportCore\Persistence\ReportsRejectedRecordsInterface;
 use CPSIT\ImportExportCore\Queue\InMemoryQueueRepository;
 use CPSIT\ImportExportCore\Queue\QueueItemStatus;
 use CPSIT\ImportExportCore\Service\DataTransferProcessor;
+use CPSIT\ImportExportCore\State\Component\TargetIdPreProcessor;
 use CPSIT\ImportExportCore\State\IdMapSettings;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ArraySource;
@@ -146,6 +147,11 @@ class DataTransferProcessorRejectedRecordsTest extends TestCase
              */
             private array $pending = [];
 
+            /**
+             * @var list<int>
+             */
+            private array $rejectedPositions = [];
+
             public function persist(array|object $object, ?array $configuration = null): bool
             {
                 $this->pending[] = $object;
@@ -160,17 +166,20 @@ class DataTransferProcessorRejectedRecordsTest extends TestCase
 
             public function flushBatch(ResultInterface $result): void
             {
-                foreach ($this->pending as $record) {
+                $this->rejectedPositions = [];
+                foreach ($this->pending as $position => $record) {
                     if ($record !== ['uid' => 2]) {
                         $this->written[] = $record;
+                    } else {
+                        $this->rejectedPositions[] = $position;
                     }
                 }
                 $this->pending = [];
             }
 
-            public function isRejected(array|object $record): bool
+            public function isRejected(array|object $record, int $position): bool
             {
-                return !\in_array($record, $this->written, true);
+                return \in_array($position, $this->rejectedPositions, true);
             }
         };
 
@@ -203,7 +212,7 @@ class DataTransferProcessorRejectedRecordsTest extends TestCase
 
         $result = $this->createSubject()->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
 
-        self::assertSame(['isRejected:7', 'isRejected:9'], $target->log);
+        self::assertSame(['isRejected:7@0', 'isRejected:9@2'], $target->log);
         self::assertSame(1, $result->getStatistics()->getPersisted());
         self::assertSame(2, $result->getStatistics()->getSkipped());
         self::assertSame('100', $this->idMap->get('pages', '7')->targetId);
@@ -318,6 +327,81 @@ class DataTransferProcessorRejectedRecordsTest extends TestCase
 
         self::assertSame(1, $result->getStatistics()->getSkipped());
         self::assertSame([], $source->log);
+    }
+
+    /**
+     * Regression test for issue #232: of two records that are equal after
+     * `TargetIdPreProcessor` removed the ID, only the rejected one is counted
+     * as skipped and gets no mapping, and only its position is passed to the
+     * source.
+     */
+    public function testBatchAwareTargetRejectsOneOfTwoEqualRecords(): void
+    {
+        $source = new PartialBatchCompletingSource([['uid' => 7, 'title' => 'Weekly'], ['uid' => 8, 'title' => 'Weekly']]);
+        $target = new RejectingFlushingTarget();
+        $target->rejectedPositions = [1];
+        $task = $this->createTask([], $target);
+        $task->setSource($source);
+        $task->setPreProcessors([$this->createTargetIdPreProcessor()]);
+
+        $result = $this->createSubject()->process($task);
+
+        self::assertSame(['completeBatchExcept:2:1'], $source->log);
+        self::assertSame(1, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertSame('100', $this->idMap->get('pages', '7')->targetId);
+        self::assertFalse($this->idMap->has('pages', '8'));
+    }
+
+    public function testTargetThatIsNotBatchAwareRejectsOneOfTwoEqualRecords(): void
+    {
+        $target = new RejectingIdentifyingTarget();
+        $target->rejectedPositions = [0];
+        $task = $this->createTask([['uid' => 7, 'title' => 'Weekly'], ['uid' => 8, 'title' => 'Weekly']], $target);
+        $task->setPreProcessors([$this->createTargetIdPreProcessor()]);
+
+        $result = $this->createSubject()->process($task);
+
+        self::assertSame(['isRejected:@0', 'isRejected:@1'], $target->log);
+        self::assertSame(1, $result->getStatistics()->getPersisted());
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertFalse($this->idMap->has('pages', '7'));
+        self::assertSame('100', $this->idMap->get('pages', '8')->targetId);
+    }
+
+    /**
+     * After a failed task, the processor starts the next task at position 0,
+     * also for a target that is not batch aware, whose positions otherwise
+     * continue across batches.
+     */
+    public function testPositionsStartAtZeroAfterAFailedTask(): void
+    {
+        $subject = $this->createSubject(1);
+        $target = new RejectingIdentifyingTarget();
+        $target->failOnId = 9;
+        try {
+            $subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
+            self::fail('Expected exception');
+        } catch (\RuntimeException $exception) {
+            self::assertSame(1794600111, $exception->getCode());
+        }
+        $target->failOnId = null;
+        $target->rejectedPositions = [0];
+
+        $result = $subject->process($this->createTask([['uid' => 10], ['uid' => 11]], $target));
+
+        self::assertSame(['isRejected:7@0', 'isRejected:8@1', 'fail', 'isRejected:10@0', 'isRejected:11@1'], $target->log);
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertFalse($this->idMap->has('pages', '10'));
+        self::assertSame('102', $this->idMap->get('pages', '11')->targetId);
+    }
+
+    private function createTargetIdPreProcessor(): TargetIdPreProcessor
+    {
+        $preProcessor = new TargetIdPreProcessor($this->idMap);
+        $preProcessor->setConfiguration(['namespace' => 'pages', 'sourceIdField' => 'uid']);
+
+        return $preProcessor;
     }
 
     public function testSourceWithoutPartialCompletionGetsCompleteBatch(): void

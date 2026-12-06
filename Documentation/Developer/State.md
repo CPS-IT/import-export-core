@@ -26,7 +26,9 @@ idMap:
 ```
 
 * `namespace` and `sourceId` identify the mapping.
-* `targetId` comes from `IdentifyingTargetInterface::getTargetId()`; a task
+* `targetId` comes from `IdentifyingTargetInterface::getTargetId()`, which
+  identifies the record by the position of its `persist()` call (see
+  [Persistence](Persistence.md#positions-of-written-records)); a task
   with `idMap` and a target without this interface raises an
   `InvalidConfigurationException`.
 * `checksum` is `IdMapping::recordChecksum($record, $sourceIdField,

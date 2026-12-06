@@ -13,6 +13,99 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
+## Unreleased
+
+### `getTargetId()` and `isRejected()` identify records by position
+
+Issue: [#232](https://github.com/CPS-IT/import-export-core/issues/232)
+
+**Affects**: implementations of `Persistence\IdentifyingTargetInterface` and
+`Persistence\ReportsRejectedRecordsInterface`; code that calls
+`getTargetId()` or `isRejected()` itself; subclasses of
+`DataTransferProcessor` that override or call `recordMapping()` or
+`countAcceptedRecords()`.
+
+**Change**: both methods get a second parameter `int $position`:
+
+```php
+public function getTargetId(array|object $record, int $position): string;
+public function isRejected(array|object $record, int $position): bool;
+```
+
+`$position` is the 0-based index of the `persist()` call that received the
+record, counting every call of `persist()`, also those that returned
+`false`: for batch aware targets within the batch that was just flushed
+(counted from the `flushBatch()` before it), for other targets since the
+start of the transfer (the task), across batches.
+Records skipped before `persist()` (filter, disabled target) are not
+counted. `DataTransferProcessor` starts at 0 for each task, also after a
+failed task.
+
+Before, targets looked the record up by value, so equal records of one
+batch, e.g. two new records after `processor.target-id@1` removed the ID
+field, all got the target ID of the first one. `DataTargetDBAL` now
+identifies written records by position; its exception 1794700024 means that
+no record was written at the position in the current batch. A
+`PartialBatchCompletableSourceInterface` source gets only the position of
+the rejected one of two equal records, no longer both.
+
+`DataTransferProcessor::recordMapping()` gets the position as new last
+parameter `int $persistPosition` (after `$key`). The entries of the
+`$accepted` parameter of `countAcceptedRecords()` and of its return value
+get the position as fourth element.
+
+**Migration**: add the parameter and remember what you wrote by position:
+count the `persist()` calls, also those that return `false`, and reset the
+counter after `flushBatch()` (batch aware targets) or after `persistAll()`
+(other targets used for more than one task). Such a target that is not
+batch aware also has to implement `FailureAwareInterface` and reset the
+counter in `fail()`: after a failed task, `persistAll()` is not called, but
+the processor starts the next task at 0. Keep the IDs of a flushed batch
+until the next `persist()` call: the processor asks after `flushBatch()`.
+A task run from a listener of another task, e.g. of `BatchProcessed`, must
+not use the target instance of the outer task: its `persistAll()` would
+reset the target's counter, while the processor continues the positions of
+the outer task.
+
+```php
+// Before
+public function getTargetId(array|object $record): string
+{
+    return array_search($record, $this->written, true);
+}
+
+// After (batch aware target)
+public function persist(array|object $object, ?array $configuration = null): bool
+{
+    if ($this->flushed) {
+        $this->idsByPosition = [];
+        $this->position = 0;
+        $this->flushed = false;
+    }
+    $position = $this->position++;
+    // ... write the record ...
+    $this->idsByPosition[$position] = $id;
+
+    return true;
+}
+
+public function flushBatch(ResultInterface $result): void
+{
+    // ... commit ...
+    $this->flushed = true;
+}
+
+public function getTargetId(array|object $record, int $position): string
+{
+    return $this->idsByPosition[$position]
+        ?? throw new \LogicException('No record was written at this position.', 1700000001);
+}
+```
+
+Callers of `getTargetId()` or `isRejected()` pass the position of the
+`persist()` call as described above, e.g. `$target->getTargetId($record, 0)`
+for the first record after `flushBatch()`.
+
 ## 0.10.0
 
 ### `DataSourceQueue`: items of rejected records are marked as failed

@@ -108,6 +108,15 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * pre-processed record (`IdMapping::recordChecksum()`, without
  * `sourceIdField` and `targetIdField`).
  *
+ * `getTargetId()` and `isRejected()` get the position of the record's
+ * `persist()` call: counted from 0 for every call of `persist()`, also those
+ * that returned `false`, since the last `flushBatch()` for batch aware
+ * targets and since the start of the task for other targets (see
+ * `IdentifyingTargetInterface`). The positions are kept per processor
+ * instance; a listener that runs another task on the same instance does not
+ * change them, but that task must not use the target instance of the outer
+ * task.
+ *
  * After each batch, sources implementing `BatchCompletableSourceInterface`
  * get `completeBatch()` with the number of records of the batch, if the
  * target is batch aware, the records were read from the source in this run
@@ -176,6 +185,15 @@ class DataTransferProcessor implements TransferProcessorInterface
      * @var list<int<0, max>>
      */
     private array $rejectedPositions = [];
+
+    /**
+     * Position of the next `persist()` call: since the last `flushBatch()`
+     * for batch aware targets, since the start of the transfer for others
+     * (see `IdentifyingTargetInterface`)
+     *
+     * @var int<0, max>
+     */
+    private int $persistPosition = 0;
 
     public function __construct(
         protected readonly int $batchSize = self::DEFAULT_BATCH_SIZE,
@@ -319,12 +337,19 @@ class DataTransferProcessor implements TransferProcessorInterface
     {
         $targetCommitted = false;
         $sourceCommitted = false;
+        // Positions start at 0 for each transfer. A listener that runs another
+        // task on this instance, e.g. of `BatchProcessed`, does not change the
+        // positions of this transfer.
+        $outerPersistPosition = $this->persistPosition;
+        $this->persistPosition = 0;
         try {
             [$key, $context, $recordCount] = $this->transfer($task, $target, $result, $targetCommitted, $sourceCommitted);
         } catch (\Throwable $error) {
             $this->notifyFailure($task, $error, $result, $targetCommitted, $sourceCommitted);
 
             throw $error;
+        } finally {
+            $this->persistPosition = $outerPersistPosition;
         }
 
         try {
@@ -492,10 +517,14 @@ class DataTransferProcessor implements TransferProcessorInterface
         $recordsToMap = $idMapSettings->isEnabled() && $target instanceof IdentifyingTargetInterface;
         $batchAware = $target instanceof BatchAwareInterface;
         $reportsRejected = $target instanceof ReportsRejectedRecordsInterface ? $target : null;
-        /** @var list<array{array<mixed>, array<mixed>, array<mixed>|object}> $written source, pre-processed and persisted record */
+        /** @var list<array{array<mixed>, array<mixed>, array<mixed>|object, int<0, max>}> $written source, pre-processed and persisted record, position of the `persist()` call */
         $written = [];
-        /** @var array<int<0, max>, array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record, by position in the batch */
+        /** @var array<int<0, max>, array{mixed, mixed, array<mixed>|object, int<0, max>}> $accepted source, pre-processed and persisted record, position of the `persist()` call, by position in the batch */
         $accepted = [];
+        if ($batchAware) {
+            // The previous batch ended with `flushBatch()`.
+            $this->persistPosition = 0;
+        }
 
         foreach ($batch as $position => $record) {
             $statistics->countRead();
@@ -529,6 +558,8 @@ class DataTransferProcessor implements TransferProcessorInterface
                 continue;
             }
 
+            // Every call counts for the positions, also one that returns `false`.
+            $persistPosition = $this->persistPosition++;
             // Only `false` means that the target did not write the record, e.g.
             // a duplicate in a queue. Other values, including `null` of targets
             // that return nothing, mean that it was written.
@@ -541,10 +572,10 @@ class DataTransferProcessor implements TransferProcessorInterface
                 if ($batchAware) {
                     // Counted, mapped and collected after `flushBatch()`,
                     // when the target knows whether it wrote the record.
-                    $accepted[$position] = [$sourceRecord, $processedRecord, $convertedRecord];
+                    $accepted[$position] = [$sourceRecord, $processedRecord, $convertedRecord, $persistPosition];
                     continue;
                 }
-                if ($reportsRejected->isRejected($convertedRecord)) {
+                if ($reportsRejected->isRejected($convertedRecord, $persistPosition)) {
                     $statistics->countSkipped();
                     $this->rejectedPositions[] = $position;
                     continue;
@@ -553,9 +584,9 @@ class DataTransferProcessor implements TransferProcessorInterface
             $statistics->countPersisted();
             if ($recordsToMap && $this->canBeMapped($sourceRecord, $processedRecord, $convertedRecord)) {
                 if ($batchAware) {
-                    $written[] = [$sourceRecord, $processedRecord, $convertedRecord];
+                    $written[] = [$sourceRecord, $processedRecord, $convertedRecord, $persistPosition];
                 } else {
-                    $this->recordMapping($sourceRecord, $processedRecord, $convertedRecord, $target, $idMapSettings, $key);
+                    $this->recordMapping($sourceRecord, $processedRecord, $convertedRecord, $target, $idMapSettings, $key, $persistPosition);
                 }
             }
             if ($this->collectRecords) {
@@ -569,8 +600,8 @@ class DataTransferProcessor implements TransferProcessorInterface
                 $written = $this->countAcceptedRecords($accepted, $reportsRejected, $recordsToMap, $result);
             }
             if ($target instanceof IdentifyingTargetInterface) {
-                foreach ($written as [$sourceRecord, $processedRecord, $persistedRecord]) {
-                    $this->recordMapping($sourceRecord, $processedRecord, $persistedRecord, $target, $idMapSettings, $key);
+                foreach ($written as [$sourceRecord, $processedRecord, $persistedRecord, $persistPosition]) {
+                    $this->recordMapping($sourceRecord, $processedRecord, $persistedRecord, $target, $idMapSettings, $key, $persistPosition);
                 }
             }
         }
@@ -586,8 +617,8 @@ class DataTransferProcessor implements TransferProcessorInterface
      * The positions of the rejected records are passed to the source in
      * `completeSourceBatch()`.
      *
-     * @param array<int<0, max>, array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record, by position in the batch
-     * @return list<array{array<mixed>, array<mixed>, array<mixed>|object}> the written records to map
+     * @param array<int<0, max>, array{mixed, mixed, array<mixed>|object, int<0, max>}> $accepted source, pre-processed and persisted record, position of the `persist()` call, by position in the batch
+     * @return list<array{array<mixed>, array<mixed>, array<mixed>|object, int<0, max>}> the written records to map
      */
     protected function countAcceptedRecords(
         array $accepted,
@@ -597,15 +628,15 @@ class DataTransferProcessor implements TransferProcessorInterface
     ): array {
         $statistics = $result->getStatistics();
         $written = [];
-        foreach ($accepted as $position => [$sourceRecord, $processedRecord, $persistedRecord]) {
-            if ($target->isRejected($persistedRecord)) {
+        foreach ($accepted as $position => [$sourceRecord, $processedRecord, $persistedRecord, $persistPosition]) {
+            if ($target->isRejected($persistedRecord, $persistPosition)) {
                 $statistics->countSkipped();
                 $this->rejectedPositions[] = $position;
                 continue;
             }
             $statistics->countPersisted();
             if ($recordsToMap && $this->canBeMapped($sourceRecord, $processedRecord, $persistedRecord)) {
-                $written[] = [$sourceRecord, $processedRecord, $persistedRecord];
+                $written[] = [$sourceRecord, $processedRecord, $persistedRecord, $persistPosition];
             }
             if ($this->collectRecords) {
                 $result->add($persistedRecord);
@@ -778,6 +809,7 @@ class DataTransferProcessor implements TransferProcessorInterface
      * @param array<mixed> $sourceRecord
      * @param array<mixed> $processedRecord the record after the pre-processors
      * @param array<mixed>|object $persistedRecord
+     * @param int<0, max> $persistPosition position of the `persist()` call (see `IdentifyingTargetInterface`)
      */
     protected function recordMapping(
         array $sourceRecord,
@@ -785,7 +817,8 @@ class DataTransferProcessor implements TransferProcessorInterface
         array|object $persistedRecord,
         IdentifyingTargetInterface $target,
         IdMapSettings $settings,
-        string $key
+        string $key,
+        int $persistPosition
     ): void {
         if (!$settings->isEnabled()) {
             return;
@@ -801,7 +834,7 @@ class DataTransferProcessor implements TransferProcessorInterface
         $this->idMap->set(new IdMapping(
             $settings->namespace,
             (string)$sourceId,
-            $target->getTargetId($persistedRecord),
+            $target->getTargetId($persistedRecord, $persistPosition),
             IdMapping::recordChecksum($processedRecord, $settings->sourceIdField, ...$settings->excludedFields())
         ));
     }
