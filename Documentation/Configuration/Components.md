@@ -290,12 +290,17 @@ processor reads only as many as it needs for the current batch).
   is marked as failed: enqueuing it again with `requeue` writes the records
   again. Records read in advance (`buildQueue()`) and runs that skip
   records for a checkpoint get no `completeBatch()`.
-  `completeBatch()` assumes one record per claimed item, returned in the
-  order of `$claimed`; a subclass that returns records differently has to
-  override it. Items of records that were skipped are marked as finished
-  as well, also those of records the target did not write (`persist()`
-  returned `false`, or the target rejected them with
-  `ReportsRejectedRecordsInterface`): they are not read again.
+  `completeBatch()` and `completeBatchExcept()` assume one record per
+  claimed item, returned in the order of `$claimed`; a subclass that
+  returns records differently has to override both. Items of records that
+  were skipped are marked as finished as well: records skipped by a
+  filter, by a disabled target or because `persist()` returned `false`
+  (e.g. a duplicate). They are not read again.
+* Items of records that the target rejected after `flushBatch()`
+  (`ReportsRejectedRecordsInterface`) are marked as failed instead
+  (`completeBatchExcept()`): they are not read again either, but can be
+  enqueued again with `requeue` to be processed again, like the items of a
+  failed task. Before 0.10, they were marked as finished.
 * After the task (`complete()`), all remaining claimed items are marked as
   finished.
 * If the task fails (`fail()`), the items that were read and not finished

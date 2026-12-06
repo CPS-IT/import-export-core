@@ -28,11 +28,13 @@ use CPSIT\ImportExportCore\LoggingInterface;
 use CPSIT\ImportExportCore\LoggingTrait;
 use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Persistence\BatchAwareInterface;
+use CPSIT\ImportExportCore\Persistence\BatchCompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataSourceInterface;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
 use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
 use CPSIT\ImportExportCore\Persistence\IdentifyingTargetInterface;
 use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
+use CPSIT\ImportExportCore\Persistence\PartialBatchCompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\ReportsRejectedRecordsInterface;
 use CPSIT\ImportExportCore\Persistence\ResumableSourceInterface;
 use CPSIT\ImportExportCore\Pipeline;
@@ -962,5 +964,46 @@ final class VoidTarget implements DataTargetInterface
 
     public function persistAll(mixed $result = null, ?array $configuration = null): void
     {
+    }
+}
+
+/**
+ * Source that returns the given records and records the calls of
+ * `completeBatch()`.
+ */
+class BatchCompletingSource implements DataSourceInterface, BatchCompletableSourceInterface
+{
+    /**
+     * @var list<string>
+     */
+    public array $log = [];
+
+    /**
+     * @param list<array<mixed>> $records
+     */
+    public function __construct(private readonly array $records)
+    {
+    }
+
+    public function getRecords(array $configuration): iterable
+    {
+        yield from $this->records;
+    }
+
+    public function completeBatch(int $recordCount, ResultInterface $result): void
+    {
+        $this->log[] = 'completeBatch:' . $recordCount;
+    }
+}
+
+/**
+ * Source that returns the given records and records the calls of
+ * `completeBatch()` and `completeBatchExcept()`.
+ */
+final class PartialBatchCompletingSource extends BatchCompletingSource implements PartialBatchCompletableSourceInterface
+{
+    public function completeBatchExcept(int $recordCount, array $rejectedPositions, ResultInterface $result): void
+    {
+        $this->log[] = 'completeBatchExcept:' . $recordCount . ':' . implode(',', $rejectedPositions);
     }
 }

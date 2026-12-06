@@ -37,12 +37,17 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  *   is marked as failed: enqueuing it again with `requeue` writes the records
  *   again. Records read in advance (`buildQueue()`) and runs that skip
  *   records for a checkpoint get no `completeBatch()`.
- *   `completeBatch()` assumes one record per claimed item, returned in the
- *   order of `$claimed`; a subclass that returns records differently has to
- *   override it. Items of records that were skipped are marked as finished
- *   as well, also those of records the target did not write (`persist()`
- *   returned `false`, or the target rejected them with
- *   `ReportsRejectedRecordsInterface`): they are not read again.
+ *   `completeBatch()` and `completeBatchExcept()` assume one record per
+ *   claimed item, returned in the order of `$claimed`; a subclass that
+ *   returns records differently has to override both. Items of records that
+ *   were skipped are marked as finished as well: records skipped by a
+ *   filter, by a disabled target or because `persist()` returned `false`
+ *   (e.g. a duplicate). They are not read again.
+ * * Items of records that the target rejected after `flushBatch()`
+ *   (`ReportsRejectedRecordsInterface`) are marked as failed instead
+ *   (`completeBatchExcept()`): they are not read again either, but can be
+ *   enqueued again with `requeue` to be processed again, like the items of a
+ *   failed task. Before 0.10, they were marked as finished.
  * * After the task (`complete()`), all remaining claimed items are marked as
  *   finished.
  * * If the task fails (`fail()`), the items that were read and not finished
@@ -72,7 +77,7 @@ use CPSIT\ImportExportCore\Queue\QueueRepositoryInterface;
  * later run.
  */
 #[AsComponent('source.queue@1')]
-class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, BatchCompletableSourceInterface, FailureAwareInterface, NonResumableSourceInterface
+class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, CompletableSourceInterface, PartialBatchCompletableSourceInterface, FailureAwareInterface, NonResumableSourceInterface
 {
     use ConfigurableTrait;
 
@@ -151,15 +156,32 @@ class DataSourceQueue implements DataSourceInterface, ConfigurableInterface, Com
      */
     public function completeBatch(int $recordCount, ResultInterface $result): void
     {
+        $this->completeBatchExcept($recordCount, [], $result);
+    }
+
+    /**
+     * Like `completeBatch()`, but marks the items at `$rejectedPositions`
+     * (counted from 0 among these `$recordCount` items) as failed instead of
+     * finished.
+     *
+     * @param list<int<0, max>> $rejectedPositions
+     */
+    public function completeBatchExcept(int $recordCount, array $rejectedPositions, ResultInterface $result): void
+    {
+        $rejected = array_fill_keys($rejectedPositions, true);
+        $position = 0;
         foreach ($this->claimed as $key => $item) {
-            if ($recordCount < 1) {
+            if ($position >= $recordCount) {
                 break;
             }
             if (isset($this->unread[$key])) {
                 continue;
             }
-            --$recordCount;
-            $this->completeItem($item);
+            if (isset($rejected[$position++])) {
+                $this->failItem($item);
+            } else {
+                $this->completeItem($item);
+            }
             unset($this->claimed[$key]);
         }
     }

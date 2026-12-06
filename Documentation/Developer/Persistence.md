@@ -18,6 +18,7 @@ Optional interfaces:
 | `NonResumableSourceInterface` | marker interface: the processor neither saves nor uses a checkpoint for the task, also if the source implements `ResumableSourceInterface`. For sources that return other records in each run, e.g. that claim records like `DataSourceQueue`, see [State](State.md#checkpoints). |
 | `CompletableSourceInterface` | `complete($result)` is called after `persistAll()` of the target, before the finishers, e.g. to mark read items as done. It is not called if processing fails. |
 | `BatchCompletableSourceInterface` | `completeBatch($recordCount, $result)` is called after each batch that a batch aware target wrote (after `flushBatch()`, the ID mappings of the batch and `BatchProcessed`, before the checkpoint), with the number of records of the batch: the next `$recordCount` records the source returned in this run that were not part of an earlier batch, including skipped records. Not called for targets that are not batch aware, for records passed with `withQueue()` or read in advance with `buildQueue()`, and in runs that skip records for a checkpoint. |
+| `PartialBatchCompletableSourceInterface` | extends `BatchCompletableSourceInterface`: if the target rejected records of the batch (`ReportsRejectedRecordsInterface`), `completeBatchExcept($recordCount, $rejectedPositions, $result)` is called instead of `completeBatch()`, with the positions of the rejected records in the batch (from 0, ascending). Records skipped by a filter, a disabled target or because `persist()` returned `false` are not part of the positions. `DataSourceQueue` marks the items at these positions as failed. |
 | `FailureAwareInterface` | `fail($error)` is called if the task fails, see [Failed tasks](#failed-tasks). |
 
 ## Data targets
@@ -42,7 +43,7 @@ Optional interfaces:
 |---|---|
 | `BatchAwareInterface` | `flushBatch($result)` is called after each batch, e.g. to write buffered records and commit a transaction. Checkpoints are saved only for batch aware targets, because only they are known to have written the batch. |
 | `IdentifyingTargetInterface` | `getTargetId($record)` returns the ID of a written record. Required for tasks with `idMap`, see [State](State.md#id-map). The processor asks after `flushBatch()` for batch aware targets, after `persist()` for others, and not for records for which `persist()` returned `false` or that the target rejected (`ReportsRejectedRecordsInterface`). |
-| `ReportsRejectedRecordsInterface` | `isRejected($record)` tells whether the target did not write a record it accepted in `persist()` (the record as passed to `persist()`), e.g. a file that the server rejected when the batch was written. The processor asks after `flushBatch()` for batch aware targets, right after `persist()` for others. A rejected record is counted as skipped, is not collected in the result and gets no ID mapping. With a source that returns all records in each run, an `idMap` and `filter.unchanged`, it is written again in the next run; not with a queue source (`DataSourceQueue` marks its item as finished) or a source with its own change tracking. |
+| `ReportsRejectedRecordsInterface` | `isRejected($record)` tells whether the target did not write a record it accepted in `persist()` (the record as passed to `persist()`), e.g. a file that the server rejected when the batch was written. The processor asks after `flushBatch()` for batch aware targets, right after `persist()` for others. A rejected record is counted as skipped, is not collected in the result and gets no ID mapping. With a source that returns all records in each run, an `idMap` and `filter.unchanged`, it is written again in the next run. `DataSourceQueue` marks its item as failed (with batch aware targets), so it can be enqueued again with `$requeue = true`; a source with its own change tracking decides itself. |
 | `Component\DisableableInterface` | `isDisabled($configuration, $record, $result)`: the target skips the record. |
 | `EmptyRunAwareInterface` | `persistEmptyRun($result, $configuration)` is called instead of `persistAll()` if the source returned no records, e.g. to replace the output of the previous run. Not called when a run resumed from a checkpoint. `DataTargetCSV` implements it. |
 | `FailureAwareInterface` | `fail($error)` is called if the task fails, see [Failed tasks](#failed-tasks). |
@@ -279,10 +280,16 @@ it needs for the current batch, so items of later batches are not read yet
   not called and the written batch is marked as failed; this is
   conservative: enqueued again with `$requeue = true`, its records are
   written again. The items of skipped records of the batch are marked as
-  finished too, also those the target did not write (`persist()` returned
-  `false`, or the target rejected them with
-  `ReportsRejectedRecordsInterface`): they are not processed again unless
-  enqueued again with `$requeue = true`.
+  finished too: records a filter did not accept, that a disabled target
+  skipped, or for which `persist()` returned `false` (e.g. a duplicate).
+  They are not processed again unless enqueued again with
+  `$requeue = true`.
+* The items of records that the target rejected after `flushBatch()`
+  (`ReportsRejectedRecordsInterface`) are marked as failed instead: the
+  processor calls `completeBatchExcept()` with their positions in the
+  batch (`PartialBatchCompletableSourceInterface`). Like the items of a
+  failed task, they are processed again once enqueued again with
+  `$requeue = true`. Before 0.10, they were marked as finished.
 * `complete()` marks all remaining claimed items as finished. If a finisher
   fails afterwards, the items stay finished. If `complete()` itself throws,
   only the source is told (`fail()`), and the items not finished yet are

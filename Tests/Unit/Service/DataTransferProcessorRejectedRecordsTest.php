@@ -29,6 +29,9 @@ use CPSIT\ImportExportCore\Service\DataTransferProcessor;
 use CPSIT\ImportExportCore\State\IdMapSettings;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ArraySource;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\BatchCompletingSource;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\PartialBatchCompletingSource;
+use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingFilter;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingFlushingTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingIdentifyingTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ToObjectConverter;
@@ -208,11 +211,10 @@ class DataTransferProcessorRejectedRecordsTest extends TestCase
     }
 
     /**
-     * Current behaviour: the queue source marks the items of all records of a
-     * completed batch as finished, also of rejected records, so they are not
-     * read again.
+     * The queue source marks the item of a rejected record as failed, the
+     * items of the other records of the batch as finished.
      */
-    public function testQueueSourceFinishesItemsOfRejectedRecords(): void
+    public function testQueueSourceFailsItemsOfRejectedRecords(): void
     {
         $repository = new InMemoryQueueRepository();
         foreach ([7, 8, 9] as $uid) {
@@ -235,11 +237,115 @@ class DataTransferProcessorRejectedRecordsTest extends TestCase
         }
 
         // persistAll() threw, so complete() of the source was not called:
-        // completeBatch() of both batches finished all items, including the
-        // one of the rejected record.
+        // the items were finished or failed after their batches.
         self::assertSame(1, $result->getStatistics()->getSkipped());
-        self::assertSame(3, $repository->count('pages', QueueItemStatus::Finished));
-        self::assertSame(0, $repository->count('pages', QueueItemStatus::Failed));
+        self::assertSame(2, $repository->count('pages', QueueItemStatus::Finished));
+        self::assertSame(1, $repository->count('pages', QueueItemStatus::Failed));
+        self::assertSame(0, $repository->count('pages', QueueItemStatus::Processing));
         self::assertFalse($this->idMap->has('pages', '7'));
+    }
+
+    /**
+     * Items of records skipped by a filter or because `persist()` returned
+     * `false` are finished; only the item of the rejected record is failed,
+     * and `complete()` does not finish it afterwards.
+     */
+    public function testQueueSourceFinishesItemsOfSkippedRecords(): void
+    {
+        $repository = new InMemoryQueueRepository();
+        foreach ([1, 2, 3, 4] as $id) {
+            $repository->enqueue('pages', ['id' => $id, 'uid' => $id]);
+        }
+        $source = new DataSourceQueue($repository);
+        $source->setConfiguration(['identifier' => 'pages']);
+        $filter = new RejectingFilter();
+        $filter->rejectedIds = [1];
+        $target = new RejectingFlushingTarget();
+        $target->skippedIds = [2];
+        $target->rejectedIds = [3];
+        $task = $this->createTask([], $target, false);
+        $task->setSource($source);
+        $task->setFilters([$filter]);
+
+        $result = $this->createSubject(4)->process($task);
+
+        self::assertSame(1, $result->getStatistics()->getPersisted());
+        self::assertSame(3, $result->getStatistics()->getSkipped());
+        self::assertSame(3, $repository->count('pages', QueueItemStatus::Finished));
+        self::assertSame(1, $repository->count('pages', QueueItemStatus::Failed));
+        self::assertSame(0, $repository->count('pages', QueueItemStatus::Processing));
+    }
+
+    /**
+     * Positions count from 0 in each batch and include records skipped before
+     * the rejected one; records `persist()` did not accept are not part of
+     * them. Batches without rejected records get `completeBatch()`.
+     */
+    public function testSourceGetsPositionsOfRejectedRecordsPerBatch(): void
+    {
+        $records = [];
+        foreach ([1, 2, 3, 4, 5, 6, 7] as $id) {
+            $records[] = ['id' => $id, 'uid' => $id];
+        }
+        $source = new PartialBatchCompletingSource($records);
+        $filter = new RejectingFilter();
+        $filter->rejectedIds = [1];
+        $target = new RejectingFlushingTarget();
+        $target->skippedIds = [4];
+        $target->rejectedIds = [2, 3, 6];
+        $task = $this->createTask([], $target, false);
+        $task->setSource($source);
+        $task->setFilters([$filter]);
+
+        $this->createSubject(3)->process($task);
+
+        self::assertSame(['completeBatchExcept:3:1,2', 'completeBatchExcept:3:2', 'completeBatch:1'], $source->log);
+    }
+
+    /**
+     * The non-batch-aware path records positions as well, but sources get no
+     * batch completion for targets that are not batch aware.
+     */
+    public function testSourceGetsNoBatchCompletionForTargetThatIsNotBatchAware(): void
+    {
+        $source = new PartialBatchCompletingSource([['uid' => 7], ['uid' => 8]]);
+        $target = new RejectingIdentifyingTarget();
+        $target->rejectedIds = [8];
+        $task = $this->createTask([], $target, false);
+        $task->setSource($source);
+
+        $result = $this->createSubject()->process($task);
+
+        self::assertSame(1, $result->getStatistics()->getSkipped());
+        self::assertSame([], $source->log);
+    }
+
+    public function testSourceWithoutPartialCompletionGetsCompleteBatch(): void
+    {
+        $source = new BatchCompletingSource([['uid' => 7], ['uid' => 8], ['uid' => 9]]);
+        $target = new RejectingFlushingTarget();
+        $target->rejectedIds = [8];
+        $task = $this->createTask([], $target, false);
+        $task->setSource($source);
+
+        $this->createSubject(2)->process($task);
+
+        self::assertSame(['completeBatch:2', 'completeBatch:1'], $source->log);
+    }
+
+    /**
+     * Positions of one batch are not passed with the next one.
+     */
+    public function testRejectedPositionsAreResetForEachBatch(): void
+    {
+        $source = new PartialBatchCompletingSource([['uid' => 7], ['uid' => 8], ['uid' => 9]]);
+        $target = new RejectingFlushingTarget();
+        $target->rejectedIds = [7];
+        $task = $this->createTask([], $target, false);
+        $task->setSource($source);
+
+        $this->createSubject(1)->process($task);
+
+        self::assertSame(['completeBatchExcept:1:0', 'completeBatch:1', 'completeBatch:1'], $source->log);
     }
 }

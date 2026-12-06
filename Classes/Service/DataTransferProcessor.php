@@ -41,6 +41,7 @@ use CPSIT\ImportExportCore\Persistence\EmptyRunAwareInterface;
 use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
 use CPSIT\ImportExportCore\Persistence\IdentifyingTargetInterface;
 use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
+use CPSIT\ImportExportCore\Persistence\PartialBatchCompletableSourceInterface;
 use CPSIT\ImportExportCore\Persistence\ReportsRejectedRecordsInterface;
 use CPSIT\ImportExportCore\Persistence\ResumableSourceInterface;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyAdapterInterface;
@@ -111,7 +112,11 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * get `completeBatch()` with the number of records of the batch, if the
  * target is batch aware, the records were read from the source in this run
  * (not passed with `withQueue()` or read in advance with `buildQueue()`) and
- * no records are skipped for a checkpoint.
+ * no records are skipped for a checkpoint. Sources implementing
+ * `PartialBatchCompletableSourceInterface` get `completeBatchExcept()`
+ * instead if the target rejected records of the batch
+ * (`ReportsRejectedRecordsInterface`), with the positions of these records
+ * in the batch.
  *
  * If an exception ends a task, the target and then the source get `fail()` if
  * they implement `FailureAwareInterface` and did not commit yet, before the
@@ -158,6 +163,14 @@ class DataTransferProcessor implements TransferProcessorInterface
      * @var array<string, iterable<mixed>>
      */
     protected array $queue = [];
+
+    /**
+     * Positions in the current batch of the records the target rejected
+     * (`ReportsRejectedRecordsInterface`)
+     *
+     * @var list<int<0, max>>
+     */
+    private array $rejectedPositions = [];
 
     public function __construct(
         protected readonly int $batchSize = self::DEFAULT_BATCH_SIZE,
@@ -375,8 +388,9 @@ class DataTransferProcessor implements TransferProcessorInterface
             }
             $batch[] = $record;
             if (\count($batch) >= $this->batchSize) {
+                $this->rejectedPositions = [];
                 $this->processBatch($batch, ++$batchNumber, $task, $key, $target, $result);
-                $batchCompletableSource?->completeBatch(\count($batch), $result);
+                $this->completeSourceBatch($batchCompletableSource, \count($batch), $result);
                 $recordCount += \count($batch);
                 $batch = [];
                 if ($useCheckpoint) {
@@ -385,8 +399,9 @@ class DataTransferProcessor implements TransferProcessorInterface
             }
         }
         if ($batch !== []) {
+            $this->rejectedPositions = [];
             $this->processBatch($batch, ++$batchNumber, $task, $key, $target, $result);
-            $batchCompletableSource?->completeBatch(\count($batch), $result);
+            $this->completeSourceBatch($batchCompletableSource, \count($batch), $result);
             $recordCount += \count($batch);
             if ($useCheckpoint) {
                 $this->saveCheckpoint($key, $batchNumber, $checkpoint->recordsProcessed + $recordCount, $target, $resumableSource);
@@ -407,6 +422,25 @@ class DataTransferProcessor implements TransferProcessorInterface
         $sourceCommitted = true;
 
         return [$key, $context, $recordCount];
+    }
+
+    /**
+     * Tells the source that a batch was written: `completeBatchExcept()` with
+     * the positions of the records the target rejected, if there are any and
+     * the source implements `PartialBatchCompletableSourceInterface`,
+     * `completeBatch()` otherwise.
+     */
+    protected function completeSourceBatch(
+        ?BatchCompletableSourceInterface $source,
+        int $recordCount,
+        ResultInterface $result
+    ): void {
+        if ($source instanceof PartialBatchCompletableSourceInterface && $this->rejectedPositions !== []) {
+            $source->completeBatchExcept($recordCount, $this->rejectedPositions, $result);
+
+            return;
+        }
+        $source?->completeBatch($recordCount, $result);
     }
 
     /**
@@ -455,10 +489,10 @@ class DataTransferProcessor implements TransferProcessorInterface
         $reportsRejected = $target instanceof ReportsRejectedRecordsInterface ? $target : null;
         /** @var list<array{array<mixed>, array<mixed>, array<mixed>|object}> $written source, pre-processed and persisted record */
         $written = [];
-        /** @var list<array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record */
+        /** @var array<int<0, max>, array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record, by position in the batch */
         $accepted = [];
 
-        foreach ($batch as $record) {
+        foreach ($batch as $position => $record) {
             $statistics->countRead();
             $sourceRecord = $record;
             if (\is_array($record)) {
@@ -502,11 +536,12 @@ class DataTransferProcessor implements TransferProcessorInterface
                 if ($batchAware) {
                     // Counted, mapped and collected after `flushBatch()`,
                     // when the target knows whether it wrote the record.
-                    $accepted[] = [$sourceRecord, $processedRecord, $convertedRecord];
+                    $accepted[$position] = [$sourceRecord, $processedRecord, $convertedRecord];
                     continue;
                 }
                 if ($reportsRejected->isRejected($convertedRecord)) {
                     $statistics->countSkipped();
+                    $this->rejectedPositions[] = $position;
                     continue;
                 }
             }
@@ -543,8 +578,10 @@ class DataTransferProcessor implements TransferProcessorInterface
      * Counts the records of a batch that a batch aware target accepted in
      * `persist()`, after `flushBatch()`: records the target rejected are
      * counted as skipped, the others as persisted and collected in the result.
+     * The positions of the rejected records are passed to the source in
+     * `completeSourceBatch()`.
      *
-     * @param list<array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record
+     * @param array<int<0, max>, array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record, by position in the batch
      * @return list<array{array<mixed>, array<mixed>, array<mixed>|object}> the written records to map
      */
     protected function countAcceptedRecords(
@@ -555,9 +592,10 @@ class DataTransferProcessor implements TransferProcessorInterface
     ): array {
         $statistics = $result->getStatistics();
         $written = [];
-        foreach ($accepted as [$sourceRecord, $processedRecord, $persistedRecord]) {
+        foreach ($accepted as $position => [$sourceRecord, $processedRecord, $persistedRecord]) {
             if ($target->isRejected($persistedRecord)) {
                 $statistics->countSkipped();
+                $this->rejectedPositions[] = $position;
                 continue;
             }
             $statistics->countPersisted();
