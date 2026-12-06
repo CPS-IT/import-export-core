@@ -38,7 +38,12 @@ failed ([#218](https://github.com/CPS-IT/import-export-core/issues/218)), and
 fixed [#226](https://github.com/CPS-IT/import-export-core/issues/226): the lookup
 pre-processors bind values by column type. See [UPGRADE.md](UPGRADE.md).
 
-## 0.11.0: components moved from the extension
+0.11.0 (2026-12-06) added the second part of the structured lookup
+([#139](https://github.com/CPS-IT/import-export-core/issues/139)): operators, OR groups and relative dates in
+`processor.lookup@1`, `in` with `keepOrder`, value prefixes, free target
+fields, lists of rows and `onMissing: remove`.
+
+## 0.12.0: components moved from the extension
 
 Components of t3import_export that need no TYPO3 move into the core. The
 extension keeps deprecated adapters and adds the TYPO3-specific parts (FAL,
@@ -48,7 +53,7 @@ TYPO3 database connections) by implementing core interfaces.
 |-------|------|
 | [#137](https://github.com/CPS-IT/import-export-core/issues/137) | `ArrayToXMLStream`, `DataTargetFileStream`, `DataTargetXMLStream` and `FileInfo` |
 | [#138](https://github.com/CPS-IT/import-export-core/issues/138) | DBAL initializers (delete, insert, truncate, update) with structured conditions |
-| [#139](https://github.com/CPS-IT/import-export-core/issues/139) | Structured lookup pre-processor (replaces `LookUpDB` and `SetL10nParent` of the extension); a first part (`processor.lookup@1`) is in 0.9.0; the second part adds operators, OR groups, relative dates, `in` with `keepOrder`, value prefixes, free target fields, `onMissing: remove` and lists of rows |
+| [#139](https://github.com/CPS-IT/import-export-core/issues/139) | Structured lookup pre-processor (replaces `LookUpDB` and `SetL10nParent` of the extension); a first part (`processor.lookup@1`) is in 0.9.0; the second part in 0.11.0 adds operators, OR groups, relative dates, `in` with `keepOrder`, value prefixes, free target fields, `onMissing: remove` and lists of rows |
 | [#140](https://github.com/CPS-IT/import-export-core/issues/140) | File storage interface; `MoveFile` and `WriteFile` |
 
 New components get identifiers and schemas as described for 0.8.0.

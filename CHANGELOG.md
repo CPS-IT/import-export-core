@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.11.0 - 2026-12-06
+
+This release has no breaking changes.
+
+### Added
+
+* `processor.lookup@1`: `match` entries as map with `prefix`, `op` (`<>`,
+  `<`, `<=`, `>`, `>=`, `like`, `notLike`, `in`, `notIn`) and `keepOrder`;
+  `filter` with OR groups and dates relative to the current time;
+  `timezone`; `columns` items `{column, field}`, also several for one
+  column; `multiple` for a list of rows; `onMissing: remove` ([#139](https://github.com/CPS-IT/import-export-core/issues/139))
+* `source.database@1`: the operators `like` and `notLike` in `filter` ([#139](https://github.com/CPS-IT/import-export-core/issues/139))
+
 ## 0.10.0 - 2026-12-06
 
 Changes that may need action are described in
