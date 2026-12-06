@@ -34,9 +34,10 @@ idMap:
   fields.
 
 Only records that the target wrote get a mapping: records that a filter
-rejects, that a disabled target skips, or for which `persist()` returns
-`false` get none, so `UnchangedRecordFilter` passes them again in the next
-run.
+rejects, that a disabled target skips, for which `persist()` returns
+`false`, or that the target reports as rejected
+(`ReportsRejectedRecordsInterface`, e.g. after `flushBatch()`) get none,
+so `UnchangedRecordFilter` passes them again in the next run.
 
 A source record without a value in `sourceIdField` raises an
 `UnexpectedValueException`. With a batch aware target, the mappings of a

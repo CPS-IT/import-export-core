@@ -274,7 +274,10 @@ processor reads only as many as it needs for the current batch).
   records for a checkpoint get no `completeBatch()`.
   `completeBatch()` assumes one record per claimed item, returned in the
   order of `$claimed`; a subclass that returns records differently has to
-  override it.
+  override it. Items of records that were skipped are marked as finished
+  as well, also those of records the target did not write (`persist()`
+  returned `false`, or the target rejected them with
+  `ReportsRejectedRecordsInterface`): they are not read again.
 * After the task (`complete()`), all remaining claimed items are marked as
   finished.
 * If the task fails (`fail()`), the items that were read and not finished

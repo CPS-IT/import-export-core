@@ -22,7 +22,9 @@ namespace CPSIT\ImportExportCore\Persistence;
  *
  * The processor asks after the record was written: for batch aware targets
  * after `flushBatch()`, for other targets right after `persist()`. It does not
- * ask for records for which `persist()` returned `false`. With a
+ * ask for records for which `persist()` returned `false`, nor for records that
+ * a target implementing `ReportsRejectedRecordsInterface` reports as rejected,
+ * e.g. records a batch aware target could not write in `flushBatch()`. With a
  * batch aware target, a record cannot reference another record of the same
  * batch through the ID map; use a batch size of 1 or a second task for such
  * references (e.g. the parent page in a page tree).

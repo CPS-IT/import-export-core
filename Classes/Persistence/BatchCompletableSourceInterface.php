@@ -26,8 +26,9 @@ use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
  * `BatchProcessed`, and before the checkpoint is saved. `$recordCount` is the
  * number of records of the batch: the next `$recordCount` records that
  * `getRecords()` returned in this run and that were not part of an earlier
- * batch, including records skipped by a filter, by a disabled target or
- * because `persist()` returned `false`.
+ * batch, including records skipped by a filter, by a disabled target,
+ * because `persist()` returned `false` or because the target rejected them
+ * (`ReportsRejectedRecordsInterface`).
  *
  * To keep this count exact, it is called only if all of the following hold:
  *

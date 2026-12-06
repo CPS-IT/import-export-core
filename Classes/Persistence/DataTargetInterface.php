@@ -30,7 +30,9 @@ interface DataTargetInterface extends ComponentInterface
      * skipped instead of persisted, does not collect it in the result and
      * records no ID mapping for it. Any other return value, including `true`
      * and `null` (or no return value), means that the record was written or
-     * will be written, e.g. on `flushBatch()` or `persistAll()`.
+     * will be written, e.g. on `flushBatch()` or `persistAll()`. A target
+     * that finds out only later, e.g. in `flushBatch()`, that it did not
+     * write a record reports it with `ReportsRejectedRecordsInterface`.
      *
      * @param array<mixed>|object $object Record to persist. Either an array or an object, depending on the target.
      * @param array<string, mixed> $configuration Configuration array.

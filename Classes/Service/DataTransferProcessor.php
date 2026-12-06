@@ -41,6 +41,7 @@ use CPSIT\ImportExportCore\Persistence\EmptyRunAwareInterface;
 use CPSIT\ImportExportCore\Persistence\FailureAwareInterface;
 use CPSIT\ImportExportCore\Persistence\IdentifyingTargetInterface;
 use CPSIT\ImportExportCore\Persistence\NonResumableSourceInterface;
+use CPSIT\ImportExportCore\Persistence\ReportsRejectedRecordsInterface;
 use CPSIT\ImportExportCore\Persistence\ResumableSourceInterface;
 use CPSIT\ImportExportCore\Pipeline\Legacy\LegacyAdapterInterface;
 use CPSIT\ImportExportCore\Pipeline\ProcessedRecordFilterInterface;
@@ -89,9 +90,15 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * Filters run first, on the record as read from the source; records they do
  * not accept are skipped. Filters implementing `ProcessedRecordFilterInterface`
  * run after the pre-processors instead. A record is counted as persisted
- * only if the target wrote it: if `persist()` returns `false`, or a
- * `DisableableInterface` target is disabled for the record, it is counted as
- * skipped, is not collected in the result and gets no ID mapping.
+ * only if the target wrote it: if `persist()` returns `false`, a
+ * `DisableableInterface` target is disabled for the record, or a
+ * `ReportsRejectedRecordsInterface` target rejects it, it is counted as
+ * skipped, is not collected in the result and gets no ID mapping. Targets
+ * implementing `ReportsRejectedRecordsInterface` are asked after
+ * `flushBatch()` if they are batch aware, right after `persist()` otherwise;
+ * the records of a batch that such a batch aware target accepted are counted
+ * and collected only after `flushBatch()`; if `flushBatch()` throws, they
+ * are counted neither as persisted nor as skipped.
  *
  * If the task has ID map settings, the target must implement
  * `IdentifyingTargetInterface`: after the records were written (after
@@ -445,8 +452,11 @@ class DataTransferProcessor implements TransferProcessorInterface
 
         $recordsToMap = $idMapSettings->isEnabled() && $target instanceof IdentifyingTargetInterface;
         $batchAware = $target instanceof BatchAwareInterface;
+        $reportsRejected = $target instanceof ReportsRejectedRecordsInterface ? $target : null;
         /** @var list<array{array<mixed>, array<mixed>, array<mixed>|object}> $written source, pre-processed and persisted record */
         $written = [];
+        /** @var list<array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record */
+        $accepted = [];
 
         foreach ($batch as $record) {
             $statistics->countRead();
@@ -487,9 +497,21 @@ class DataTransferProcessor implements TransferProcessorInterface
                 $statistics->countSkipped();
                 continue;
             }
+            $processedRecord = \is_array($record) ? $record : $sourceRecord;
+            if ($reportsRejected !== null) {
+                if ($batchAware) {
+                    // Counted, mapped and collected after `flushBatch()`,
+                    // when the target knows whether it wrote the record.
+                    $accepted[] = [$sourceRecord, $processedRecord, $convertedRecord];
+                    continue;
+                }
+                if ($reportsRejected->isRejected($convertedRecord)) {
+                    $statistics->countSkipped();
+                    continue;
+                }
+            }
             $statistics->countPersisted();
-            if ($recordsToMap && \is_array($sourceRecord) && (\is_array($convertedRecord) || \is_object($convertedRecord))) {
-                $processedRecord = \is_array($record) ? $record : $sourceRecord;
+            if ($recordsToMap && $this->canBeMapped($sourceRecord, $processedRecord, $convertedRecord)) {
                 if ($batchAware) {
                     $written[] = [$sourceRecord, $processedRecord, $convertedRecord];
                 } else {
@@ -503,6 +525,9 @@ class DataTransferProcessor implements TransferProcessorInterface
 
         if ($target instanceof BatchAwareInterface) {
             $target->flushBatch($result);
+            if ($reportsRejected !== null) {
+                $written = $this->countAcceptedRecords($accepted, $reportsRejected, $recordsToMap, $result);
+            }
             if ($target instanceof IdentifyingTargetInterface) {
                 foreach ($written as [$sourceRecord, $processedRecord, $persistedRecord]) {
                     $this->recordMapping($sourceRecord, $processedRecord, $persistedRecord, $target, $idMapSettings, $key);
@@ -512,6 +537,53 @@ class DataTransferProcessor implements TransferProcessorInterface
         $statistics->countBatch();
         $this->gatherSourceAndTargetMessages($task, $result);
         $this->eventDispatcher->dispatch(new BatchProcessed($task, $key, $batchNumber, \count($batch), $result));
+    }
+
+    /**
+     * Counts the records of a batch that a batch aware target accepted in
+     * `persist()`, after `flushBatch()`: records the target rejected are
+     * counted as skipped, the others as persisted and collected in the result.
+     *
+     * @param list<array{mixed, mixed, array<mixed>|object}> $accepted source, pre-processed and persisted record
+     * @return list<array{array<mixed>, array<mixed>, array<mixed>|object}> the written records to map
+     */
+    protected function countAcceptedRecords(
+        array $accepted,
+        ReportsRejectedRecordsInterface $target,
+        bool $recordsToMap,
+        ResultInterface $result
+    ): array {
+        $statistics = $result->getStatistics();
+        $written = [];
+        foreach ($accepted as [$sourceRecord, $processedRecord, $persistedRecord]) {
+            if ($target->isRejected($persistedRecord)) {
+                $statistics->countSkipped();
+                continue;
+            }
+            $statistics->countPersisted();
+            if ($recordsToMap && $this->canBeMapped($sourceRecord, $processedRecord, $persistedRecord)) {
+                $written[] = [$sourceRecord, $processedRecord, $persistedRecord];
+            }
+            if ($this->collectRecords) {
+                $result->add($persistedRecord);
+            }
+        }
+
+        return $written;
+    }
+
+    /**
+     * Whether a written record can get an ID mapping: the source record and
+     * the pre-processed record are arrays.
+     *
+     * @phpstan-assert-if-true array<mixed> $sourceRecord
+     * @phpstan-assert-if-true array<mixed> $processedRecord
+     * @phpstan-assert-if-true array<mixed>|object $persistedRecord
+     */
+    protected function canBeMapped(mixed $sourceRecord, mixed $processedRecord, mixed $persistedRecord): bool
+    {
+        return \is_array($sourceRecord) && \is_array($processedRecord)
+            && (\is_array($persistedRecord) || \is_object($persistedRecord));
     }
 
     /**
