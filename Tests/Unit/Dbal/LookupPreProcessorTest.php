@@ -26,6 +26,7 @@ use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\InMemoryTarget;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 
 class LookupPreProcessorTest extends TestCase
@@ -143,6 +144,10 @@ class LookupPreProcessorTest extends TestCase
         self::assertSame(['value' => $value, 'title' => $title], $subject->process(['value' => $value]));
     }
 
+    // PHPUnit lowers error_reporting while its error handler is active, so
+    // Conditions::columnTypes() would pass the warning of the schema manager
+    // for the column without type on to it instead of treating it as failure
+    #[WithoutErrorHandler]
     public function testMatchesNegativeIntegerStringAsString(): void
     {
         // A column without type affinity compares a string and an integer as different values

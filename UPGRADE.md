@@ -45,6 +45,26 @@ positions. A subclass of `DataTransferProcessor` that reimplements
 `processBatch()` or `countAcceptedRecords()` without calling the parent
 collects no positions; its sources get `completeBatch()` as before.
 
+### `processor.lookup@1`, `processor.relation-list@1`: values follow the column type
+
+Issue: [#226](https://github.com/CPS-IT/import-export-core/issues/226)
+
+**Affects**: configurations of `processor.lookup@1` and
+`processor.relation-list@1` that compare a string, text, enum, binary or
+blob column with values of digits, on MySQL or MariaDB.
+
+**Change**: the condition values are passed with the type of their column,
+read from the database schema. For a string, text, enum, binary or blob
+column, a value such as `'42'` or `42` is passed as string, so it matches
+`'42'` only, no longer `'042'` or `' 42'`. For an integer column, a string of digits without leading
+zeros is passed as integer, as before. If the schema cannot be read (e.g. for
+`schema.table` on MySQL, MariaDB or SQLite), the previous rule applies and
+the pre-processor reports a notice (1794700043 or 1794700044).
+
+**Migration**: none, unless a lookup relied on the numeric comparison of a
+string column; then store the values in the same form, or compare with an
+integer column.
+
 ## 0.8.3
 
 ### `DataTargetCSV`: values that cannot be encoded throw a `PersistenceException`

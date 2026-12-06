@@ -20,6 +20,7 @@ use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\LoggingInterface;
 use CPSIT\ImportExportCore\LoggingTrait;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
@@ -43,6 +44,18 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
 
     public const string ON_MISSING_KEEP = 'keep';
     public const string ON_MISSING_FAIL = 'fail';
+
+    /**
+     * Message ID: the types of the columns of the table cannot be read (or it
+     * has no integer or string columns), so values are passed by the rule for
+     * columns of unknown type. Reported once per connection and table.
+     */
+    public const int NOTICE_COLUMN_TYPES_UNKNOWN = 1794700043;
+
+    /**
+     * @var array<string, array<string, Conditions::COLUMN_*>> types of the columns by connection and table
+     */
+    private array $columnTypes = [];
 
     public function __construct(private readonly ConnectionProviderInterface $connectionProvider)
     {
@@ -146,7 +159,7 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
         $query = Queries::builder($connection)
             ->select(...array_map(static fn (string $column): string => Identifier::quote($connection, $column), $columns))
             ->from(Identifier::quote($connection, (string)$configuration['table']));
-        Conditions::apply($query, $connection, $conditions);
+        Conditions::apply($query, $connection, $conditions, $this->columnTypes($connectionName, (string)$configuration['table']));
         /** @var array<string, string> $orderBy */
         $orderBy = $configuration['orderBy'] ?? [];
         foreach ($orderBy as $column => $direction) {
@@ -228,5 +241,32 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
         }
 
         return true;
+    }
+
+    /**
+     * The types of the columns of the table, read once per connection and table
+     *
+     * @return array<string, Conditions::COLUMN_*>
+     */
+    private function columnTypes(string $connectionName, string $table): array
+    {
+        $key = $connectionName . "\0" . $table;
+        if (!isset($this->columnTypes[$key])) {
+            $this->columnTypes[$key] = Conditions::columnTypes($this->connectionProvider->getConnection($connectionName), $table);
+            if ($this->columnTypes[$key] === []) {
+                $this->logMessage(
+                    'Column types unknown',
+                    \sprintf(
+                        'The types of the columns of table "%s" (connection "%s") cannot be read, or the table has no integer or string columns. Values are passed by the rule for columns of unknown type.',
+                        $table,
+                        $connectionName
+                    ),
+                    Message::SEVERITY_NOTICE,
+                    self::NOTICE_COLUMN_TYPES_UNKNOWN
+                );
+            }
+        }
+
+        return $this->columnTypes[$key];
     }
 }

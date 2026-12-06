@@ -17,9 +17,31 @@ WHERE <localField> = <ID of the record> [AND <where conditions>]
 ORDER BY <sortField>, <foreignField>
 ```
 
-The ID of the record is taken from `idField`. An ID of digits only, without
-leading zeros and within the PHP integer range, is passed as integer, other
-IDs, such as `'007'` or `'-5'`, as string. The related IDs are strings. They
+The ID of the record is taken from `idField`. The ID and the values of
+`where` are passed with the type of their column. The pre-processor reads the
+column types of `table` once from the database schema (per pre-processor
+instance):
+
+* Integer column: a string of digits only, without leading zeros and within
+  the PHP integer range is passed as integer. Other strings, such as `'007'`
+  or `'-5'`, are passed as string; the database converts them or reports an
+  error.
+* String, text, enum, binary or blob column: an integer is passed as
+  string. So the ID `42`
+  matches `'42'` only, not `'042'`, also on MySQL and MariaDB, and an index on
+  the column can be used.
+* Columns of other types, or if the schema cannot be read: an ID of digits
+  only, without leading zeros and within the PHP integer range, is passed as
+  integer, other IDs as string; values of `where` are passed as they are.
+
+The schema cannot be read, for example, without the privileges to read it,
+for a table with a column the schema manager does not know (e.g. with SQLite
+a column declared without type), and for a table given as `schema.table` on
+MySQL, MariaDB and SQLite (the type binding applies to PostgreSQL only
+there). Then the pre-processor reports notice 1794700044 once per connection
+and table, and uses the rule for columns of unknown type for all columns.
+
+The related IDs are strings. They
 are written to `targetField` as a list, or, with `separator`, as a string
 joined with `separator`. A record without ID (missing field, `null`, `''` or
 a value that is not scalar) gets an empty list, or `''` with `separator`. An
@@ -53,11 +75,11 @@ them to the target IDs.
 - `table` (string, required): Relation table, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
 - `targetField` (string, required): Field that receives the IDs. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
-- `idField` (string, default `uid`): Field of the record holding its ID. Letters, digits and `_`, not starting with a digit.
+- `idField` (string, default `uid`): Field of the record holding its ID. The ID is passed with the type of `localField`, read once from the database schema: for an integer column, an ID of digits only, without leading zeros and within the PHP integer range, as integer, other IDs (e.g. `'007'` or `'-5'`) as string; for a string, text, enum, binary or blob column as string. For columns of other types, or if the schema cannot be read (e.g. for `schema.table` on MySQL, MariaDB or SQLite), an ID of digits only, without leading zeros and within the PHP integer range, is passed as integer, other IDs as string. Letters, digits and `_`, not starting with a digit.
 - `localField` (string, default `uid_local`): Column of the relation table referring to the record. Letters, digits and `_`, not starting with a digit.
 - `foreignField` (string, default `uid_foreign`): Column of the relation table with the related ID. Letters, digits and `_`, not starting with a digit.
 - `sortField` (string, default `sorting`): Column for the order of the IDs; `''` for none. The IDs are also sorted by `foreignField`. Letters, digits and `_`, not starting with a digit.
-- `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. A condition on `localField` (in any letter case) is not allowed, since `localField` is compared with the ID of the record.
+- `where` (map): Further conditions on the relation table, combined with AND: a scalar value means `=`, `null` means `IS NULL`, a non-empty list of integers or strings means `IN (...)`. Strings and integers, also in lists, are passed with the type of the column: for an integer column, a string of digits only, without leading zeros and within the PHP integer range, as integer; for a string, text, enum, binary or blob column, an integer as string; otherwise as they are. A condition on `localField` (in any letter case) is not allowed, since `localField` is compared with the ID of the record.
 - `separator` (string, not empty): If set, the IDs are joined to a string; otherwise the field receives a list.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
@@ -75,6 +97,7 @@ created.
 | Code | Type | When |
 |---|---|---|
 | 1451659793 | `InvalidConfigurationException` | The configuration is not valid, e.g. `where` has a condition on `localField`. Thrown when the task is created. |
+| 1794700044 | Notice | The types of the columns of `table` cannot be read, or the table has no integer or string columns. Values are passed by the rule for columns of unknown type. Reported once per connection and table. |
 
 To restrict the rows by the record, use `idField` and `localField`. To
 filter by another column, add a condition on that column to `where`. Before
