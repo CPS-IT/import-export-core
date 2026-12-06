@@ -364,6 +364,108 @@ class QueueSourceAndTargetTest extends TestCase
     }
 
     /**
+     * Positions count among the items of the batch, after the items finished
+     * by earlier batches; `complete()` leaves the failed items as they are.
+     */
+    public function testCompleteBatchExceptFailsItemsAtRejectedPositions(): void
+    {
+        for ($id = 1; $id <= 5; ++$id) {
+            $this->repository->enqueue('news', ['id' => $id]);
+        }
+        $repository = self::recordingRepository($this->repository);
+        $subject = new DataSourceQueue($repository);
+        $records = $subject->getRecords(['identifier' => 'news', 'limit' => 5]);
+        self::assertInstanceOf(\Generator::class, $records);
+        $records->current();
+        $records->next();
+
+        $subject->completeBatch(2, new TaskResult());
+        $records->next();
+        $records->next();
+        $records->next();
+        $subject->completeBatchExcept(3, [0, 2], new TaskResult());
+        $subject->complete(new TaskResult());
+
+        self::assertSame(['complete:1', 'complete:2', 'fail:3', 'complete:4', 'fail:5'], $repository->log);
+        self::assertSame(3, $this->repository->count('news', QueueItemStatus::Finished));
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(0, $this->repository->count('news', QueueItemStatus::Processing));
+    }
+
+    /**
+     * Items not read yet are not part of the batch: they are released by
+     * `fail()`, not failed by `completeBatchExcept()`.
+     */
+    public function testCompleteBatchExceptSkipsItemsNotReadYet(): void
+    {
+        for ($id = 1; $id <= 3; ++$id) {
+            $this->repository->enqueue('news', ['id' => $id]);
+        }
+        $subject = new DataSourceQueue($this->repository);
+        $records = $subject->getRecords(['identifier' => 'news', 'limit' => 3]);
+        self::assertInstanceOf(\Generator::class, $records);
+        $records->current();
+
+        $subject->completeBatchExcept(2, [0, 1], new TaskResult());
+        $subject->fail(new \RuntimeException('Task failed'));
+
+        self::assertSame(1, $this->repository->count('news', QueueItemStatus::Failed));
+        self::assertSame(2, $this->repository->count('news', QueueItemStatus::New));
+    }
+
+    /**
+     * Records the IDs of the items passed to `complete()` and `fail()` and
+     * delegates to the given repository.
+     *
+     * @return QueueRepositoryInterface&object{log: list<string>}
+     */
+    private static function recordingRepository(QueueRepositoryInterface $repository): QueueRepositoryInterface
+    {
+        return new class($repository) implements QueueRepositoryInterface {
+            /**
+             * @var list<string>
+             */
+            public array $log = [];
+
+            public function __construct(private readonly QueueRepositoryInterface $repository)
+            {
+            }
+
+            public function enqueue(string $queue, array $data, bool $requeue = false): bool
+            {
+                return $this->repository->enqueue($queue, $data, $requeue);
+            }
+
+            public function claim(string $queue, int $limit): array
+            {
+                return $this->repository->claim($queue, $limit);
+            }
+
+            public function complete(QueueItem $item): void
+            {
+                $this->log[] = 'complete:' . (string)$item->data['id'];
+                $this->repository->complete($item);
+            }
+
+            public function fail(QueueItem $item): void
+            {
+                $this->log[] = 'fail:' . (string)$item->data['id'];
+                $this->repository->fail($item);
+            }
+
+            public function release(string $queue): int
+            {
+                return $this->repository->release($queue);
+            }
+
+            public function count(string $queue, QueueItemStatus $status): int
+            {
+                return $this->repository->count($queue, $status);
+            }
+        };
+    }
+
+    /**
      * Records read in advance (`buildQueue()`) all count as read: they are
      * marked as failed if the task fails, not released.
      */

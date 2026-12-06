@@ -40,6 +40,10 @@ use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
  *   that is not resumable reads records of the earlier run again and drops
  *   them before the first batch).
  *
+ * Sources implementing `PartialBatchCompletableSourceInterface` get
+ * `completeBatchExcept()` instead for batches with records the target
+ * rejected.
+ *
  * If a batch fails, including the ID mappings after `flushBatch()`, it is
  * not called for that batch. `CompletableSourceInterface::complete()` is
  * still called once after `persistAll()`.

@@ -30,10 +30,11 @@ namespace CPSIT\ImportExportCore\Persistence;
  * Whether a rejected record is written again in a later run depends on the
  * source: with a source that returns all records in each run, ID map settings
  * and `UnchangedRecordFilter`, the record has no ID mapping and is passed
- * again. Queue sources such as `DataSourceQueue` mark the item of a rejected
- * record as finished, like that of any other record of a completed batch, so
- * it is not read again; the same applies to sources with their own change
- * tracking.
+ * again. With a batch aware target, sources implementing
+ * `PartialBatchCompletableSourceInterface` get the positions of the rejected
+ * records of each batch: `DataSourceQueue` marks their items as failed, so
+ * they can be enqueued again with `requeue`. Sources with their own change
+ * tracking decide themselves.
  *
  * For batch aware targets, the processor counts the records of a batch that
  * `persist()` accepted and collects them in the result only after

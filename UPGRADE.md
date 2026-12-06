@@ -13,6 +13,38 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
+## Unreleased
+
+### `DataSourceQueue`: items of rejected records are marked as failed
+
+Issue: [#218](https://github.com/CPS-IT/import-export-core/issues/218)
+
+**Affects**: tasks with `source.queue@1` and a batch aware target that
+implements `ReportsRejectedRecordsInterface`; subclasses of
+`DataSourceQueue` that override `completeBatch()`. Unchanged: runs with
+records read in advance (`buildQueue()`) or passed with `withQueue()`, and
+targets that are not batch aware. They get no batch completion, and the
+items of rejected records are still finished by `complete()`.
+
+**Change**: the items of records that the target rejected after
+`flushBatch()` are marked as failed instead of finished. `DataSourceQueue`
+implements the new `PartialBatchCompletableSourceInterface`:
+`DataTransferProcessor` calls `completeBatchExcept()` with the positions of
+the rejected records in the batch instead of `completeBatch()` for such
+batches. Items of records skipped by a filter, by a disabled target or
+because `persist()` returned `false` (e.g. duplicates in a queue-to-queue
+task) are still marked as finished. Other implementations of
+`BatchCompletableSourceInterface` still get `completeBatch()`.
+
+**Migration**: to process the failed items again, enqueue their records
+again with `$requeue = true`, as for the items of a failed task. A subclass
+of `DataSourceQueue` that overrides `completeBatch()` because it returns
+records differently overrides `completeBatchExcept()` as well; the
+`completeBatch()` of `DataSourceQueue` calls `completeBatchExcept()` with no
+positions. A subclass of `DataTransferProcessor` that reimplements
+`processBatch()` or `countAcceptedRecords()` without calling the parent
+collects no positions; its sources get `completeBatch()` as before.
+
 ## 0.8.3
 
 ### `DataTargetCSV`: values that cannot be encoded throw a `PersistenceException`
