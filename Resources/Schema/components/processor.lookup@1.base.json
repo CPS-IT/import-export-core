@@ -20,7 +20,7 @@
         "match": {
             "type": "object",
             "minProperties": 1,
-            "description": "Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). A string holding an integer without leading zeros (e.g. `'42'`, not `'007'`) is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.",
+            "description": "Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). A string of digits only, without leading zeros and within the PHP integer range (e.g. `'42'`, not `'007'` or `'-5'`), is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.",
             "propertyNames": {
                 "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
             },

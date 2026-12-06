@@ -71,6 +71,16 @@ final class Conditions
         }
     }
 
+    /**
+     * The value as integer if it consists of digits without leading zeros and
+     * is within the integer range, otherwise the value unchanged, e.g. `'42'`
+     * becomes `42`, while `'007'`, `'-5'` and `'99999999999999999999'` stay strings
+     */
+    public static function integerOrString(string $value): int|string
+    {
+        return ctype_digit($value) && (string)(int)$value === $value ? (int)$value : $value;
+    }
+
     public static function type(mixed $value): ParameterType
     {
         return match (true) {

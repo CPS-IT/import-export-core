@@ -103,9 +103,7 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
             ->from(Identifier::quote($connection, (string)$configuration['table']));
         /** @var array<string, mixed> $where */
         $where = $configuration['where'] ?? [];
-        // Only digits without leading zeros, within the integer range, are bound as integer
-        $localId = ctype_digit($id) && (string)(int)$id === $id ? (int)$id : $id;
-        Conditions::apply($query, $connection, [(string)($configuration['localField'] ?? 'uid_local') => $localId] + $where);
+        Conditions::apply($query, $connection, [(string)($configuration['localField'] ?? 'uid_local') => Conditions::integerOrString($id)] + $where);
         $sortField = (string)($configuration['sortField'] ?? 'sorting');
         if ($sortField !== '') {
             $query->orderBy(Identifier::quote($connection, $sortField));
