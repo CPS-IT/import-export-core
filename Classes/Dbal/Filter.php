@@ -75,8 +75,8 @@ final class Filter
      * `$now`, in its time zone. With the types of the columns of `$table`
      * (see `Conditions::columnTypes()`), the values of comparisons on that
      * table are converted to the type of their column first (see
-     * `Conditions::forColumnType()`); values within `exists` and `notExists`
-     * are passed as they are.
+     * `Conditions::forColumnType()`); patterns of `like` and `notLike`, and
+     * values within `exists` and `notExists`, are passed as they are.
      *
      * @param array<mixed> $condition as checked by isValid()
      * @param array<string, Conditions::COLUMN_*> $columnTypes by lower-case column name
@@ -116,7 +116,9 @@ final class Filter
         if (\is_array($value) && \array_key_exists('date', $value)) {
             $value = self::date($value, $now);
         }
-        $value = Conditions::forColumnType($value, $columnTypes[strtolower($column)] ?? null);
+        if ($operator !== 'like' && $operator !== 'notLike') {
+            $value = Conditions::forColumnType($value, $columnTypes[strtolower($column)] ?? null);
+        }
 
         return match ($operator) {
             'isNull' => $field . ' IS NULL',

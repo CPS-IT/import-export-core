@@ -355,6 +355,8 @@ class LookupPreProcessorConditionsTest extends TestCase
         yield 'nested array' => [[1, [2]]];
         yield 'float item' => [[1, 1.5]];
         yield 'empty string' => [''];
+        yield 'boolean' => [true];
+        yield 'float' => [1.5];
         yield 'no row' => [[98, 99]];
     }
 
@@ -443,6 +445,97 @@ class LookupPreProcessorConditionsTest extends TestCase
         ], $result->toArray());
     }
 
+    public function testUsesValueAndPrefixUnescapedAsLikePattern(): void
+    {
+        $connection = $this->connections->getConnection('legacy');
+        $connection->executeStatement('CREATE TABLE codes (uid INTEGER, code TEXT)');
+        foreach ([[1, 'news_1'], [2, 'newsA1'], [3, 'news_12'], [4, '50%']] as [$uid, $code]) {
+            Queries::insert($connection, 'codes', ['uid' => $uid, 'code' => $code]);
+        }
+        $configuration = ['table' => 'codes', 'columns' => ['uid'], 'multiple' => ['field' => 'rows'], 'orderBy' => ['uid' => 'asc']];
+        $prefixed = $this->createSubject(['match' => ['code' => ['field' => 'value', 'prefix' => 'news_', 'op' => 'like']]] + $configuration);
+        $plain = $this->createSubject(['match' => ['code' => ['field' => 'value', 'op' => 'like']]] + $configuration);
+
+        // "_" of the prefix matches any character
+        self::assertSame([['uid' => 1], ['uid' => 2]], $prefixed->process(['value' => 1])['rows']);
+        self::assertSame([['uid' => 1], ['uid' => 2], ['uid' => 3]], $prefixed->process(['value' => '1%'])['rows']);
+        self::assertSame([['uid' => 4]], $plain->process(['value' => '5_%'])['rows']);
+    }
+
+    public function testNotInDoesNotMatchNull(): void
+    {
+        $connection = $this->connections->getConnection('legacy');
+        $connection->executeStatement('CREATE TABLE kinds (uid INTEGER, kind TEXT)');
+        foreach ([[1, 'a'], [2, null], [3, 'b']] as [$uid, $kind]) {
+            Queries::insert($connection, 'kinds', ['uid' => $uid, 'kind' => $kind]);
+        }
+        $subject = $this->createSubject([
+            'table' => 'kinds',
+            'match' => ['kind' => ['field' => 'kinds', 'op' => 'notIn']],
+            'columns' => ['uid'],
+            'multiple' => ['field' => 'rows'],
+        ]);
+
+        self::assertSame([['uid' => 3]], $subject->process(['kinds' => ['a']])['rows']);
+    }
+
+    public function testAppliesExistsOnARelatedTable(): void
+    {
+        $connection = $this->connections->getConnection('legacy');
+        // "group" is a reserved word and needs quoting
+        $connection->executeStatement('CREATE TABLE news_tag (news INTEGER, tag TEXT, "group" TEXT)');
+        foreach ([[1, 'harbour', 'a'], [3, 'harbour', 'b'], [6, 'festival', 'a']] as [$news, $tag, $group]) {
+            Queries::insert($connection, 'news_tag', ['news' => $news, 'tag' => $tag, 'group' => $group]);
+        }
+        $subject = $this->createSubject([
+            'match' => ['sys_language_uid' => 'language'],
+            'filter' => ['exists' => ['table' => 'news_tag', 'match' => ['news' => 'uid'], 'filter' => ['all' => [
+                ['field' => 'tag', 'op' => '=', 'value' => 'harbour'],
+                ['field' => 'group', 'op' => 'in', 'value' => ['a', 'c']],
+            ]]]],
+            'multiple' => ['field' => 'rows'],
+        ]);
+
+        self::assertSame([['title' => 'Visible']], $subject->process(['language' => 0])['rows']);
+    }
+
+    public function testKeepsOrderWithPrefixDuplicatesAndFilter(): void
+    {
+        $subject = $this->createSubject([
+            'match' => ['import_id' => ['field' => 'ids', 'prefix' => 'news_', 'op' => 'in', 'keepOrder' => true]],
+            'filter' => ['field' => 'title', 'op' => '<>', 'value' => 'Translation'],
+            'multiple' => ['field' => 'rows'],
+        ]);
+
+        self::assertSame([['title' => 'Running'], ['title' => 'Visible']], $subject->process(['ids' => ['6', 1, '6']])['rows']);
+    }
+
+    public function testWritesAColumnIntoSeveralFields(): void
+    {
+        $subject = $this->createSubject([
+            'match' => ['import_id' => ['field' => 'parent', 'prefix' => 'news_']],
+            'values' => ['sys_language_uid' => 0],
+            'columns' => ['title', ['column' => 'uid', 'field' => 'l10n_parent'], ['column' => 'uid', 'field' => 'l10n_source'], ['column' => 'TITLE', 'field' => 'label']],
+        ]);
+
+        self::assertSame(
+            ['parent' => 6, 'title' => 'Running', 'l10n_parent' => 6, 'l10n_source' => 6, 'label' => 'Running'],
+            $subject->process(['parent' => 6])
+        );
+    }
+
+    public function testRemovesAFieldOfColumnsWithTheNameOfAMatchField(): void
+    {
+        $subject = $this->createSubject([
+            'match' => ['uid' => 'parent'],
+            'columns' => [['column' => 'uid', 'field' => 'parent']],
+            'onMissing' => 'remove',
+        ]);
+
+        self::assertSame(['parent' => 2], $subject->process(['parent' => '2']));
+        self::assertSame(['title' => 'x'], $subject->process(['parent' => 99, 'title' => 'x']));
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */
@@ -471,7 +564,7 @@ class LookupPreProcessorConditionsTest extends TestCase
         yield 'column map with empty field' => [['columns' => [['column' => 'uid', 'field' => '']]] + $valid];
         yield 'column map with invalid column' => [['columns' => [['column' => 'a b', 'field' => 'a']]] + $valid];
         yield 'column map with field not a string' => [['columns' => [['column' => 'uid', 'field' => 1]]] + $valid];
-        yield 'column twice in map and name' => [['columns' => ['uid', ['column' => 'UID', 'field' => 'a']]] + $valid];
+        yield 'column name twice next to a map' => [['columns' => ['uid', ['column' => 'pid', 'field' => 'a'], 'UID']] + $valid];
         yield 'field twice' => [['columns' => [['column' => 'uid', 'field' => 'a'], ['column' => 'pid', 'field' => 'a']]] + $valid];
         yield 'field of a map equal to prefix + column' => [['columns' => ['title', ['column' => 'uid', 'field' => 'news_title']], 'prefix' => 'news_'] + $valid];
         yield 'multiple not a map' => [['multiple' => true] + $valid];

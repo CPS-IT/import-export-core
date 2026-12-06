@@ -176,6 +176,47 @@ final class ColumnTypeBindingTest extends TestCase
         self::assertSame([ParameterType::INTEGER, ParameterType::STRING, ArrayParameterType::STRING], $this->connection->lastTypes);
     }
 
+    public function testLookupBindsKeepOrderWithPrefixDuplicatesAndFilter(): void
+    {
+        $subject = $this->createLookup([
+            'match' => ['import_id' => ['field' => 'ids', 'prefix' => '0', 'op' => 'in', 'keepOrder' => true]],
+            'filter' => ['field' => 'uid', 'op' => '>=', 'value' => '2'],
+        ]);
+
+        self::assertSame(['ids' => ['42', 42], 'title' => 'string 042'], $subject->process(['ids' => ['42', 42]]));
+        self::assertSame([['042', '042'], 2, '042', '042'], $this->connection->lastParameters);
+        self::assertSame([ArrayParameterType::STRING, ParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING], $this->connection->lastTypes);
+    }
+
+    // PHPUnit lowers error_reporting while its error handler is active, so
+    // Conditions::columnTypes() would pass the warning of the schema manager
+    // for the column without type on to it instead of treating it as failure
+    #[WithoutErrorHandler]
+    public function testLookupBindsMixedKeepOrderValuesAsStringsForUnknownColumnTypes(): void
+    {
+        $subject = $this->createLookup([
+            'table' => 'untyped_items',
+            'match' => ['import_id' => ['field' => 'ids', 'op' => 'in', 'keepOrder' => true]],
+        ]);
+
+        self::assertSame(['ids' => ['x7', '42'], 'title' => 'string 42'], $subject->process(['ids' => ['x7', '42']]));
+        // The list is bound as ArrayParameterType::STRING, so the driver passes 42 as string
+        self::assertSame([['x7', 42], 'x7', '42'], $this->connection->lastParameters);
+        self::assertSame([ArrayParameterType::STRING, ParameterType::STRING, ParameterType::STRING], $this->connection->lastTypes);
+    }
+
+    public function testLookupPassesLikePatternsWithoutConversion(): void
+    {
+        $subject = $this->createLookup([
+            'match' => ['uid' => ['field' => 'value', 'op' => 'like']],
+            'filter' => ['field' => 'uid', 'op' => 'notLike', 'value' => '2'],
+        ]);
+
+        self::assertSame(['value' => 1, 'title' => 'string 42'], $subject->process(['value' => 1]));
+        self::assertSame(['1', '2'], $this->connection->lastParameters);
+        self::assertSame([ParameterType::STRING, ParameterType::STRING], $this->connection->lastTypes);
+    }
+
     public function testLookupDoesNotReportKnownColumnTypes(): void
     {
         $subject = $this->createLookup(['match' => ['import_id' => 'value']]);

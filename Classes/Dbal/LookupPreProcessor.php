@@ -23,6 +23,7 @@ use CPSIT\ImportExportCore\LoggingTrait;
 use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 
 /**
@@ -255,7 +256,7 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
         $table = (string)$configuration['table'];
         $columnTypes = $this->columnTypes($connectionName, $table);
         $query = Queries::builder($connection)
-            ->select(...array_map(static fn (string $column): string => Identifier::quote($connection, $column), array_keys($this->targetFields())))
+            ->select(...array_map(static fn (array $target): string => Identifier::quote($connection, $target[0]), $this->targets()))
             ->from(Identifier::quote($connection, $table));
         Conditions::apply($query, $connection, $equal, $columnTypes);
         $filter = $configuration['filter'] ?? null;
@@ -284,15 +285,19 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
 
     /**
      * Sorts the rows by the position of the value of the column in `$values`:
-     * `ORDER BY CASE column WHEN :v1 THEN 0 WHEN :v2 THEN 1 ... END`
+     * `ORDER BY CASE column WHEN :v1 THEN 0 WHEN :v2 THEN 1 ... END`. As for
+     * the IN list (see `Conditions::apply()`), the values are passed as
+     * integers if all of them are integers, otherwise all as strings.
      *
      * @param array<mixed> $values
      */
     private static function orderByValues(QueryBuilder $query, Connection $connection, string $column, array $values): void
     {
+        $integers = array_filter($values, \is_int(...)) === $values;
         $cases = [];
         foreach (array_values($values) as $position => $value) {
-            $cases[] = 'WHEN ' . $query->createNamedParameter($value, Conditions::type($value)) . ' THEN ' . $position;
+            $value = $integers || !\is_scalar($value) ? $value : (string)$value;
+            $cases[] = 'WHEN ' . $query->createNamedParameter($value, $integers ? ParameterType::INTEGER : ParameterType::STRING) . ' THEN ' . $position;
         }
         $query->addOrderBy('CASE ' . Identifier::quote($connection, $column) . ' ' . implode(' ', $cases) . ' ELSE ' . \count($cases) . ' END');
     }
@@ -306,7 +311,7 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
      */
     private function mapRow(array $row, array $record): array
     {
-        foreach (array_values($this->targetFields()) as $index => $field) {
+        foreach ($this->targets() as $index => [, $field]) {
             $record[$field] = $row[$index] ?? null;
         }
 
@@ -314,26 +319,22 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
     }
 
     /**
-     * The field of each column of `columns`, by column: prefix + column name
-     * for a column given as string, `field` for a column given as map
+     * The column and field of each item of `columns`, in this order: prefix +
+     * column name for a column given as string, `field` for a column given as
+     * map. A column given as map may occur more than once.
      *
-     * @return array<string, string>
+     * @return list<array{string, string}>
      */
-    private function targetFields(): array
+    private function targets(): array
     {
         /** @var list<string|array{column: string, field: string}> $columns */
         $columns = $this->configuration['columns'];
         $prefix = (string)($this->configuration['prefix'] ?? '');
-        $fields = [];
-        foreach ($columns as $column) {
-            if (\is_string($column)) {
-                $fields[$column] = $prefix . $column;
-            } else {
-                $fields[$column['column']] = $column['field'];
-            }
-        }
 
-        return $fields;
+        return array_map(
+            static fn (string|array $column): array => \is_string($column) ? [$column, $prefix . $column] : [$column['column'], $column['field']],
+            $columns
+        );
     }
 
     /**
@@ -352,7 +353,7 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
         }
         if ($onMissing === self::ON_MISSING_REMOVE) {
             $multiple = $this->configuration['multiple'] ?? null;
-            $fields = \is_array($multiple) ? [(string)$multiple['field']] : $this->targetFields();
+            $fields = \is_array($multiple) ? [(string)$multiple['field']] : array_column($this->targets(), 1);
             foreach ($fields as $field) {
                 unset($record[$field]);
             }
@@ -425,8 +426,8 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
 
     /**
      * A non-empty list of column names or maps `{column, field}`; no column
-     * twice (in any letter case), no field twice (prefix + column name for a
-     * column name)
+     * name twice (in any letter case), while a column given as map may occur
+     * more than once; no field twice (prefix + column name for a column name)
      */
     private static function isValidColumnList(mixed $columns, string $prefix): bool
     {
@@ -443,13 +444,15 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
                     return false;
                 }
                 $fields[] = $column['field'];
-                $column = $column['column'];
-            } elseif (\is_string($column)) {
-                $fields[] = $prefix . $column;
+                if (!Identifier::isColumn($column['column'])) {
+                    return false;
+                }
+                continue;
             }
             if (!Identifier::isColumn($column)) {
                 return false;
             }
+            $fields[] = $prefix . $column;
             $names[] = $column;
         }
 
