@@ -179,7 +179,7 @@ final class Filter
         if (!\is_array($value) || [] !== array_diff(array_keys($value), ['date', 'from', 'format'])) {
             return false;
         }
-        if (!\is_string($value['date'] ?? null) || 1 !== preg_match('/^[+-]?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/', $value['date'])) {
+        if (!\is_string($value['date'] ?? null) || 1 !== preg_match('/^[+-]?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/D', $value['date'])) {
             return false;
         }
 

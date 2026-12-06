@@ -124,6 +124,7 @@ class DataSourceDBALFilterTest extends TestCase
         yield 'empty group' => [['all' => []]];
         yield 'two kinds' => [['all' => [['field' => 'uid', 'op' => 'isNull']], 'not' => ['field' => 'uid', 'op' => 'isNull']]];
         yield 'invalid duration' => [['field' => 'date', 'op' => '>', 'value' => ['date' => 'two years ago']]];
+        yield 'duration with trailing newline' => [['field' => 'date', 'op' => '>', 'value' => ['date' => "P1D\n"]]];
         yield 'unknown date base' => [['field' => 'date', 'op' => '>', 'value' => ['date' => 'P1D', 'from' => 'yesterday']]];
         yield 'exists without match' => [['exists' => ['table' => 'performance', 'match' => []]]];
         yield 'exists with SQL table' => [['exists' => ['table' => 'performance p, be_users', 'match' => ['event' => 'uid']]]];

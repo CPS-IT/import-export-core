@@ -345,6 +345,14 @@ class DataSourceCSVTest extends TestCase
         $this->subject->resumeFrom('abc');
     }
 
+    public function testThrowsForCursorWithTrailingNewline(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionCode(DataSourceCSV::ERROR_INVALID_CURSOR);
+
+        $this->subject->resumeFrom("1:2:6\n");
+    }
+
     /**
      * @return array<string, array{array<string, mixed>, bool}>
      */

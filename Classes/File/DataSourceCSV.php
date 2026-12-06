@@ -295,7 +295,7 @@ class DataSourceCSV implements DataSourceInterface, ConfigurableInterface, Resum
         if ($cursor === '') {
             return [0, 0, 0];
         }
-        if (preg_match('/^(\d+):(\d+):(\d+)$/', $cursor, $matches) !== 1) {
+        if (preg_match('/^(\d+):(\d+):(\d+)$/D', $cursor, $matches) !== 1) {
             throw new \UnexpectedValueException(
                 \sprintf('Invalid cursor "%s" for the CSV data source.', $cursor),
                 self::ERROR_INVALID_CURSOR
