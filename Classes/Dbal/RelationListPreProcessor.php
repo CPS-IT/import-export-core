@@ -20,6 +20,7 @@ use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\ConfigurableTrait;
 use CPSIT\ImportExportCore\LoggingInterface;
 use CPSIT\ImportExportCore\LoggingTrait;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
 
 /**
@@ -37,6 +38,13 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
 {
     use ConfigurableTrait;
     use LoggingTrait;
+
+    /**
+     * Message ID: the types of the columns of the table cannot be read (or it
+     * has no integer or string columns), so values are passed by the rule for
+     * columns of unknown type. Reported once per connection and table.
+     */
+    public const int NOTICE_COLUMN_TYPES_UNKNOWN = 1794700044;
 
     /**
      * @var array<string, array<string, Conditions::COLUMN_*>> types of the columns by connection and table
@@ -133,7 +141,23 @@ final class RelationListPreProcessor implements PreProcessorInterface, Configura
      */
     private function columnTypes(string $connectionName, string $table): array
     {
-        return $this->columnTypes[$connectionName . "\0" . $table]
-            ??= Conditions::columnTypes($this->connectionProvider->getConnection($connectionName), $table);
+        $key = $connectionName . "\0" . $table;
+        if (!isset($this->columnTypes[$key])) {
+            $this->columnTypes[$key] = Conditions::columnTypes($this->connectionProvider->getConnection($connectionName), $table);
+            if ($this->columnTypes[$key] === []) {
+                $this->logMessage(
+                    'Column types unknown',
+                    \sprintf(
+                        'The types of the columns of table "%s" (connection "%s") cannot be read, or the table has no integer or string columns. Values are passed by the rule for columns of unknown type.',
+                        $table,
+                        $connectionName
+                    ),
+                    Message::SEVERITY_NOTICE,
+                    self::NOTICE_COLUMN_TYPES_UNKNOWN
+                );
+            }
+        }
+
+        return $this->columnTypes[$key];
     }
 }

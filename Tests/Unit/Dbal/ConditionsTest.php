@@ -16,7 +16,13 @@ declare(strict_types=1);
 namespace CPSIT\ImportExportCore\Tests\Unit\Dbal;
 
 use CPSIT\ImportExportCore\Dbal\Conditions;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\AbstractSchemaManager;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 
 final class ConditionsTest extends TestCase
@@ -42,6 +48,82 @@ final class ConditionsTest extends TestCase
         );
     }
 
+    public function testReadsEnumBinaryAndBlobColumnsAsStringColumns(): void
+    {
+        $connection = self::createConnection();
+        $platform = $connection->getDatabasePlatform();
+        $platform->registerDoctrineTypeMapping('enum', Types::ENUM);
+        $platform->registerDoctrineTypeMapping('varbinary', Types::BINARY);
+        $connection->executeStatement('CREATE TABLE items (state ENUM, hash VARBINARY(16), data BLOB)');
+
+        self::assertSame(
+            ['state' => Conditions::COLUMN_STRING, 'hash' => Conditions::COLUMN_STRING, 'data' => Conditions::COLUMN_STRING],
+            Conditions::columnTypes($connection, 'items')
+        );
+    }
+
+    public function testReturnsNoColumnTypesIfSchemaManagerRaisesWarning(): void
+    {
+        $connection = $this->createConnectionWithColumns(static function (): void {
+            trigger_error('Cannot read column', \E_USER_WARNING);
+        });
+
+        $errorReporting = error_reporting(\E_ALL);
+        try {
+            $types = Conditions::columnTypes($connection, 'items');
+        } finally {
+            error_reporting($errorReporting);
+        }
+
+        self::assertSame([], $types);
+    }
+
+    public function testPassesOnDeprecationsAndSuppressedErrors(): void
+    {
+        $connection = $this->createConnectionWithColumns(static function (): void {
+            trigger_error('Deprecated', \E_USER_DEPRECATED);
+            @trigger_error('Suppressed', \E_USER_WARNING);
+        });
+        $passedOn = [];
+        $errorReporting = error_reporting(\E_ALL);
+        set_error_handler(static function (int $severity, string $message) use (&$passedOn): bool {
+            $passedOn[] = $message;
+
+            return true;
+        });
+        try {
+            $types = Conditions::columnTypes($connection, 'items');
+        } finally {
+            restore_error_handler();
+            error_reporting($errorReporting);
+        }
+
+        self::assertSame(['code' => Conditions::COLUMN_STRING], $types);
+        // The test double itself may report that listTableColumns() is deprecated
+        self::assertSame(['Deprecated', 'Suppressed'], array_values(array_intersect($passedOn, ['Deprecated', 'Suppressed'])));
+    }
+
+    /**
+     * A connection whose schema manager calls $onRead and returns a string column `code`
+     */
+    private function createConnectionWithColumns(\Closure $onRead): Connection
+    {
+        $schemaManager = self::createStub(AbstractSchemaManager::class);
+        $schemaManager->method('listTableColumns')->willReturnCallback(static function () use ($onRead): array {
+            $onRead();
+
+            return ['code' => new Column('code', Type::getType(Types::STRING))];
+        });
+        $connection = self::createStub(Connection::class);
+        $connection->method('createSchemaManager')->willReturn($schemaManager);
+
+        return $connection;
+    }
+
+    // PHPUnit lowers error_reporting while its error handler is active, so
+    // Conditions::columnTypes() would pass the warning of the schema manager
+    // for the column without type on to it instead of treating it as failure
+    #[WithoutErrorHandler]
     public function testReturnsNoColumnTypesIfTableCannotBeIntrospected(): void
     {
         $connection = self::createConnection();

@@ -19,6 +19,9 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Doctrine\DBAL\Types\BinaryType;
+use Doctrine\DBAL\Types\BlobType;
+use Doctrine\DBAL\Types\EnumType;
 use Doctrine\DBAL\Types\PhpIntegerMappingType;
 use Doctrine\DBAL\Types\StringType;
 use Doctrine\DBAL\Types\TextType;
@@ -93,21 +96,29 @@ final class Conditions
 
     /**
      * The types of the columns of a table by lower-case column name:
-     * `integer` for integer columns, `string` for string and text columns.
-     * Other columns are left out. Empty if the table cannot be introspected.
+     * `integer` for integer columns; `string` for string, text, enum, binary
+     * and blob columns. Other columns are left out. Empty if the columns
+     * cannot be read, e.g. for a missing table, missing privileges or a column
+     * the schema manager cannot read.
      *
      * @return array<string, self::COLUMN_*>
      */
     public static function columnTypes(Connection $connection, string $table): array
     {
-        // A warning of the schema manager, e.g. for a column it cannot read, means the introspection failed
-        set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+        // A warning or notice of the schema manager, e.g. for a column it cannot
+        // read, means the columns cannot be read. Deprecations and suppressed
+        // errors are passed on to the previous handler.
+        $previous = null;
+        $previous = set_error_handler(static function (int $severity, string $message, string $file, int $line) use (&$previous): bool {
+            if (($severity & (\E_DEPRECATED | \E_USER_DEPRECATED)) !== 0 || (error_reporting() & $severity) === 0) {
+                return \is_callable($previous) && $previous($severity, $message, $file, $line) !== false;
+            }
             throw new \ErrorException($message, 0, $severity, $file, $line);
         });
         try {
-            $columns = $connection->createSchemaManager()->introspectTable($table)->getColumns();
+            // One query for the columns only; introspectTableColumns*() requires doctrine/dbal 4.4
+            $columns = $connection->createSchemaManager()->listTableColumns($table);
         } catch (\Throwable) {
-            // E.g. a missing table, missing privileges, or a column the schema manager cannot read
             return [];
         } finally {
             restore_error_handler();
@@ -115,10 +126,16 @@ final class Conditions
         $types = [];
         foreach ($columns as $column) {
             $type = $column->getType();
+            $name = strtolower($column->getObjectName()->getIdentifier()->getValue());
             if ($type instanceof PhpIntegerMappingType) {
-                $types[strtolower($column->getName())] = self::COLUMN_INTEGER;
-            } elseif ($type instanceof StringType || $type instanceof TextType) {
-                $types[strtolower($column->getName())] = self::COLUMN_STRING;
+                $types[$name] = self::COLUMN_INTEGER;
+            } elseif ($type instanceof StringType
+                || $type instanceof TextType
+                || $type instanceof EnumType
+                || $type instanceof BinaryType
+                || $type instanceof BlobType
+            ) {
+                $types[$name] = self::COLUMN_STRING;
             }
         }
 

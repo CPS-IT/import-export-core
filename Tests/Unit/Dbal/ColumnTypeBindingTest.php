@@ -18,11 +18,13 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Dbal;
 use CPSIT\ImportExportCore\Dbal\ConnectionRegistry;
 use CPSIT\ImportExportCore\Dbal\LookupPreProcessor;
 use CPSIT\ImportExportCore\Dbal\RelationListPreProcessor;
+use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Tests\Unit\Dbal\Fixtures\RecordingConnection;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -92,6 +94,10 @@ final class ColumnTypeBindingTest extends TestCase
         yield 'table with unknown types' => ['import_id', '42', 42, ParameterType::INTEGER, 'integer 42', 'untyped_items'];
     }
 
+    // PHPUnit lowers error_reporting while its error handler is active, so
+    // Conditions::columnTypes() would pass the warning of the schema manager
+    // for the column without type on to it instead of treating it as failure
+    #[WithoutErrorHandler]
     #[DataProvider('lookupProvider')]
     public function testLookupBindsValueWithTypeOfColumn(string $column, int|string $value, int|string $parameter, ParameterType $type, string $title, string $table = 'items'): void
     {
@@ -118,6 +124,48 @@ final class ColumnTypeBindingTest extends TestCase
         $subject->process(['value' => '042']);
 
         self::assertSame(1, $this->connection->schemaManagers);
+    }
+
+    // PHPUnit lowers error_reporting while its error handler is active, so
+    // Conditions::columnTypes() would pass the warning of the schema manager
+    // for the column without type on to it instead of treating it as failure
+    #[WithoutErrorHandler]
+    public function testLookupReportsUnknownColumnTypesOncePerTable(): void
+    {
+        $subject = $this->createLookup(['table' => 'untyped_items', 'match' => ['import_id' => 'value']]);
+        $subject->process(['value' => '42']);
+        $subject->process(['value' => '43']);
+
+        $messages = $subject->getMessages();
+        self::assertCount(1, $messages);
+        self::assertSame(LookupPreProcessor::NOTICE_COLUMN_TYPES_UNKNOWN, $messages[0]->getId());
+        self::assertSame(Message::SEVERITY_NOTICE, $messages[0]->getSeverity());
+        self::assertStringContainsString('"untyped_items"', $messages[0]->getMessage());
+    }
+
+    public function testLookupDoesNotReportKnownColumnTypes(): void
+    {
+        $subject = $this->createLookup(['match' => ['import_id' => 'value']]);
+        $subject->process(['value' => '42']);
+
+        self::assertSame([], $subject->getMessages());
+    }
+
+    // PHPUnit lowers error_reporting while its error handler is active, so
+    // Conditions::columnTypes() would pass the warning of the schema manager
+    // for the column without type on to it instead of treating it as failure
+    #[WithoutErrorHandler]
+    public function testRelationListReportsUnknownColumnTypesOncePerTable(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE untyped_mm (uid_local, uid_foreign INTEGER, sorting INTEGER)');
+        $subject = $this->createRelationList(['table' => 'untyped_mm']);
+        $subject->process(['uid' => '42']);
+        $subject->process(['uid' => '43']);
+
+        $messages = $subject->getMessages();
+        self::assertCount(1, $messages);
+        self::assertSame(RelationListPreProcessor::NOTICE_COLUMN_TYPES_UNKNOWN, $messages[0]->getId());
+        self::assertSame([], $this->createRelationList()->getMessages());
     }
 
     public function testRelationListBindsIdAsStringForStringColumn(): void
