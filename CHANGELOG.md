@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.10.0 - 2026-12-06
+
+Changes that may need action are described in
+[UPGRADE.md](UPGRADE.md#0100).
+
+### Added
+
+* `PartialBatchCompletableSourceInterface`: sources get the positions of
+  records a target rejected in a batch ([#218](https://github.com/CPS-IT/import-export-core/issues/218))
+
+### Changed
+
+* `DataSourceQueue` marks the items of records that the target rejected after
+  `flushBatch()` as failed instead of finished ([#218](https://github.com/CPS-IT/import-export-core/issues/218))
+
+### Fixed
+
+* `processor.lookup@1` and `processor.relation-list@1` pass each condition
+  value with the type of its column, read once per table from the database
+  schema: integers only for integer columns, strings for string, text, enum,
+  binary and blob columns, so `42` no longer matches `'042'` on MySQL and
+  MariaDB. If the schema cannot be read, the previous rule applies and a
+  notice is reported ([#226](https://github.com/CPS-IT/import-export-core/issues/226))
+
 ## 0.9.0 - 2026-12-06
 
 This release has no breaking changes.

@@ -13,7 +13,7 @@ Each entry contains:
 
 [CHANGELOG.md](CHANGELOG.md) lists all changes, including non-breaking ones.
 
-## Unreleased
+## 0.10.0
 
 ### `DataSourceQueue`: items of rejected records are marked as failed
 
