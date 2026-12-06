@@ -20,6 +20,7 @@ use CPSIT\ImportExportCore\ConfigurableInterface;
 use CPSIT\ImportExportCore\Dbal\ConnectionProviderInterface;
 use CPSIT\ImportExportCore\Dbal\DataSourceDBAL;
 use CPSIT\ImportExportCore\Dbal\DataTargetDBAL;
+use CPSIT\ImportExportCore\Dbal\LookupPreProcessor;
 use CPSIT\ImportExportCore\Dbal\RelationListPreProcessor;
 use CPSIT\ImportExportCore\DependencyInjection\CoreServices;
 use CPSIT\ImportExportCore\Persistence\DataSourceQueue;
@@ -295,6 +296,18 @@ class ComponentSchemaTest extends TestCase
                 'invalid sortField' => '{"table": "mm", "targetField": "ids", "sortField": "a b"}',
                 'empty list in where' => '{"table": "mm", "targetField": "ids", "where": {"fieldname": []}}',
             ],
+            'processor.lookup@1' => [
+                'without match' => '{"table": "t", "columns": ["a"]}',
+                'empty match' => '{"table": "t", "match": {}, "columns": ["a"]}',
+                'empty field in match' => '{"table": "t", "match": {"a": ""}, "columns": ["a"]}',
+                'list in values' => '{"table": "t", "match": {"a": "b"}, "values": {"c": [1]}, "columns": ["a"]}',
+                'null in values' => '{"table": "t", "match": {"a": "b"}, "values": {"c": null}, "columns": ["a"]}',
+                'empty columns' => '{"table": "t", "match": {"a": "b"}, "columns": []}',
+                'duplicate columns' => '{"table": "t", "match": {"a": "b"}, "columns": ["a", "a"]}',
+                'invalid column' => '{"table": "t", "match": {"a": "b"}, "columns": ["a b"]}',
+                'invalid direction' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "orderBy": {"a": "up"}}',
+                'unknown onMissing' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "onMissing": "empty"}',
+            ],
             'processor.set-values@1' => [
                 'empty values' => '{"values": {}}',
                 'list value' => '{"values": {"a": [1]}}',
@@ -448,6 +461,7 @@ class ComponentSchemaTest extends TestCase
             DataSourceDBAL::class => new DataSourceDBAL($this->createStub(ConnectionProviderInterface::class)),
             DataTargetDBAL::class => new DataTargetDBAL($this->createStub(ConnectionProviderInterface::class)),
             RelationListPreProcessor::class => new RelationListPreProcessor($this->createStub(ConnectionProviderInterface::class)),
+            LookupPreProcessor::class => new LookupPreProcessor($this->createStub(ConnectionProviderInterface::class)),
             TargetIdPreProcessor::class => new TargetIdPreProcessor(new InMemoryIdMap()),
             ResolveReferencePreProcessor::class => new ResolveReferencePreProcessor(new InMemoryIdMap()),
             UnchangedRecordFilter::class => new UnchangedRecordFilter(new InMemoryIdMap()),

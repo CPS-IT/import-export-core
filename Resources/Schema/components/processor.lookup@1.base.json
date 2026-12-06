@@ -1,0 +1,119 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:cpsit:import-export:component:processor.lookup@1.base",
+    "title": "Lookup",
+    "description": "Looks up one row of a table for each record and copies selected columns into the record, e.g. the metadata of a file (class `CPSIT\\ImportExportCore\\Dbal\\LookupPreProcessor`). Runs one query per record. There are no implicit restrictions (e.g. on deleted or hidden rows); state them in `values`. Requires the package doctrine/dbal and a connection provider of the application.",
+    "type": "object",
+    "required": [
+        "table",
+        "match",
+        "columns"
+    ],
+    "properties": {
+        "table": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/table",
+            "description": "Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit."
+        },
+        "connection": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/connection"
+        },
+        "match": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). A string holding an integer without leading zeros (e.g. `'42'`, not `'007'`) is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.",
+            "propertyNames": {
+                "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+            }
+        },
+        "values": {
+            "type": "object",
+            "description": "Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` by AND. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.",
+            "propertyNames": {
+                "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+            },
+            "additionalProperties": {
+                "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                ]
+            }
+        },
+        "columns": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Columns to copy into the record; a column must not occur twice (in any letter case). Existing values in the record are replaced; the values are set as returned by the database driver. Letters, digits and `_`, not starting with a digit.",
+            "items": {
+                "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+            }
+        },
+        "prefix": {
+            "type": "string",
+            "default": "",
+            "description": "Prefix of the fields that receive the columns: the field of a column is prefix + column name. Note that without prefix, a column with the name of a field of the record replaces its value, e.g. `uid` replaces the source ID of the record."
+        },
+        "orderBy": {
+            "type": "object",
+            "description": "Sort order, column => `ASC` or `DESC` (not case-sensitive). The first row in this order is used. Without `orderBy`, the conditions should match at most one row; otherwise the database decides which row is used. Column names: letters, digits and `_`, not starting with a digit.",
+            "propertyNames": {
+                "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "pattern": "^([Aa][Ss][Cc]|[Dd][Ee][Ss][Cc])$"
+            }
+        },
+        "onMissing": {
+            "enum": [
+                "keep",
+                "fail"
+            ],
+            "default": "keep",
+            "description": "What happens if no row is found or a field of `match` is empty: `keep` leaves the record unchanged, `fail` throws an exception (code 1794700041 for an empty field, 1794700042 if no row is found) and the task fails."
+        },
+        "disable": {
+            "$ref": "urn:cpsit:import-export:common:v1#/$defs/disable"
+        }
+    },
+    "examples": [
+        {
+            "table": "sys_file_metadata",
+            "match": {
+                "file": "uid"
+            },
+            "values": {
+                "sys_language_uid": 0
+            },
+            "columns": [
+                "title",
+                "alternative",
+                "description"
+            ],
+            "prefix": "metadata_"
+        },
+        {
+            "connection": "legacy",
+            "table": "tx_persons_address",
+            "match": {
+                "person": "uid"
+            },
+            "values": {
+                "deleted": 0
+            },
+            "columns": [
+                "street",
+                "city"
+            ],
+            "prefix": "address_",
+            "orderBy": {
+                "tstamp": "desc"
+            },
+            "onMissing": "fail"
+        }
+    ]
+}
