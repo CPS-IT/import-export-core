@@ -22,7 +22,9 @@ behaviour changes deferred from 0.7.x; see [CHANGELOG.md](CHANGELOG.md) and
 [#182](https://github.com/CPS-IT/import-export-core/issues/182),
 [#183](https://github.com/CPS-IT/import-export-core/issues/183),
 [#200](https://github.com/CPS-IT/import-export-core/issues/200),
-[#209](https://github.com/CPS-IT/import-export-core/issues/209)).
+[#209](https://github.com/CPS-IT/import-export-core/issues/209);
+0.8.3: [#152](https://github.com/CPS-IT/import-export-core/issues/152),
+[#210](https://github.com/CPS-IT/import-export-core/issues/210)).
 
 ## 0.9.0: components moved from the extension
 
@@ -48,13 +50,13 @@ New components get identifiers and schemas as described for 0.8.0.
 | [#112](https://github.com/CPS-IT/import-export-core/issues/112) | Let a target report records it did not write when an ID map is used |
 | [#113](https://github.com/CPS-IT/import-export-core/issues/113) | Parameter types for `DataTargetDBAL` |
 | [#151](https://github.com/CPS-IT/import-export-core/issues/151) | Validation gaps in component configurations (the schemas of #134 may cover some) |
-| [#152](https://github.com/CPS-IT/import-export-core/issues/152) | Behaviour that differs from docblocks or is not documented |
 | [#184](https://github.com/CPS-IT/import-export-core/issues/184) | Bundled JSON schemas for editors |
 
 ## Before 1.0.0
 
 | Issue | Item |
 |-------|------|
+| [#216](https://github.com/CPS-IT/import-export-core/issues/216) | Behaviour documented in 0.8.3 (#152) that may change |
 | [#47](https://github.com/CPS-IT/import-export-core/issues/47) | Typed task and component definitions |
 | [#28](https://github.com/CPS-IT/import-export-core/issues/28) | Immutable task and set definitions |
 | [#27](https://github.com/CPS-IT/import-export-core/issues/27) | Replace the message traits with injected collaborators |
