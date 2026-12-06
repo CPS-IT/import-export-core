@@ -34,8 +34,9 @@ public function isRejected(array|object $record, int $position): bool;
 
 `$position` is the 0-based index of the `persist()` call that received the
 record, counting every call of `persist()`, also those that returned
-`false`: for batch aware targets since the last `flushBatch()`, for other
-targets since the start of the transfer (the task), across batches.
+`false`: for batch aware targets within the batch that was just flushed
+(counted from the `flushBatch()` before it), for other targets since the
+start of the transfer (the task), across batches.
 Records skipped before `persist()` (filter, disabled target) are not
 counted. `DataTransferProcessor` starts at 0 for each task, also after a
 failed task.
@@ -48,17 +49,23 @@ no record was written at the position in the current batch. A
 `PartialBatchCompletableSourceInterface` source gets only the position of
 the rejected one of two equal records, no longer both.
 
-`DataTransferProcessor::recordMapping()` gets the position as new fourth
-parameter `int $persistPosition` (before `$target`). The entries of the
+`DataTransferProcessor::recordMapping()` gets the position as new last
+parameter `int $persistPosition` (after `$key`). The entries of the
 `$accepted` parameter of `countAcceptedRecords()` and of its return value
 get the position as fourth element.
 
 **Migration**: add the parameter and remember what you wrote by position:
 count the `persist()` calls, also those that return `false`, and reset the
 counter after `flushBatch()` (batch aware targets) or after `persistAll()`
-and `fail()` (other targets used for more than one task). Keep the IDs of a
-flushed batch until the next `persist()` call: the processor asks after
-`flushBatch()`.
+(other targets used for more than one task). Such a target that is not
+batch aware also has to implement `FailureAwareInterface` and reset the
+counter in `fail()`: after a failed task, `persistAll()` is not called, but
+the processor starts the next task at 0. Keep the IDs of a flushed batch
+until the next `persist()` call: the processor asks after `flushBatch()`.
+A task run from a listener of another task, e.g. of `BatchProcessed`, must
+not use the target instance of the outer task: its `persistAll()` would
+reset the target's counter, while the processor continues the positions of
+the outer task.
 
 ```php
 // Before

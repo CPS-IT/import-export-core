@@ -114,7 +114,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * targets and since the start of the task for other targets (see
  * `IdentifyingTargetInterface`). The positions are kept per processor
  * instance; a listener that runs another task on the same instance does not
- * change them.
+ * change them, but that task must not use the target instance of the outer
+ * task.
  *
  * After each batch, sources implementing `BatchCompletableSourceInterface`
  * get `completeBatch()` with the number of records of the batch, if the
@@ -585,7 +586,7 @@ class DataTransferProcessor implements TransferProcessorInterface
                 if ($batchAware) {
                     $written[] = [$sourceRecord, $processedRecord, $convertedRecord, $persistPosition];
                 } else {
-                    $this->recordMapping($sourceRecord, $processedRecord, $convertedRecord, $persistPosition, $target, $idMapSettings, $key);
+                    $this->recordMapping($sourceRecord, $processedRecord, $convertedRecord, $target, $idMapSettings, $key, $persistPosition);
                 }
             }
             if ($this->collectRecords) {
@@ -600,7 +601,7 @@ class DataTransferProcessor implements TransferProcessorInterface
             }
             if ($target instanceof IdentifyingTargetInterface) {
                 foreach ($written as [$sourceRecord, $processedRecord, $persistedRecord, $persistPosition]) {
-                    $this->recordMapping($sourceRecord, $processedRecord, $persistedRecord, $persistPosition, $target, $idMapSettings, $key);
+                    $this->recordMapping($sourceRecord, $processedRecord, $persistedRecord, $target, $idMapSettings, $key, $persistPosition);
                 }
             }
         }
@@ -814,10 +815,10 @@ class DataTransferProcessor implements TransferProcessorInterface
         array $sourceRecord,
         array $processedRecord,
         array|object $persistedRecord,
-        int $persistPosition,
         IdentifyingTargetInterface $target,
         IdMapSettings $settings,
-        string $key
+        string $key,
+        int $persistPosition
     ): void {
         if (!$settings->isEnabled()) {
             return;

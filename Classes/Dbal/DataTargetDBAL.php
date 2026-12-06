@@ -239,14 +239,15 @@ class DataTargetDBAL implements DataTargetInterface, ConfigurableInterface, Batc
      */
     public function persist(array|object $object, ?array $configuration = null): bool
     {
+        // Every call counts for the positions, also one that throws.
+        $this->startBatchIfFlushed();
+        $position = $this->position++;
         if (!\is_array($object)) {
             throw new \UnexpectedValueException(
                 \sprintf('Only arrays can be written into a database table, got %s.', get_debug_type($object)),
                 1794700021
             );
         }
-        $this->startBatchIfFlushed();
-        $position = $this->position++;
         $configuration ??= $this->configuration;
         if (!$this->isConfigurationValid($configuration)) {
             throw new \UnexpectedValueException('Invalid configuration for the DBAL data target.', 1794700022);

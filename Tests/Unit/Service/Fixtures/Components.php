@@ -848,11 +848,15 @@ final class RejectingFlushingTarget implements DataTargetInterface, BatchAwareIn
  * field "uid" is in `$skippedIds` are not accepted (`persist()` returns
  * `false`); records whose "uid" is in `$rejectedIds` are accepted in
  * `persist()`, but not written and reported as rejected, as are the records
- * of the `persist()` calls at `$rejectedPositions`. Identifies records by the
- * position of their `persist()` call since the start of the transfer.
+ * of the `persist()` calls at `$rejectedPositions`. A record whose "uid" is
+ * `$failOnId` makes `persist()` throw. Identifies records by the position of
+ * their `persist()` call since the start of the transfer; starts counting
+ * again after `persistAll()` and `fail()`.
  */
-final class RejectingIdentifyingTarget implements DataTargetInterface, IdentifyingTargetInterface, ReportsRejectedRecordsInterface
+final class RejectingIdentifyingTarget implements DataTargetInterface, IdentifyingTargetInterface, ReportsRejectedRecordsInterface, FailureAwareInterface
 {
+    public mixed $failOnId = null;
+
     /**
      * @var array<string, array<mixed>|object> target ID => record
      */
@@ -898,6 +902,9 @@ final class RejectingIdentifyingTarget implements DataTargetInterface, Identifyi
         if (\in_array(uidOf($object), $this->skippedIds, true)) {
             return false;
         }
+        if ($this->failOnId !== null && uidOf($object) === $this->failOnId) {
+            throw new \RuntimeException('persist failed', 1794600111);
+        }
         if (\in_array(uidOf($object), $this->rejectedIds, true) || \in_array($position, $this->rejectedPositions, true)) {
             $this->rejectedByPosition[$position] = $object;
         } else {
@@ -936,6 +943,14 @@ final class RejectingIdentifyingTarget implements DataTargetInterface, Identifyi
     public function getTargetId(array|object $record, int $position): string
     {
         return idAtPosition($this->idsByPosition, $this->records, $record, $position, 1794600105);
+    }
+
+    public function fail(\Throwable $error): void
+    {
+        $this->log[] = 'fail';
+        $this->position = 0;
+        $this->idsByPosition = [];
+        $this->rejectedByPosition = [];
     }
 }
 

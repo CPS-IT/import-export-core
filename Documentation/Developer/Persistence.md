@@ -61,9 +61,13 @@ disabled target, do not.
   first record of each batch passed to `persist()` has position 0.
 * Other targets: positions count from the start of the transfer (the task)
   and continue across batches. A target used for several tasks starts again
-  at 0 after `persistAll()`.
+  at 0 after `persistAll()` and, implementing `FailureAwareInterface`, in
+  `fail()`: after a failed task, `persistAll()` is not called.
 
-The processor starts at 0 for each task, also after a failed task. Equal
+The processor starts at 0 for each task, also after a failed task. A task
+run from a listener of another task, e.g. of `BatchProcessed`, must not use
+the target instance of the outer task: its `persistAll()` would reset the
+count of the target, while the processor continues the outer task. Equal
 records, e.g. two new records after `processor.target-id@1` removed the ID
 field, have different positions: identify records by position, not by
 value.

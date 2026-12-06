@@ -370,27 +370,30 @@ class DataTransferProcessorRejectedRecordsTest extends TestCase
     }
 
     /**
-     * After a failed task, the processor starts again at position 0.
+     * After a failed task, the processor starts the next task at position 0,
+     * also for a target that is not batch aware, whose positions otherwise
+     * continue across batches.
      */
     public function testPositionsStartAtZeroAfterAFailedTask(): void
     {
-        $target = new RejectingFlushingTarget();
-        $target->failOnFlush = true;
+        $subject = $this->createSubject(1);
+        $target = new RejectingIdentifyingTarget();
+        $target->failOnId = 9;
         try {
-            $this->createSubject()->process($this->createTask([['uid' => 7], ['uid' => 8]], $target));
+            $subject->process($this->createTask([['uid' => 7], ['uid' => 8], ['uid' => 9]], $target));
             self::fail('Expected exception');
         } catch (\RuntimeException $exception) {
-            self::assertSame(1794600107, $exception->getCode());
+            self::assertSame(1794600111, $exception->getCode());
         }
-        $target->failOnFlush = false;
+        $target->failOnId = null;
         $target->rejectedPositions = [0];
 
-        $result = $this->createSubject()->process($this->createTask([['uid' => 9], ['uid' => 10]], $target));
+        $result = $subject->process($this->createTask([['uid' => 10], ['uid' => 11]], $target));
 
-        self::assertSame(['flush', 'fail', 'flush', 'isRejected:9', 'isRejected:10'], $target->log);
+        self::assertSame(['isRejected:7@0', 'isRejected:8@1', 'fail', 'isRejected:10@0', 'isRejected:11@1'], $target->log);
         self::assertSame(1, $result->getStatistics()->getSkipped());
-        self::assertFalse($this->idMap->has('pages', '9'));
-        self::assertSame('100', $this->idMap->get('pages', '10')->targetId);
+        self::assertFalse($this->idMap->has('pages', '10'));
+        self::assertSame('102', $this->idMap->get('pages', '11')->targetId);
     }
 
     private function createTargetIdPreProcessor(): TargetIdPreProcessor

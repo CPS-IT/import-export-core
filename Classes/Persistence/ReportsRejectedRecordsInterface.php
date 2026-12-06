@@ -42,15 +42,33 @@ namespace CPSIT\ImportExportCore\Persistence;
  * counts and records of the current batch yet. If `flushBatch()` throws,
  * these records are counted neither as persisted nor as skipped.
  *
- * The processor identifies the record by its position: the 0-based index of
- * the `persist()` call that received it, counting every call of
- * `persist()`, also those that returned `false`. For batch aware targets,
- * positions count from the last `flushBatch()`; for other targets, from the
- * start of the transfer (the task), across batches. The processor starts
- * again at 0 for each task, also after a task failed. These are the same
- * positions as in `IdentifyingTargetInterface::getTargetId()`. Equal
- * records have different positions: a target has to identify the record by
- * its position, not by its value.
+ * The processor identifies the record by its position, as in
+ * `IdentifyingTargetInterface::getTargetId()`: the 0-based index of the
+ * `persist()` call that received it, counting every call of `persist()`,
+ * also those that returned `false`. Records that were skipped before
+ * `persist()`, e.g. by a filter or a disabled target, are not counted.
+ *
+ * * Batch aware targets (`BatchAwareInterface`): positions count from the
+ *   `flushBatch()` before the current batch, so the first record of each
+ *   batch that is passed to `persist()` has position 0. The processor asks
+ *   after `flushBatch()`, about the batch that was just flushed.
+ * * Other targets: positions count from the start of the transfer (the
+ *   task), so the first `persist()` call of a task has position 0 and the
+ *   positions continue across batches. The processor asks right after
+ *   `persist()`. A target that is used for more than one task starts
+ *   counting again after `persistAll()`, and has to implement
+ *   `FailureAwareInterface` and start counting again in `fail()`: after a
+ *   failed task, `persistAll()` is not called, but the processor starts
+ *   the next task at 0.
+ *
+ * The processor starts again at 0 for each task, also after a task failed
+ * (targets implementing `FailureAwareInterface` get `fail()` then). A task
+ * run from a listener of the outer task, e.g. of `BatchProcessed`, gets its
+ * own positions; it must not use the target instance of the outer task:
+ * its `persistAll()` would make the target start counting again, while the
+ * processor continues the positions of the outer task. Equal records, e.g.
+ * two new records without ID, have different positions: a target has to
+ * identify the record by its position, not by its value.
  */
 interface ReportsRejectedRecordsInterface
 {
@@ -58,7 +76,7 @@ interface ReportsRejectedRecordsInterface
      * Whether the target did not write the record.
      *
      * @param array<mixed>|object $record the record as passed to `persist()`
-     * @param int<0, max> $position the 0-based index of the `persist()` call that received the record, since the last `flushBatch()` for batch aware targets, since the start of the transfer for others
+     * @param int<0, max> $position the 0-based index of the `persist()` call that received the record: for batch aware targets within the batch that was just flushed (counted from the `flushBatch()` before it), for other targets since the start of the transfer
      */
     public function isRejected(array|object $record, int $position): bool;
 }

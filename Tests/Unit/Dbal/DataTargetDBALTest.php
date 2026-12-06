@@ -345,6 +345,21 @@ class DataTargetDBALTest extends TestCase
         self::assertSame('3', $this->subject->getTargetId(['title' => 'Events'], 0));
     }
 
+    public function testCountsPositionsOfCallsThatThrow(): void
+    {
+        $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
+        try {
+            $this->subject->persist(new \stdClass());
+            self::fail('Expected exception');
+        } catch (\UnexpectedValueException $exception) {
+            self::assertSame(1794700021, $exception->getCode());
+        }
+        $this->subject->persist(['title' => 'Home']);
+        $this->subject->flushBatch(new TaskResult());
+
+        self::assertSame('1', $this->subject->getTargetId(['title' => 'Home'], 1));
+    }
+
     public function testPositionsStartAtZeroAfterPersistAll(): void
     {
         $this->subject->setConfiguration(['table' => 'pages', 'idField' => 'uid']);
