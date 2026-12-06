@@ -26,10 +26,25 @@ name of a field of the record replaces its value: for example, the column
 `uid` of the looked up row would replace the source ID of the record. Use a
 prefix, or leave such columns out of `columns`.
 
-A value of a `match` field that is a string of digits only, without leading
-zeros and within the PHP integer range (e.g. `'42'`, not `'007'`, `'-5'`,
-`' 42'` or `'99999999999999999999'`), is passed as integer, other values as
-they are. If a `match` field of the record is missing, `null` or `''`, no
+Each value of `match` and `values` is passed with the type of its column.
+The pre-processor reads the column types of `table` once from the database
+schema (per pre-processor instance):
+
+* Integer column: a string of digits only, without leading zeros and within
+  the PHP integer range (e.g. `'42'`) is passed as integer. Other strings
+  (e.g. `'007'`, `'-5'`, `' 42'` or `'99999999999999999999'`) are passed as
+  string; the database converts them or reports an error.
+* String or text column: an integer is passed as string. So `42` matches
+  `'42'` only, not `'042'` or `' 42'`, also on MySQL and MariaDB, which
+  compare a string column with an integer numerically, and an index on the
+  column can be used.
+* Columns of other types (e.g. decimal or boolean), or if the schema cannot
+  be read (e.g. missing privileges, or with SQLite a column declared without
+  type): a `match` value that is a string of digits only, without leading
+  zeros and within the PHP integer range is passed as integer, other values
+  as they are.
+
+If a `match` field of the record is missing, `null` or `''`, no
 query is run. A field holding an array or another non-scalar value is treated
 the same way for now; this case is reserved for a later extension (e.g.
 `IN`). Then, and if no row is found, the record is kept unchanged with
@@ -73,8 +88,8 @@ equality conditions combined with AND are supported.
 
 - `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
-- `match` (map, required, not empty): Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). A string of digits only, without leading zeros and within the PHP integer range (e.g. `'42'`, not `'007'` or `'-5'`), is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.
-- `values` (map): Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` by AND. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.
+- `match` (map, required, not empty): Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). The value is passed with the type of the column, read once from the database schema: for an integer column, a string of digits only, without leading zeros and within the PHP integer range (e.g. `'42'`, not `'007'` or `'-5'`), is passed as integer, other strings as string; for a string or text column, an integer is passed as string. For columns of other types, or if the schema cannot be read, such a string of digits is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.
+- `values` (map): Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` by AND. Strings and integers are passed with the type of the column as in `match`; for columns of other types, or if the schema cannot be read, values are passed as they are. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.
 - `columns` (list of strings, required, not empty): Columns to copy into the record; a column must not occur twice (in any letter case). Existing values in the record are replaced; the values are set as returned by the database driver. Letters, digits and `_`, not starting with a digit.
 - `prefix` (string, default `''`): Prefix of the fields that receive the columns: the field of a column is prefix + column name. Note that without prefix, a column with the name of a field of the record replaces its value, e.g. `uid` replaces the source ID of the record.
 - `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive). The first row in this order is used. Without `orderBy`, the conditions should match at most one row; otherwise the database decides which row is used. Column names: letters, digits and `_`, not starting with a digit.

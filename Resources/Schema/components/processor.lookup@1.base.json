@@ -20,7 +20,7 @@
         "match": {
             "type": "object",
             "minProperties": 1,
-            "description": "Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). A string of digits only, without leading zeros and within the PHP integer range (e.g. `'42'`, not `'007'` or `'-5'`), is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.",
+            "description": "Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). The value is passed with the type of the column, read once from the database schema: for an integer column, a string of digits only, without leading zeros and within the PHP integer range (e.g. `'42'`, not `'007'` or `'-5'`), is passed as integer, other strings as string; for a string or text column, an integer is passed as string. For columns of other types, or if the schema cannot be read, such a string of digits is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.",
             "propertyNames": {
                 "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
             },
@@ -31,7 +31,7 @@
         },
         "values": {
             "type": "object",
-            "description": "Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` by AND. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.",
+            "description": "Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` by AND. Strings and integers are passed with the type of the column as in `match`; for columns of other types, or if the schema cannot be read, values are passed as they are. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.",
             "propertyNames": {
                 "$ref": "urn:cpsit:import-export:common:v1#/$defs/column"
             },

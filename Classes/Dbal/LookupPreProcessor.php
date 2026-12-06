@@ -44,6 +44,11 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
     public const string ON_MISSING_KEEP = 'keep';
     public const string ON_MISSING_FAIL = 'fail';
 
+    /**
+     * @var array<string, array<string, Conditions::COLUMN_*>> types of the columns by connection and table
+     */
+    private array $columnTypes = [];
+
     public function __construct(private readonly ConnectionProviderInterface $connectionProvider)
     {
     }
@@ -146,7 +151,7 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
         $query = Queries::builder($connection)
             ->select(...array_map(static fn (string $column): string => Identifier::quote($connection, $column), $columns))
             ->from(Identifier::quote($connection, (string)$configuration['table']));
-        Conditions::apply($query, $connection, $conditions);
+        Conditions::apply($query, $connection, $conditions, $this->columnTypes($connectionName, (string)$configuration['table']));
         /** @var array<string, string> $orderBy */
         $orderBy = $configuration['orderBy'] ?? [];
         foreach ($orderBy as $column => $direction) {
@@ -228,5 +233,16 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
         }
 
         return true;
+    }
+
+    /**
+     * The types of the columns of the table, read once per connection and table
+     *
+     * @return array<string, Conditions::COLUMN_*>
+     */
+    private function columnTypes(string $connectionName, string $table): array
+    {
+        return $this->columnTypes[$connectionName . "\0" . $table]
+            ??= Conditions::columnTypes($this->connectionProvider->getConnection($connectionName), $table);
     }
 }
