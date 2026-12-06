@@ -26,7 +26,13 @@ behaviour changes deferred from 0.7.x; see [CHANGELOG.md](CHANGELOG.md) and
 0.8.3: [#152](https://github.com/CPS-IT/import-export-core/issues/152),
 [#210](https://github.com/CPS-IT/import-export-core/issues/210)).
 
-## 0.9.0: components moved from the extension
+0.9.0 (2026-12-06) added the filter `filter.not-empty@1`
+([#217](https://github.com/CPS-IT/import-export-core/issues/217)), a first part of the structured lookup
+pre-processor (`processor.lookup@1`, [#139](https://github.com/CPS-IT/import-export-core/issues/139)) and the
+interface for targets that report records they did not write
+([#112](https://github.com/CPS-IT/import-export-core/issues/112)), and fixed [#219](https://github.com/CPS-IT/import-export-core/issues/219).
+
+## 0.10.0: components moved from the extension
 
 Components of t3import_export that need no TYPO3 move into the core. The
 extension keeps deprecated adapters and adds the TYPO3-specific parts (FAL,
@@ -36,7 +42,7 @@ TYPO3 database connections) by implementing core interfaces.
 |-------|------|
 | [#137](https://github.com/CPS-IT/import-export-core/issues/137) | `ArrayToXMLStream`, `DataTargetFileStream`, `DataTargetXMLStream` and `FileInfo` |
 | [#138](https://github.com/CPS-IT/import-export-core/issues/138) | DBAL initializers (delete, insert, truncate, update) with structured conditions |
-| [#139](https://github.com/CPS-IT/import-export-core/issues/139) | Structured lookup pre-processor (replaces `LookUpDB` and `SetL10nParent` of the extension) |
+| [#139](https://github.com/CPS-IT/import-export-core/issues/139) | Structured lookup pre-processor (replaces `LookUpDB` and `SetL10nParent` of the extension); a first part (`processor.lookup@1`) is in 0.9.0 |
 | [#140](https://github.com/CPS-IT/import-export-core/issues/140) | File storage interface; `MoveFile` and `WriteFile` |
 
 New components get identifiers and schemas as described for 0.8.0.
@@ -47,7 +53,7 @@ New components get identifiers and schemas as described for 0.8.0.
 |-------|------|
 | [#110](https://github.com/CPS-IT/import-export-core/issues/110) | Public update helper or update-only mode for `DataTargetDBAL` (check against the option `mode` of #132) |
 | [#111](https://github.com/CPS-IT/import-export-core/issues/111) | Hook to prepare a batch in pre-processors |
-| [#112](https://github.com/CPS-IT/import-export-core/issues/112) | Let a target report records it did not write when an ID map is used |
+| [#112](https://github.com/CPS-IT/import-export-core/issues/112) | Let a target report records it did not write when an ID map is used; the interface `ReportsRejectedRecordsInterface` is in 0.9.0 |
 | [#113](https://github.com/CPS-IT/import-export-core/issues/113) | Parameter types for `DataTargetDBAL` |
 | [#151](https://github.com/CPS-IT/import-export-core/issues/151) | Validation gaps in component configurations (the schemas of #134 may cover some) |
 | [#184](https://github.com/CPS-IT/import-export-core/issues/184) | Bundled JSON schemas for editors |
