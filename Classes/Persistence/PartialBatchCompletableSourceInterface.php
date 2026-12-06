@@ -33,6 +33,13 @@ use CPSIT\ImportExportCore\Domain\Model\ResultInterface;
  * ascending order. Records skipped by a filter, by a disabled target or
  * because `persist()` returned `false` (e.g. a duplicate) are not part of it:
  * the target did not write them on purpose.
+ *
+ * The processor asks the target for each record (`isRejected()`), and array
+ * records are compared by value: identical array records in one batch
+ * cannot be told apart. If the target rejects one of two identical records,
+ * the positions of both are passed, e.g. both queue items are failed. This
+ * errs on the safe side: enqueued again, the accepted record is written
+ * again.
  */
 interface PartialBatchCompletableSourceInterface extends BatchCompletableSourceInterface
 {

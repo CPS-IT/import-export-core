@@ -116,7 +116,12 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * `PartialBatchCompletableSourceInterface` get `completeBatchExcept()`
  * instead if the target rejected records of the batch
  * (`ReportsRejectedRecordsInterface`), with the positions of these records
- * in the batch.
+ * in the batch. The positions are collected by `processBatch()` and
+ * `countAcceptedRecords()`: a subclass that reimplements one of them without
+ * calling the parent collects none, and its sources get `completeBatch()`.
+ * They are kept per processor instance for the current batch: a listener of
+ * `BatchProcessed` that runs another task on the same instance overwrites
+ * them.
  *
  * If an exception ends a task, the target and then the source get `fail()` if
  * they implement `FailureAwareInterface` and did not commit yet, before the

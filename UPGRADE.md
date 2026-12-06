@@ -21,7 +21,10 @@ Issue: [#218](https://github.com/CPS-IT/import-export-core/issues/218)
 
 **Affects**: tasks with `source.queue@1` and a batch aware target that
 implements `ReportsRejectedRecordsInterface`; subclasses of
-`DataSourceQueue` that override `completeBatch()`.
+`DataSourceQueue` that override `completeBatch()`. Unchanged: runs with
+records read in advance (`buildQueue()`) or passed with `withQueue()`, and
+targets that are not batch aware. They get no batch completion, and the
+items of rejected records are still finished by `complete()`.
 
 **Change**: the items of records that the target rejected after
 `flushBatch()` are marked as failed instead of finished. `DataSourceQueue`
@@ -38,7 +41,9 @@ again with `$requeue = true`, as for the items of a failed task. A subclass
 of `DataSourceQueue` that overrides `completeBatch()` because it returns
 records differently overrides `completeBatchExcept()` as well; the
 `completeBatch()` of `DataSourceQueue` calls `completeBatchExcept()` with no
-positions.
+positions. A subclass of `DataTransferProcessor` that reimplements
+`processBatch()` or `countAcceptedRecords()` without calling the parent
+collects no positions; its sources get `completeBatch()` as before.
 
 ## 0.8.3
 
