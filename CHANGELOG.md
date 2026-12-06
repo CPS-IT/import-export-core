@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.12.0 - 2026-12-06
+
+This release contains breaking changes for implementations of
+`IdentifyingTargetInterface` and `ReportsRejectedRecordsInterface` and for
+subclasses of `DataTransferProcessor`; see [UPGRADE.md](UPGRADE.md#0120).
+
+### Changed
+
+* `Persistence\IdentifyingTargetInterface::getTargetId()` and
+  `Persistence\ReportsRejectedRecordsInterface::isRejected()` get a second
+  parameter `int $position`: the 0-based index of the `persist()` call that
+  received the record, counting calls that returned `false` (for batch aware
+  targets within the batch that was just flushed, for others since the start
+  of the task). Targets that are not batch aware and are reused across tasks
+  reset their count in `persistAll()` and `fail()` ([#232](https://github.com/CPS-IT/import-export-core/issues/232))
+* `DataTransferProcessor::recordMapping()` gets the position as new last
+  parameter; entries of `countAcceptedRecords()` carry it as fourth element ([#232](https://github.com/CPS-IT/import-export-core/issues/232))
+
+### Fixed
+
+* Equal records of one batch, e.g. new records after `processor.target-id@1`
+  removed the ID field, get their own target IDs and rejection state instead
+  of those of the first equal record. `DataTargetDBAL` identifies written
+  records by position ([#232](https://github.com/CPS-IT/import-export-core/issues/232))
+
 ## 0.11.0 - 2026-12-06
 
 This release has no breaking changes.
