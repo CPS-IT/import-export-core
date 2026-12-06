@@ -142,6 +142,14 @@ class ResolveReferencePreProcessorTest extends TestCase
         self::assertSame(['category' => '30, 5 '], $subject->process(['category' => ' 3, 5 ']));
     }
 
+    public function testLooksUpWhitespaceOnlyIdAsEmptyString(): void
+    {
+        $subject = $this->createSubject(['onMissing' => 'keep', 'separator' => ',']);
+
+        self::assertSame(['category' => '30, ,40'], $subject->process(['category' => '3, ,4']));
+        self::assertCount(1, $subject->getAndPurgeMessages());
+    }
+
     public function testRemovesIdOfMissingMappingAndLogsWarning(): void
     {
         $subject = $this->createSubject(['onMissing' => 'empty']);

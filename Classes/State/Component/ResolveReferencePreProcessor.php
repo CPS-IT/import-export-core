@@ -30,8 +30,10 @@ use CPSIT\ImportExportCore\State\IdMapInterface;
  *
  * The field may also hold a list of IDs, or several IDs in a string with
  * `separator`. Empty values (`null`, `''`, `0`, `'0'`, `[]`) and a missing
- * field are left unchanged; empty IDs in a list or a separated string are
- * dropped.
+ * field are left unchanged. In a list or a separated string, IDs that are
+ * `null`, `''`, `0` or `'0'` are dropped. IDs with only whitespace (e.g. the
+ * middle one of `'1, ,2'`) are not dropped: they are looked up as `''` and
+ * handled by `onMissing` like other IDs without mapping.
  *
  * IDs are trimmed for the lookup. With `onMissing: keep`, an ID without
  * mapping is kept as it was, untrimmed.

@@ -888,10 +888,11 @@ separate row. The markers are keys starting with `@` (`@attribute`,
 `@value`, `@cdata`, `@mapTo`, `@separateRow`), as read by the XML stream
 target of t3import_export.
 
-Missing fields are skipped, with one exception: `@cdata` marks the parent
-with `@cdata: true` if it has `@value` and the field is missing, `null` or
-an array; only another value of the field is wrapped as
-`{@value: value, @cdata: true}`. A field with `null` is moved by `@value`
+Missing fields are skipped, with one exception: if the field is missing,
+`null` or an array, `@cdata` marks the parent with `@cdata: true`, but only
+if the parent has `@value` and it is not `null`. Another value of the
+field is wrapped as `{@value: value, @cdata: true}`. So `@value|@cdata` on
+a field with `null` gives `@value: null` without `@cdata`. A field with `null` is moved by `@value`
 (the parent gets `@value: null`), but not by `@attribute`. A map of rules
 applies to a field that is set and not `false`, `''` or `[]`; `0` and `'0'`
 are wrapped as `{@value: value}` like other scalar values.
@@ -902,7 +903,7 @@ Options (schema `processor.xml-mapper@1`):
 
 - `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - any key except the ones below (string or map)
-    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent; a field with `null` is not moved. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element; this includes `null`. `@cdata`: a field with a value that is not `null` and not an array becomes `{@value: value, @cdata: true}`; otherwise, also if the field is missing, the parent gets `@cdata: true` if it has `@value`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent; a field with `null` is not moved. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element; this includes `null`. `@cdata`: a field with a value that is not `null` and not an array becomes `{@value: value, @cdata: true}`; otherwise, also if the field is missing, the parent gets `@cdata: true` if it has `@value` that is not `null`. `@value|@cdata` on a field with `null` therefore gives `@value: null` without `@cdata`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
     - map: Field => rule. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - `mapTo` (string, not empty): Adds `@mapTo: name`, the element name in the XML.
   - `@separateRow` (boolean): Adds `@separateRow: true`. Value: `true`.
@@ -943,8 +944,10 @@ parent page of a page or the category of an event.
 
 The field may also hold a list of IDs, or several IDs in a string with
 `separator`. Empty values (`null`, `''`, `0`, `'0'`, `[]`) and a missing
-field are left unchanged; empty IDs in a list or a separated string are
-dropped.
+field are left unchanged. In a list or a separated string, IDs that are
+`null`, `''`, `0` or `'0'` are dropped. IDs with only whitespace (e.g. the
+middle one of `'1, ,2'`) are not dropped: they are looked up as `''` and
+handled by `onMissing` like other IDs without mapping.
 
 IDs are trimmed for the lookup. With `onMissing: keep`, an ID without
 mapping is kept as it was, untrimmed.

@@ -31,7 +31,7 @@ None. The pre-processor has no constructor arguments.
 
 - `fields` (map, required, not empty): Field => rule. A rule is a rule string or a map of field => rule that applies inside the field. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. In a map, the keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - any key except the ones below (string or map)
-    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent; a field with `null` is not moved. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element; this includes `null`. `@cdata`: a field with a value that is not `null` and not an array becomes `{@value: value, @cdata: true}`; otherwise, also if the field is missing, the parent gets `@cdata: true` if it has `@value`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
+    - string: A rule string consists of one or more of `@attribute`, `@value`, `@cdata` and `@separateRow`, separated by `|`. `@attribute`: the field is moved into `@attribute` of its parent; a field with `null` is not moved. `@value`: the field is moved into `@value` of its parent, i.e. it becomes the text of the parent element; this includes `null`. `@cdata`: a field with a value that is not `null` and not an array becomes `{@value: value, @cdata: true}`; otherwise, also if the field is missing, the parent gets `@cdata: true` if it has `@value` that is not `null`. `@value|@cdata` on a field with `null` therefore gives `@value: null` without `@cdata`. `@value|@cdata`: `@value`, then `@cdata`. `@separateRow`: the field (an array) gets `@separateRow: true`. Other combinations separated by `|` are accepted, but have no effect.
     - map: Field => rule. A map applies only to a field that is set and not `false`, `''` or `[]`. A field with a string or number, also `0` or `'0'`, becomes `{@value: value}` before the rules of a map apply inside it. The keys `mapTo`, `@separateRow` and `children` have a special meaning.
   - `mapTo` (string, not empty): Adds `@mapTo: name`, the element name in the XML.
   - `@separateRow` (boolean): Adds `@separateRow: true`. Value: `true`.
@@ -54,8 +54,8 @@ An invalid configuration throws an `InvalidConfigurationException` (code
 |---|---|
 | `'@attribute'` | The field is moved into `@attribute` of its parent: `{id: 1}` becomes `{'@attribute': {id: 1}}`. A field with the value `null` is not moved. |
 | `'@value'` | The field is moved into `@value` of its parent, so it becomes the text of the parent element. A field with the value `null` is moved as well: the parent gets `'@value': null`. |
-| `'@cdata'` | A field with a value that is not `null` and not an array becomes `{'@value': value, '@cdata': true}`. Otherwise, also if the field is missing, the parent gets `'@cdata': true` if it has `@value`. |
-| `'@value\|@cdata'` | `@value`, then `@cdata`: the field becomes the text of the parent, written as CDATA section. The order of the two parts does not matter. |
+| `'@cdata'` | A field with a value that is not `null` and not an array becomes `{'@value': value, '@cdata': true}`. Otherwise, also if the field is missing, the parent gets `'@cdata': true` if it has `@value` that is not `null`. |
+| `'@value\|@cdata'` | `@value`, then `@cdata`: the field becomes the text of the parent, written as CDATA section. The order of the two parts does not matter. A field with `null` gives `'@value': null` without `@cdata`. |
 | `'@separateRow'` | A field holding an array gets `'@separateRow': true`. |
 | map | The rules of the map apply inside the field. See below. |
 

@@ -218,6 +218,11 @@ final class XMLMapperPreProcessorTest extends TestCase
             ['element' => '@cdata'],
             ['@value' => 'text', 'element' => ['a'], '@cdata' => true],
         ];
+        yield 'value and cdata of a null field set no cdata' => [
+            ['element' => ['content' => null]],
+            ['element' => ['content' => '@value|@cdata']],
+            ['element' => ['@value' => null]],
+        ];
         yield 'cdata of a null field marks the parent value' => [
             ['@value' => 'text', 'element' => null],
             ['element' => '@cdata'],

@@ -27,10 +27,11 @@ use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
  * `@value`, `@cdata`, `@mapTo`, `@separateRow`), as read by the XML stream
  * target of t3import_export.
  *
- * Missing fields are skipped, with one exception: `@cdata` marks the parent
- * with `@cdata: true` if it has `@value` and the field is missing, `null` or
- * an array; only another value of the field is wrapped as
- * `{@value: value, @cdata: true}`. A field with `null` is moved by `@value`
+ * Missing fields are skipped, with one exception: if the field is missing,
+ * `null` or an array, `@cdata` marks the parent with `@cdata: true`, but only
+ * if the parent has `@value` and it is not `null`. Another value of the
+ * field is wrapped as `{@value: value, @cdata: true}`. So `@value|@cdata` on
+ * a field with `null` gives `@value: null` without `@cdata`. A field with `null` is moved by `@value`
  * (the parent gets `@value: null`), but not by `@attribute`. A map of rules
  * applies to a field that is set and not `false`, `''` or `[]`; `0` and `'0'`
  * are wrapped as `{@value: value}` like other scalar values.

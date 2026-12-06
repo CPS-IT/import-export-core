@@ -20,7 +20,11 @@ The field may hold:
 
 IDs are trimmed before the lookup. Target IDs are strings. Empty values
 (`null`, `''`, `0`, `'0'`, `[]`) are left unchanged, also a missing field.
-Empty IDs inside a list or a separated string are dropped.
+Inside a list or a separated string, IDs that are `null`, `''`, `0` or
+`'0'` are dropped. IDs with only whitespace, e.g. the middle one of
+`'1, ,2'`, are not dropped: they are looked up as `''` and handled by
+`onMissing` like other IDs without mapping (with `keep`, the whitespace is
+kept).
 
 If an ID has no mapping, `onMissing` decides:
 
