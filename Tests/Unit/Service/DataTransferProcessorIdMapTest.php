@@ -17,6 +17,7 @@ namespace CPSIT\ImportExportCore\Tests\Unit\Service;
 
 use CPSIT\ImportExportCore\Domain\Model\TaskResult;
 use CPSIT\ImportExportCore\Domain\Model\TransferTask;
+use CPSIT\ImportExportCore\Event\BatchProcessed;
 use CPSIT\ImportExportCore\Event\NullEventDispatcher;
 use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\Persistence\DataTargetInterface;
@@ -37,7 +38,9 @@ use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\ProcessedRecordFilter;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingFilter;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingFlushingTarget;
 use CPSIT\ImportExportCore\Tests\Unit\Service\Fixtures\RejectingIdentifyingTarget;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 require_once __DIR__ . '/Fixtures/Components.php';
 
@@ -314,6 +317,129 @@ class DataTransferProcessorIdMapTest extends TestCase
         self::assertSame(1, $result->getStatistics()->getPersisted());
         self::assertSame(1, $result->getStatistics()->getSkipped());
         self::assertSame(IdMapping::recordChecksum(['uid' => 2, 'title' => 'News'], 'uid'), $this->idMap->get('pages', '2')->checksum);
+    }
+
+    /**
+     * @return array<string, array{IdentifyingTarget|FlushingIdentifyingTarget}>
+     */
+    public static function identifyingTargetProvider(): array
+    {
+        return [
+            'target that is not batch aware' => [new IdentifyingTarget()],
+            'batch aware target' => [new FlushingIdentifyingTarget()],
+        ];
+    }
+
+    /**
+     * Regression test for issue #232: new records that are equal after
+     * `TargetIdPreProcessor` removed the ID get the IDs of their own records
+     * (the targets check that the record at the position is the one asked
+     * for).
+     */
+    #[DataProvider('identifyingTargetProvider')]
+    public function testEqualRecordsOfOneBatchGetTheirOwnTargetIds(IdentifyingTarget|FlushingIdentifyingTarget $target): void
+    {
+        $subject = new DataTransferProcessor(3, false, new NullEventDispatcher(), $this->idMap);
+        $upsert = new TargetIdPreProcessor($this->idMap);
+        $upsert->setConfiguration(['namespace' => 'pages', 'sourceIdField' => 'uid']);
+        $task = $this->createTask([['uid' => 1, 'title' => 'Weekly'], ['uid' => 2, 'title' => 'Weekly'], ['uid' => 3, 'title' => 'Weekly']], $target);
+        $task->setPreProcessors([$upsert]);
+
+        $subject->process($task);
+
+        self::assertSame(['getTargetId:@0', 'getTargetId:@1', 'getTargetId:@2'], $target->log);
+        self::assertSame('100', $this->idMap->get('pages', '1')->targetId);
+        self::assertSame('101', $this->idMap->get('pages', '2')->targetId);
+        self::assertSame('102', $this->idMap->get('pages', '3')->targetId);
+    }
+
+    /**
+     * Positions of a batch aware target count from 0 after each
+     * `flushBatch()`, including `persist()` calls that returned `false`.
+     */
+    public function testPositionsOfBatchAwareTargetCountFromTheLastFlush(): void
+    {
+        $subject = new DataTransferProcessor(2, false, new NullEventDispatcher(), $this->idMap);
+        $target = new FlushingIdentifyingTarget();
+        $target->skippedIds = [2];
+
+        $subject->process($this->createTask([['uid' => 1], ['uid' => 2], ['uid' => 3], ['uid' => 4], ['uid' => 5]], $target));
+
+        self::assertSame(['getTargetId:1@0', 'getTargetId:3@0', 'getTargetId:4@1', 'getTargetId:5@0'], $target->log);
+        self::assertSame('103', $this->idMap->get('pages', '5')->targetId);
+    }
+
+    /**
+     * Positions of a target that is not batch aware count from the start of
+     * the transfer, across batches, including `persist()` calls that returned
+     * `false`. Records skipped before `persist()` are not counted.
+     */
+    public function testPositionsOfTargetThatIsNotBatchAwareCountFromTheStartOfTheTransfer(): void
+    {
+        $subject = new DataTransferProcessor(2, false, new NullEventDispatcher(), $this->idMap);
+        $target = new IdentifyingTarget();
+        $target->skippedIds = [2];
+        $filter = new RejectingFilter();
+        $filter->rejectedIds = [4];
+        $records = [];
+        foreach ([1, 2, 3, 4, 5] as $uid) {
+            $records[] = ['id' => $uid, 'uid' => $uid];
+        }
+        $task = $this->createTask($records, $target);
+        $task->setFilters([$filter]);
+
+        $subject->process($task);
+
+        self::assertSame(['getTargetId:1@0', 'getTargetId:3@2', 'getTargetId:5@3'], $target->log);
+        self::assertSame('102', $this->idMap->get('pages', '5')->targetId);
+    }
+
+    public function testPositionsStartAtZeroForEachTask(): void
+    {
+        $target = new IdentifyingTarget();
+
+        $this->subject->process($this->createTask([['uid' => 1], ['uid' => 2]], $target));
+        $this->subject->process($this->createTask([['uid' => 3]], $target));
+
+        self::assertSame(['getTargetId:1@0', 'getTargetId:2@1', 'getTargetId:3@0'], $target->log);
+        self::assertSame('102', $this->idMap->get('pages', '3')->targetId);
+    }
+
+    /**
+     * A listener that runs another task on the same processor does not
+     * change the positions of the running transfer.
+     */
+    public function testTaskRunByAListenerDoesNotChangeThePositionsOfTheRunningTransfer(): void
+    {
+        $inner = $this->createTask([['uid' => 11], ['uid' => 12]], new IdentifyingTarget());
+        $inner->setIdentifier('inner');
+        $dispatcher = new class($inner) implements EventDispatcherInterface {
+            public ?DataTransferProcessor $processor = null;
+
+            private bool $ran = false;
+
+            public function __construct(private readonly TransferTask $inner)
+            {
+            }
+
+            public function dispatch(object $event): object
+            {
+                if ($event instanceof BatchProcessed && $event->taskKey === 'pages' && !$this->ran) {
+                    $this->ran = true;
+                    $this->processor?->process($this->inner);
+                }
+
+                return $event;
+            }
+        };
+        $subject = new DataTransferProcessor(1, false, $dispatcher, $this->idMap);
+        $dispatcher->processor = $subject;
+        $target = new IdentifyingTarget();
+
+        $subject->process($this->createTask([['uid' => 1], ['uid' => 2], ['uid' => 3]], $target));
+
+        self::assertSame(['getTargetId:1@0', 'getTargetId:2@1', 'getTargetId:3@2'], $target->log);
+        self::assertSame('102', $this->idMap->get('pages', '3')->targetId);
     }
 
     public function testThrowsIfTargetCannotReportIds(): void

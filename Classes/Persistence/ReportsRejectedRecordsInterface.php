@@ -42,9 +42,15 @@ namespace CPSIT\ImportExportCore\Persistence;
  * counts and records of the current batch yet. If `flushBatch()` throws,
  * these records are counted neither as persisted nor as skipped.
  *
- * Array records are passed by value: the target has to recognise them by
- * their content, e.g. an ID field. Identical array records in one batch
- * cannot be told apart.
+ * The processor identifies the record by its position: the 0-based index of
+ * the `persist()` call that received it, counting every call of
+ * `persist()`, also those that returned `false`. For batch aware targets,
+ * positions count from the last `flushBatch()`; for other targets, from the
+ * start of the transfer (the task), across batches. The processor starts
+ * again at 0 for each task, also after a task failed. These are the same
+ * positions as in `IdentifyingTargetInterface::getTargetId()`. Equal
+ * records have different positions: a target has to identify the record by
+ * its position, not by its value.
  */
 interface ReportsRejectedRecordsInterface
 {
@@ -52,6 +58,7 @@ interface ReportsRejectedRecordsInterface
      * Whether the target did not write the record.
      *
      * @param array<mixed>|object $record the record as passed to `persist()`
+     * @param int<0, max> $position the 0-based index of the `persist()` call that received the record, since the last `flushBatch()` for batch aware targets, since the start of the transfer for others
      */
-    public function isRejected(array|object $record): bool;
+    public function isRejected(array|object $record, int $position): bool;
 }

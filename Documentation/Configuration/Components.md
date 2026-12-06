@@ -1328,6 +1328,11 @@ looks up the row again; a record whose row does not exist then is not
 written either: `persist()` returns `false`, and the record is counted as
 skipped and gets no ID mapping as well.
 
+`getTargetId()` returns the ID of the record written by the `persist()`
+call at the given position of the current batch (see
+`IdentifyingTargetInterface`): equal records of one batch, e.g. two new
+records without ID, get the IDs of their own rows.
+
 Options (schema `target.database@1`):
 
 - `table` (string, required): Table to write, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.

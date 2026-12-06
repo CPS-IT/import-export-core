@@ -28,6 +28,27 @@ namespace CPSIT\ImportExportCore\Persistence;
  * batch aware target, a record cannot reference another record of the same
  * batch through the ID map; use a batch size of 1 or a second task for such
  * references (e.g. the parent page in a page tree).
+ *
+ * The processor identifies the record by its position: the 0-based index of
+ * the `persist()` call that received it, counting every call of
+ * `persist()`, also those that returned `false`. Records that were skipped
+ * before `persist()`, e.g. by a filter or a disabled target, are not counted.
+ *
+ * * Batch aware targets (`BatchAwareInterface`): positions count from the
+ *   last `flushBatch()`, so the first record of each batch that is passed to
+ *   `persist()` has position 0. The processor asks after `flushBatch()`,
+ *   about the batch just flushed.
+ * * Other targets: positions count from the start of the transfer (the
+ *   task), so the first `persist()` call of a task has position 0 and the
+ *   positions continue across batches. The processor asks right after
+ *   `persist()`. A target that is used for more than one task starts
+ *   counting again after `persistAll()`.
+ *
+ * In both cases, the processor starts again at 0 for each task, also after
+ * a task failed (targets implementing `FailureAwareInterface` get `fail()`
+ * then). Equal records, e.g. two new records without ID, have different
+ * positions: a target has to identify the record by its position, not by
+ * its value.
  */
 interface IdentifyingTargetInterface
 {
@@ -35,6 +56,7 @@ interface IdentifyingTargetInterface
      * Returns the ID of a record this target persisted.
      *
      * @param array<mixed>|object $record the record as passed to `persist()`
+     * @param int<0, max> $position the 0-based index of the `persist()` call that received the record, since the last `flushBatch()` for batch aware targets, since the start of the transfer for others
      */
-    public function getTargetId(array|object $record): string;
+    public function getTargetId(array|object $record, int $position): string;
 }
