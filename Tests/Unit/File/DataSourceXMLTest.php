@@ -196,6 +196,14 @@ class DataSourceXMLTest extends TestCase
         $this->subject->resumeFrom('1:2');
     }
 
+    public function testThrowsForCursorWithTrailingNewline(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionCode(DataSourceXML::ERROR_INVALID_CURSOR);
+
+        $this->subject->resumeFrom("1\n");
+    }
+
     public function testReadsLocalFileByPath(): void
     {
         $directory = $this->createTemporaryDirectory();
@@ -288,6 +296,9 @@ class DataSourceXMLTest extends TestCase
             'lists not a list' => [['file' => 'a.xml', 'element' => 'item', 'lists' => 'tag'], false],
             'lists map' => [['file' => 'a.xml', 'element' => 'item', 'lists' => ['a' => 'tag']], false],
             'invalid list name' => [['file' => 'a.xml', 'element' => 'item', 'lists' => ['b:tag']], false],
+            'element name with trailing newline' => [['file' => 'a.xml', 'element' => "item\n"], false],
+            'prefix with trailing newline' => [['file' => 'a.xml', 'element' => 'item', 'namespaces' => ["b\n" => 'urn:b']], false],
+            'list name with trailing newline' => [['file' => 'a.xml', 'element' => 'item', 'lists' => ["tag\n"]], false],
         ];
     }
 

@@ -303,7 +303,7 @@ class DataSourceXML implements DataSourceInterface, ConfigurableInterface, Resum
         if ($cursor === '') {
             return 0;
         }
-        if (preg_match('/^\d+$/', $cursor) !== 1) {
+        if (preg_match('/^\d+$/D', $cursor) !== 1) {
             throw new \UnexpectedValueException(
                 \sprintf('Invalid cursor "%s" for the XML data source.', $cursor),
                 self::ERROR_INVALID_CURSOR
@@ -342,6 +342,6 @@ class DataSourceXML implements DataSourceInterface, ConfigurableInterface, Resum
 
     private static function isName(string $name): bool
     {
-        return preg_match('/^[A-Za-z_][A-Za-z0-9._-]*$/', $name) === 1;
+        return preg_match('/^[A-Za-z_][A-Za-z0-9._-]*$/D', $name) === 1;
     }
 }

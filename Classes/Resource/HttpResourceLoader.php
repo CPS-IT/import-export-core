@@ -129,7 +129,7 @@ final class HttpResourceLoader implements ResourceLoaderInterface
     private static function parseAllowedHost(string $allowedHost): array
     {
         $allowedHost = strtolower(trim($allowedHost));
-        if (preg_match('/^(\[[^\]]+\]|[^:\[\]]+):(\d+)$/', $allowedHost, $matches) === 1) {
+        if (preg_match('/^(\[[^\]]+\]|[^:\[\]]+):(\d+)$/D', $allowedHost, $matches) === 1) {
             return ['host' => rtrim($matches[1], '.'), 'port' => (int)$matches[2]];
         }
 
