@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.8.3 - 2026-12-06
+
+Changes that may need action are described in
+[UPGRADE.md](UPGRADE.md#083).
+
+### Changed
+
+* Documented behaviour of `DataTargetCSV`, `DataTargetQueue`, `QueueItem`,
+  `DataSourceCSV`, `DataSourceXML`, `XMLMapperPreProcessor`,
+  `ValidateXMLPreProcessor`, `ValidateXMLFinisher`,
+  `ResolveReferencePreProcessor`, `ValueRulesPreProcessor`, `DataSourceDBAL`
+  and `UnchangedRecordFilter` that differed from the docblocks or was not
+  documented; candidates for changes in 1.0 are collected in
+  [#216](https://github.com/CPS-IT/import-export-core/issues/216) ([#152](https://github.com/CPS-IT/import-export-core/issues/152))
+
+### Fixed
+
+* Cursors of the CSV and XML data sources, XML element, prefix and list
+  names and filter durations followed by a trailing newline are no longer
+  accepted ([#210](https://github.com/CPS-IT/import-export-core/issues/210))
+* `DataTargetCSV` throws a `PersistenceException` (1795200704) instead of a
+  `JsonException` for values that cannot be encoded ([#152](https://github.com/CPS-IT/import-export-core/issues/152))
+* `XMLMapperPreProcessor` applies rule maps to fields with `0` or `'0'`
+  ([#152](https://github.com/CPS-IT/import-export-core/issues/152))
+
 ## 0.8.2 - 2026-12-05
 
 Changes that may need action are described in
