@@ -100,11 +100,17 @@ final class Conditions
      */
     public static function columnTypes(Connection $connection, string $table): array
     {
+        // A warning of the schema manager, e.g. for a column it cannot read, means the introspection failed
+        set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+            throw new \ErrorException($message, 0, $severity, $file, $line);
+        });
         try {
             $columns = $connection->createSchemaManager()->introspectTable($table)->getColumns();
         } catch (\Throwable) {
             // E.g. a missing table, missing privileges, or a column the schema manager cannot read
             return [];
+        } finally {
+            restore_error_handler();
         }
         $types = [];
         foreach ($columns as $column) {
