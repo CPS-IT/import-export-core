@@ -176,7 +176,7 @@ The planned work is listed in the
   identifier such as `processor.set-values@1`, in addition to the class name;
   JSON schemas describe the configuration of each component, can validate it
   at runtime, and are the source of the documentation of the options.
-* 0.9.0: components of the extension that need no TYPO3 move into the core:
+* 0.10.0: components of the extension that need no TYPO3 move into the core:
   the `ArrayToXMLStream` converter and the file and XML stream targets, DBAL
   initializers, a structured lookup and a file storage interface. The
   extension keeps deprecated adapters and adds the TYPO3 parts by

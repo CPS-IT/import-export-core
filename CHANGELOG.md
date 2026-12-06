@@ -4,6 +4,35 @@ All notable changes to this project are documented in this file. The project
 follows [Semantic Versioning](https://semver.org/). While the version is `0.x`,
 a new minor version may contain breaking changes.
 
+## 0.9.0 - 2026-12-06
+
+This release has no breaking changes.
+
+### Added
+
+* Filter `filter.not-empty@1` (`Processor\NotEmptyFilter`): runs after the
+  pre-processors and skips records in which one of the configured fields is
+  missing or `null`, `''`, `0`, `'0'` or `[]`, e.g. relation rows whose
+  references `processor.resolve-reference@1` could not resolve ([#217](https://github.com/CPS-IT/import-export-core/issues/217))
+* `Dbal\LookupPreProcessor` (`processor.lookup@1`) looks up one row of a
+  table for each record and copies selected columns into the record, e.g. the
+  metadata of a file. This is a first part of the structured lookup
+  pre-processor, with equality conditions combined with AND ([#139](https://github.com/CPS-IT/import-export-core/issues/139))
+* Data targets can report records that they accepted in `persist()` but did
+  not write with `Persistence\ReportsRejectedRecordsInterface`, e.g. batch
+  aware targets that learn it only in `flushBatch()`. Rejected records are
+  counted as skipped, are not collected in the result and get no ID mapping
+  ([#112](https://github.com/CPS-IT/import-export-core/issues/112))
+
+### Fixed
+
+* `processor.relation-list@1` binds the record ID as integer only if it
+  consists of digits without leading zeros and is within the PHP integer
+  range; other IDs such as `'007'` are bound as string. On PostgreSQL, an ID
+  beyond the integer range compared with an integer column now fails with
+  SQLSTATE 22003 instead of matching the row with `PHP_INT_MAX`
+  ([#219](https://github.com/CPS-IT/import-export-core/issues/219))
+
 ## 0.8.3 - 2026-12-06
 
 Changes that may need action are described in
