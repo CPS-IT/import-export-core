@@ -143,6 +143,39 @@ final class ColumnTypeBindingTest extends TestCase
         self::assertStringContainsString('"untyped_items"', $messages[0]->getMessage());
     }
 
+    public function testLookupBindsComparisonOfMatchWithTypeOfColumn(): void
+    {
+        $record = $this->createLookup(['match' => ['import_id' => ['field' => 'value', 'op' => '<>']]])->process(['value' => 42]);
+
+        self::assertSame(['value' => 42, 'title' => 'string 042'], $record);
+        self::assertSame(['42'], $this->connection->lastParameters);
+        self::assertSame([ParameterType::STRING], $this->connection->lastTypes);
+    }
+
+    public function testLookupBindsPrefixedListWithTypeOfColumn(): void
+    {
+        $subject = $this->createLookup([
+            'match' => ['uid' => ['field' => 'values', 'prefix' => '', 'op' => 'in', 'keepOrder' => true]],
+            'multiple' => ['field' => 'rows'],
+        ]);
+
+        self::assertSame(['values' => ['2', '1'], 'rows' => [['title' => 'string 042'], ['title' => 'string 42']]], $subject->process(['values' => ['2', '1']]));
+        self::assertSame([[2, 1], 2, 1], $this->connection->lastParameters);
+        self::assertSame([ArrayParameterType::INTEGER, ParameterType::INTEGER, ParameterType::INTEGER], $this->connection->lastTypes);
+    }
+
+    public function testLookupBindsFilterWithTypeOfColumn(): void
+    {
+        $record = $this->createLookup([
+            'match' => ['uid' => 'uid'],
+            'filter' => ['any' => [['field' => 'import_id', 'op' => '=', 'value' => 42], ['field' => 'import_id', 'op' => 'in', 'value' => [7, '8']]]],
+        ])->process(['uid' => '1']);
+
+        self::assertSame(['uid' => '1', 'title' => 'string 42'], $record);
+        self::assertSame([1, '42', ['7', '8']], $this->connection->lastParameters);
+        self::assertSame([ParameterType::INTEGER, ParameterType::STRING, ArrayParameterType::STRING], $this->connection->lastTypes);
+    }
+
     public function testLookupDoesNotReportKnownColumnTypes(): void
     {
         $subject = $this->createLookup(['match' => ['import_id' => 'value']]);

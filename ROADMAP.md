@@ -48,7 +48,7 @@ TYPO3 database connections) by implementing core interfaces.
 |-------|------|
 | [#137](https://github.com/CPS-IT/import-export-core/issues/137) | `ArrayToXMLStream`, `DataTargetFileStream`, `DataTargetXMLStream` and `FileInfo` |
 | [#138](https://github.com/CPS-IT/import-export-core/issues/138) | DBAL initializers (delete, insert, truncate, update) with structured conditions |
-| [#139](https://github.com/CPS-IT/import-export-core/issues/139) | Structured lookup pre-processor (replaces `LookUpDB` and `SetL10nParent` of the extension); a first part (`processor.lookup@1`) is in 0.9.0 |
+| [#139](https://github.com/CPS-IT/import-export-core/issues/139) | Structured lookup pre-processor (replaces `LookUpDB` and `SetL10nParent` of the extension); a first part (`processor.lookup@1`) is in 0.9.0; the second part adds operators, OR groups, relative dates, `in` with `keepOrder`, value prefixes, free target fields, `onMissing: remove` and lists of rows |
 | [#140](https://github.com/CPS-IT/import-export-core/issues/140) | File storage interface; `MoveFile` and `WriteFile` |
 
 New components get identifiers and schemas as described for 0.8.0.

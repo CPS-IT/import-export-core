@@ -22,19 +22,25 @@ use CPSIT\ImportExportCore\LoggingInterface;
 use CPSIT\ImportExportCore\LoggingTrait;
 use CPSIT\ImportExportCore\Messaging\Message;
 use CPSIT\ImportExportCore\Pipeline\PreProcessorInterface;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
 
 /**
- * Looks up one row of a table for each record and copies selected columns
- * into the record, e.g. the metadata of a file. Requires the package
+ * Looks up rows of a table for each record and copies selected columns into
+ * the record, e.g. the metadata of a file. Requires the package
  * doctrine/dbal.
  *
- * Runs one query per record. The row is found by equality conditions on
- * values of the record (`match`) and on constants (`values`), combined with
- * AND. There are no implicit restrictions (e.g. on deleted or hidden rows);
- * state them as conditions. Without `orderBy`, the conditions should match at
- * most one row. If no row is found, or a field of `match` is empty in the
- * record, the record is kept unchanged (`onMissing: keep`) or an exception is
- * thrown (`onMissing: fail`).
+ * Runs one query per record. The rows are found by conditions on values of
+ * the record (`match`), equality conditions on constants (`values`) and a
+ * structured `filter` (comparisons, NULL checks, AND/OR/NOT groups, dates
+ * relative to the current time), combined with AND. There are no implicit
+ * restrictions (e.g. on deleted or hidden rows); state them as conditions.
+ * Without `multiple`, the first row is copied into the record; without
+ * `orderBy`, the conditions should match at most one row then. With
+ * `multiple`, the rows are written as a list into one field. If no row is
+ * found, or a field of `match` is empty in the record, the record is kept
+ * unchanged (`onMissing: keep`), the target fields are removed
+ * (`onMissing: remove`) or an exception is thrown (`onMissing: fail`).
  */
 #[AsComponent('processor.lookup@1')]
 final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInterface, LoggingInterface
@@ -44,6 +50,7 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
 
     public const string ON_MISSING_KEEP = 'keep';
     public const string ON_MISSING_FAIL = 'fail';
+    public const string ON_MISSING_REMOVE = 'remove';
 
     /**
      * Message ID: the types of the columns of the table cannot be read (or it
@@ -53,12 +60,26 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
     public const int NOTICE_COLUMN_TYPES_UNKNOWN = 1794700043;
 
     /**
+     * Operators of `match` entries given as map
+     */
+    private const array MATCH_OPERATORS = ['=', '<>', '<', '<=', '>', '>=', 'like', 'notLike', 'in', 'notIn'];
+
+    private const array MATCH_KEYS = ['field', 'prefix', 'op', 'keepOrder'];
+
+    private const array MULTIPLE_KEYS = ['field', 'limit'];
+
+    /**
      * @var array<string, array<string, Conditions::COLUMN_*>> types of the columns by connection and table
      */
     private array $columnTypes = [];
 
-    public function __construct(private readonly ConnectionProviderInterface $connectionProvider)
-    {
+    /**
+     * @param (\Closure(): \DateTimeImmutable)|null $clock current time, for the relative dates of `filter`; default: the system clock
+     */
+    public function __construct(
+        private readonly ConnectionProviderInterface $connectionProvider,
+        private readonly ?\Closure $clock = null,
+    ) {
     }
 
     public function isConfigurationValid(array $configuration): bool
@@ -71,13 +92,8 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
             return false;
         }
         $match = $configuration['match'] ?? null;
-        if (!\is_array($match) || $match === [] || self::hasDuplicates(array_keys($match))) {
+        if (!\is_array($match) || $match === [] || self::hasDuplicates(array_keys($match)) || !self::isValidMatch($match)) {
             return false;
-        }
-        foreach ($match as $column => $field) {
-            if (!Identifier::isColumn($column) || !\is_string($field) || $field === '') {
-                return false;
-            }
         }
         $values = $configuration['values'] ?? [];
         if (!\is_array($values)) {
@@ -88,102 +104,309 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
                 return false;
             }
         }
+        if (isset($configuration['filter']) && !Filter::isValid($configuration['filter'])) {
+            return false;
+        }
+        if (isset($configuration['timezone']) && !self::isTimezone($configuration['timezone'])) {
+            return false;
+        }
 
-        return self::isValidColumnList($configuration['columns'] ?? null)
-            && \is_string($configuration['prefix'] ?? '')
+        $prefix = $configuration['prefix'] ?? '';
+
+        return \is_string($prefix)
+            && self::isValidColumnList($configuration['columns'] ?? null, $prefix)
             && self::isValidOrderBy($configuration['orderBy'] ?? [])
-            && \in_array($configuration['onMissing'] ?? self::ON_MISSING_KEEP, [self::ON_MISSING_KEEP, self::ON_MISSING_FAIL], true);
+            && self::isValidMultiple($configuration['multiple'] ?? null)
+            && \in_array(
+                $configuration['onMissing'] ?? self::ON_MISSING_KEEP,
+                [self::ON_MISSING_KEEP, self::ON_MISSING_FAIL, self::ON_MISSING_REMOVE],
+                true
+            );
     }
 
     public function process(array $record): array
     {
         $conditions = $this->buildConditions($record);
-        $row = $conditions === [] ? false : $this->fetchRow($conditions);
-        if ($row === false) {
+        if ($conditions === null) {
+            return $record;
+        }
+        $rows = $this->fetchRows(...$conditions);
+        if ($rows === []) {
+            return $this->handleMissing(
+                $record,
+                \sprintf('No row of table "%s" matches the record.', $this->configuration['table']),
+                1794700042
+            );
+        }
+        $multiple = $this->configuration['multiple'] ?? null;
+        if (\is_array($multiple)) {
+            $record[(string)$multiple['field']] = array_map(fn (array $row): array => $this->mapRow($row, []), $rows);
+
             return $record;
         }
 
-        /** @var list<string> $columns */
-        $columns = $this->configuration['columns'];
-        $prefix = (string)($this->configuration['prefix'] ?? '');
-        foreach ($columns as $index => $column) {
-            $record[$prefix . $column] = $row[$index] ?? null;
+        return $this->mapRow($rows[0], $record);
+    }
+
+    /**
+     * The conditions of `match` with the values of the record and those of
+     * `values`: equality and IN conditions by column, further comparisons in
+     * the form of `filter`, and the column and values of the `match` entry
+     * with `keepOrder`; null if a field of `match` is empty (after
+     * `handleMissing()`)
+     *
+     * @param array<string, mixed> $record
+     * @return array{array<string, mixed>, list<array<string, mixed>>, array{string, list<int|string>}|null}|null
+     */
+    private function buildConditions(array &$record): ?array
+    {
+        /** @var array<string, string|array<string, mixed>> $match */
+        $match = $this->configuration['match'];
+        $equal = [];
+        $comparisons = [];
+        $order = null;
+        foreach ($match as $column => $entry) {
+            $field = \is_string($entry) ? $entry : (string)$entry['field'];
+            $prefix = \is_array($entry) ? (string)($entry['prefix'] ?? '') : '';
+            $operator = \is_array($entry) ? (string)($entry['op'] ?? '=') : '=';
+            $isList = $operator === 'in' || $operator === 'notIn';
+            $value = $isList
+                ? self::listValue($record[$field] ?? null, $prefix)
+                : self::singleValue($record[$field] ?? null, $prefix);
+            if ($value === null) {
+                $record = $this->handleMissing(
+                    $record,
+                    \sprintf('Field "%s" of the record is empty, so no row of table "%s" can be looked up.', $field, $this->configuration['table']),
+                    1794700041
+                );
+
+                return null;
+            }
+            if ($operator === '=' || $operator === 'in') {
+                $equal[$column] = $value;
+            } else {
+                $comparisons[] = ['field' => $column, 'op' => $operator, 'value' => \in_array($operator, ['like', 'notLike'], true) ? (string)$value : $value];
+            }
+            if (\is_array($entry) && ($entry['keepOrder'] ?? false) === true && \is_array($value)) {
+                $order = [$column, $value];
+            }
+        }
+        /** @var array<string, int|float|string|bool> $values */
+        $values = $this->configuration['values'] ?? [];
+
+        return [$equal + $values, $comparisons, $order];
+    }
+
+    /**
+     * The value of a field for a comparison with a single value: prefix +
+     * value, a string of digits as integer as in
+     * `Conditions::integerOrString()`; null if it is missing, empty or not
+     * scalar
+     */
+    private static function singleValue(mixed $value, string $prefix): int|float|string|bool|null
+    {
+        if (!\is_scalar($value) || $value === '') {
+            return null;
+        }
+        if ($prefix !== '') {
+            $value = $prefix . (\is_bool($value) ? (int)$value : $value);
+        }
+
+        return \is_string($value) ? Conditions::integerOrString($value) : $value;
+    }
+
+    /**
+     * The value of a field for `in` and `notIn`: the items of an array, or a
+     * scalar as the only item, each as prefix + item, strings of digits as
+     * integers; `null` and `''` items are left out. Null if no item is left
+     * or an item is not an integer or string.
+     *
+     * @return non-empty-list<int|string>|null
+     */
+    private static function listValue(mixed $value, string $prefix): ?array
+    {
+        $items = [];
+        foreach (\is_array($value) ? $value : [$value] as $item) {
+            if ($item === null || $item === '') {
+                continue;
+            }
+            if (!\is_int($item) && !\is_string($item)) {
+                return null;
+            }
+            $item = $prefix . $item;
+            $items[] = Conditions::integerOrString($item);
+        }
+
+        return $items === [] ? null : $items;
+    }
+
+    /**
+     * @param array<string, mixed> $equal
+     * @param list<array<string, mixed>> $comparisons
+     * @param array{string, list<int|string>}|null $order
+     * @return list<list<mixed>>
+     */
+    private function fetchRows(array $equal, array $comparisons, ?array $order): array
+    {
+        $configuration = $this->configuration;
+        /** @var string $connectionName */
+        $connectionName = $configuration['connection'] ?? ConnectionProviderInterface::DEFAULT_CONNECTION;
+        $connection = $this->connectionProvider->getConnection($connectionName);
+        $table = (string)$configuration['table'];
+        $columnTypes = $this->columnTypes($connectionName, $table);
+        $query = Queries::builder($connection)
+            ->select(...array_map(static fn (string $column): string => Identifier::quote($connection, $column), array_keys($this->targetFields())))
+            ->from(Identifier::quote($connection, $table));
+        Conditions::apply($query, $connection, $equal, $columnTypes);
+        $filter = $configuration['filter'] ?? null;
+        if (\is_array($filter)) {
+            $comparisons[] = $filter;
+        }
+        if ($comparisons !== []) {
+            Filter::apply($query, $connection, $table, ['all' => $comparisons], $this->now(), $columnTypes);
+        }
+        if ($order !== null) {
+            self::orderByValues($query, $connection, $order[0], Conditions::forColumnType($order[1], $columnTypes[strtolower($order[0])] ?? null));
+        }
+        /** @var array<string, string> $orderBy */
+        $orderBy = $configuration['orderBy'] ?? [];
+        foreach ($orderBy as $column => $direction) {
+            $query->addOrderBy(Identifier::quote($connection, $column), strtoupper($direction));
+        }
+        $multiple = $configuration['multiple'] ?? null;
+        $limit = \is_array($multiple) ? ($multiple['limit'] ?? null) : 1;
+        if (\is_int($limit)) {
+            $query->setMaxResults($limit);
+        }
+
+        return $query->executeQuery()->fetchAllNumeric();
+    }
+
+    /**
+     * Sorts the rows by the position of the value of the column in `$values`:
+     * `ORDER BY CASE column WHEN :v1 THEN 0 WHEN :v2 THEN 1 ... END`
+     *
+     * @param array<mixed> $values
+     */
+    private static function orderByValues(QueryBuilder $query, Connection $connection, string $column, array $values): void
+    {
+        $cases = [];
+        foreach (array_values($values) as $position => $value) {
+            $cases[] = 'WHEN ' . $query->createNamedParameter($value, Conditions::type($value)) . ' THEN ' . $position;
+        }
+        $query->addOrderBy('CASE ' . Identifier::quote($connection, $column) . ' ' . implode(' ', $cases) . ' ELSE ' . \count($cases) . ' END');
+    }
+
+    /**
+     * Writes the columns of the row into the fields of `columns`
+     *
+     * @param list<mixed> $row
+     * @param array<string, mixed> $record
+     * @return array<string, mixed>
+     */
+    private function mapRow(array $row, array $record): array
+    {
+        foreach (array_values($this->targetFields()) as $index => $field) {
+            $record[$field] = $row[$index] ?? null;
         }
 
         return $record;
     }
 
     /**
-     * The conditions of `match` with the values of the record, followed by
-     * those of `values`; an empty array if a field of `match` is empty
-     * (`onMissing: keep`)
+     * The field of each column of `columns`, by column: prefix + column name
+     * for a column given as string, `field` for a column given as map
+     *
+     * @return array<string, string>
+     */
+    private function targetFields(): array
+    {
+        /** @var list<string|array{column: string, field: string}> $columns */
+        $columns = $this->configuration['columns'];
+        $prefix = (string)($this->configuration['prefix'] ?? '');
+        $fields = [];
+        foreach ($columns as $column) {
+            if (\is_string($column)) {
+                $fields[$column] = $prefix . $column;
+            } else {
+                $fields[$column['column']] = $column['field'];
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * With `onMissing: fail` throws, with `remove` removes the target fields
+     * from the record (the fields of `columns`, or the field of `multiple`),
+     * with `keep` returns the record unchanged
      *
      * @param array<string, mixed> $record
      * @return array<string, mixed>
      */
-    private function buildConditions(array $record): array
+    private function handleMissing(array $record, string $description, int $code): array
     {
-        /** @var array<string, string> $match */
-        $match = $this->configuration['match'];
-        $conditions = [];
-        foreach ($match as $column => $field) {
-            $value = $record[$field] ?? null;
-            if (!\is_scalar($value) || $value === '') {
-                $this->handleMissing(
-                    \sprintf('Field "%s" of the record is empty, so no row of table "%s" can be looked up.', $field, $this->configuration['table']),
-                    1794700041
-                );
-
-                return [];
-            }
-            $conditions[$column] = \is_string($value) ? Conditions::integerOrString($value) : $value;
-        }
-        /** @var array<string, int|float|string|bool> $values */
-        $values = $this->configuration['values'] ?? [];
-
-        return $conditions + $values;
-    }
-
-    /**
-     * @param array<string, mixed> $conditions
-     * @return list<mixed>|false
-     */
-    private function fetchRow(array $conditions): array|false
-    {
-        $configuration = $this->configuration;
-        /** @var string $connectionName */
-        $connectionName = $configuration['connection'] ?? ConnectionProviderInterface::DEFAULT_CONNECTION;
-        $connection = $this->connectionProvider->getConnection($connectionName);
-        /** @var list<string> $columns */
-        $columns = $configuration['columns'];
-        $query = Queries::builder($connection)
-            ->select(...array_map(static fn (string $column): string => Identifier::quote($connection, $column), $columns))
-            ->from(Identifier::quote($connection, (string)$configuration['table']));
-        Conditions::apply($query, $connection, $conditions, $this->columnTypes($connectionName, (string)$configuration['table']));
-        /** @var array<string, string> $orderBy */
-        $orderBy = $configuration['orderBy'] ?? [];
-        foreach ($orderBy as $column => $direction) {
-            $query->addOrderBy(Identifier::quote($connection, $column), strtoupper($direction));
-        }
-        $row = $query->setMaxResults(1)->executeQuery()->fetchNumeric();
-        if ($row === false) {
-            $this->handleMissing(
-                \sprintf('No row of table "%s" matches the record.', $configuration['table']),
-                1794700042
-            );
-        }
-
-        return $row;
-    }
-
-    /**
-     * Throws with `onMissing: fail`; with `keep` the record stays unchanged
-     */
-    private function handleMissing(string $description, int $code): void
-    {
-        if (($this->configuration['onMissing'] ?? self::ON_MISSING_KEEP) === self::ON_MISSING_FAIL) {
+        $onMissing = $this->configuration['onMissing'] ?? self::ON_MISSING_KEEP;
+        if ($onMissing === self::ON_MISSING_FAIL) {
             throw new \UnexpectedValueException($description, $code);
         }
+        if ($onMissing === self::ON_MISSING_REMOVE) {
+            $multiple = $this->configuration['multiple'] ?? null;
+            $fields = \is_array($multiple) ? [(string)$multiple['field']] : $this->targetFields();
+            foreach ($fields as $field) {
+                unset($record[$field]);
+            }
+        }
+
+        return $record;
+    }
+
+    /**
+     * The current time, in the time zone `timezone`
+     */
+    private function now(): \DateTimeImmutable
+    {
+        $timezone = $this->configuration['timezone'] ?? null;
+        $now = $this->clock !== null ? ($this->clock)() : new \DateTimeImmutable();
+
+        return $now->setTimezone(new \DateTimeZone(\is_string($timezone) ? $timezone : date_default_timezone_get()));
+    }
+
+    /**
+     * @param array<mixed> $match
+     */
+    private static function isValidMatch(array $match): bool
+    {
+        $keepOrder = 0;
+        foreach ($match as $column => $entry) {
+            if (!Identifier::isColumn($column)) {
+                return false;
+            }
+            if (\is_string($entry)) {
+                if ($entry === '') {
+                    return false;
+                }
+                continue;
+            }
+            if (!\is_array($entry)
+                || array_diff(array_keys($entry), self::MATCH_KEYS) !== []
+                || !\is_string($entry['field'] ?? null)
+                || $entry['field'] === ''
+                || !\is_string($entry['prefix'] ?? '')
+                || !\in_array($entry['op'] ?? '=', self::MATCH_OPERATORS, true)
+                || !\is_bool($entry['keepOrder'] ?? false)
+            ) {
+                return false;
+            }
+            if (($entry['keepOrder'] ?? false) === true) {
+                if (($entry['op'] ?? '=') !== 'in') {
+                    return false;
+                }
+                ++$keepOrder;
+            }
+        }
+
+        return $keepOrder <= 1;
     }
 
     /**
@@ -200,18 +423,56 @@ final class LookupPreProcessor implements PreProcessorInterface, ConfigurableInt
         return false;
     }
 
-    private static function isValidColumnList(mixed $columns): bool
+    /**
+     * A non-empty list of column names or maps `{column, field}`; no column
+     * twice (in any letter case), no field twice (prefix + column name for a
+     * column name)
+     */
+    private static function isValidColumnList(mixed $columns, string $prefix): bool
     {
         if (!\is_array($columns) || $columns === [] || !array_is_list($columns)) {
             return false;
         }
+        $names = [];
+        $fields = [];
         foreach ($columns as $column) {
+            if (\is_array($column)) {
+                $keys = array_keys($column);
+                sort($keys);
+                if ($keys !== ['column', 'field'] || !\is_string($column['field']) || $column['field'] === '') {
+                    return false;
+                }
+                $fields[] = $column['field'];
+                $column = $column['column'];
+            } elseif (\is_string($column)) {
+                $fields[] = $prefix . $column;
+            }
             if (!Identifier::isColumn($column)) {
                 return false;
             }
+            $names[] = $column;
         }
 
-        return !self::hasDuplicates($columns);
+        return !self::hasDuplicates($names) && \count(array_unique($fields)) === \count($fields);
+    }
+
+    private static function isValidMultiple(mixed $multiple): bool
+    {
+        if ($multiple === null) {
+            return true;
+        }
+        if (!\is_array($multiple) || array_diff(array_keys($multiple), self::MULTIPLE_KEYS) !== []) {
+            return false;
+        }
+
+        return \is_string($multiple['field'] ?? null)
+            && $multiple['field'] !== ''
+            && (!\array_key_exists('limit', $multiple) || (\is_int($multiple['limit']) && $multiple['limit'] >= 1));
+    }
+
+    private static function isTimezone(mixed $timezone): bool
+    {
+        return \is_string($timezone) && \in_array($timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true);
     }
 
     /**

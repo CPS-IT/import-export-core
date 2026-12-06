@@ -58,10 +58,10 @@ Options (schema `source.database@1`):
     - `any` (list of maps, required, not empty): Conditions of which at least one must apply.
   - map with `not`: The condition does not apply.
     - `not` (map, required): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
-  - map with `field`, `op` and `value`: Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; otherwise a number, string, boolean or relative date.
+  - map with `field`, `op` and `value`: Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; for `like` and `notLike` a string; otherwise a number, string, boolean or relative date.
     - `field` (string, required): Column name: letters, digits and `_`, not starting with a digit.
-    - `op` (string, required): Comparison operator. `in` and `notIn` need a list as `value`. Values: `'='`, `'<>'`, `'<'`, `'<='`, `'>'`, `'>='`, `in`, `notIn`.
-    - `value` (string, number or boolean, list of integers or strings, or map, required): Value to compare with: a number, string or boolean, a relative date, or for `in` and `notIn` a non-empty list of integers or strings. Passed as parameter.
+    - `op` (string, required): Comparison operator. `in` and `notIn` need a list as `value`, `like` and `notLike` a string (a pattern with the wildcards `%` and `_`; the escape character is the default of the database: a backslash on MySQL, MariaDB and PostgreSQL, none on SQLite). Values: `'='`, `'<>'`, `'<'`, `'<='`, `'>'`, `'>='`, `like`, `notLike`, `in`, `notIn`.
+    - `value` (string, number or boolean, list of integers or strings, or map, required): Value to compare with: a number, string or boolean, a relative date, for `in` and `notIn` a non-empty list of integers or strings, for `like` and `notLike` a string. Passed as parameter.
       - map with `date`: A date relative to the start of the read, in the time zone `timezone`, e.g. `{date: -P2Y, from: today}` for today two years ago.
         - `date` (string, required): ISO 8601 duration with an optional sign, e.g. `-P2Y`, `-P1D` or `PT12H`. Without sign, it is added.
         - `from` (string, default `now`): `now`, or `today` at 00:00. Values: `now`, `today`.
@@ -380,28 +380,70 @@ Key in the task: `preProcessors`
 
 Identifier: `processor.lookup@1`
 
-Looks up one row of a table for each record and copies selected columns
-into the record, e.g. the metadata of a file. Requires the package
+Looks up rows of a table for each record and copies selected columns into
+the record, e.g. the metadata of a file. Requires the package
 doctrine/dbal.
 
-Runs one query per record. The row is found by equality conditions on
-values of the record (`match`) and on constants (`values`), combined with
-AND. There are no implicit restrictions (e.g. on deleted or hidden rows);
-state them as conditions. Without `orderBy`, the conditions should match at
-most one row. If no row is found, or a field of `match` is empty in the
-record, the record is kept unchanged (`onMissing: keep`) or an exception is
-thrown (`onMissing: fail`).
+Runs one query per record. The rows are found by conditions on values of
+the record (`match`), equality conditions on constants (`values`) and a
+structured `filter` (comparisons, NULL checks, AND/OR/NOT groups, dates
+relative to the current time), combined with AND. There are no implicit
+restrictions (e.g. on deleted or hidden rows); state them as conditions.
+Without `multiple`, the first row is copied into the record; without
+`orderBy`, the conditions should match at most one row then. With
+`multiple`, the rows are written as a list into one field. If no row is
+found, or a field of `match` is empty in the record, the record is kept
+unchanged (`onMissing: keep`), the target fields are removed
+(`onMissing: remove`) or an exception is thrown (`onMissing: fail`).
 
 Options (schema `processor.lookup@1`):
 
 - `table` (string, required): Table to read, optionally `schema.table`. Letters, digits and `_`, not starting with a digit.
 - `connection` (string, default `default`, not empty): Name of the database connection in the connection provider of the application.
-- `match` (map, required, not empty): Column => field of the record, a map, not a list: the column must equal the value of the field; several entries are combined with AND; a column must not occur twice (in any letter case). The value is passed with the type of the column, read once from the database schema: for an integer column, a string of digits only, without leading zeros and within the PHP integer range (e.g. `'42'`, not `'007'` or `'-5'`), is passed as integer, other strings as string; for a string, text, enum, binary or blob column, an integer is passed as string. For columns of other types, or if the schema cannot be read (e.g. for `schema.table` on MySQL, MariaDB or SQLite), such a string of digits is passed as integer, other values as they are. If a field is missing, `null` or `''`, no row is looked up (see `onMissing`); a field holding an array or another non-scalar value is treated the same way for now (this case is reserved for a later extension, e.g. `IN`). Column names: letters, digits and `_`, not starting with a digit.
-- `values` (map): Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` by AND. Strings and integers are passed with the type of the column as in `match`; for columns of other types, or if the schema cannot be read, values are passed as they are. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.
-- `columns` (list of strings, required, not empty): Columns to copy into the record; a column must not occur twice (in any letter case). Existing values in the record are replaced; the values are set as returned by the database driver. Letters, digits and `_`, not starting with a digit.
-- `prefix` (string, default `''`): Prefix of the fields that receive the columns: the field of a column is prefix + column name. Note that without prefix, a column with the name of a field of the record replaces its value, e.g. `uid` replaces the source ID of the record.
-- `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive). The first row in this order is used. Without `orderBy`, the conditions should match at most one row; otherwise the database decides which row is used. Column names: letters, digits and `_`, not starting with a digit.
-- `onMissing` (string, default `keep`): What happens if no row is found or a field of `match` is empty: `keep` leaves the record unchanged, `fail` throws an exception (code 1794700041 for an empty field, 1794700042 if no row is found) and the task fails. Values: `keep`, `fail`.
+- `match` (map, required, not empty): Column => field of the record, a map, not a list: conditions on values of the record, combined with AND; a column must not occur twice (in any letter case). Given as string, the column must equal the value of the field. Given as map `{field, prefix, op, keepOrder}`, `prefix` is put in front of the value and `op` selects the comparison; with `in` and `notIn` the field may hold an array. The value is passed with the type of the column, read once from the database schema: for an integer column, a string of digits only, without leading zeros and within the PHP integer range (e.g. `'42'`, not `'007'` or `'-5'`), is passed as integer, other strings as string; for a string, text, enum, binary or blob column, an integer is passed as string. For columns of other types, or if the schema cannot be read (e.g. for `schema.table` on MySQL, MariaDB or SQLite), such a string of digits is passed as integer, other values as they are. If a field is missing, `null` or `''`, or holds an array or another non-scalar value (except for `in` and `notIn`), no row is looked up (see `onMissing`). Column names: letters, digits and `_`, not starting with a digit.
+  - map with `field`: Condition on the value of a field of the record.
+    - `field` (string, required, not empty): Field of the record.
+    - `prefix` (string, default `''`): Put in front of the value of the field (of each item for `in` and `notIn`), e.g. `news_` to find `news_42` for the value `42`.
+    - `op` (string, default `'='`): Comparison of the column with the value. With `in` and `notIn`, the field may hold an array of integers and strings (`null` and `''` items are left out) or a single value; an empty array counts as empty field. With `like` and `notLike`, the value is a pattern with the wildcards `%` and `_`. Values: `'='`, `'<>'`, `'<'`, `'<='`, `'>'`, `'>='`, `like`, `notLike`, `in`, `notIn`.
+    - `keepOrder` (boolean, default `false`): Only with `op: in`, and in one entry at most: sorts the rows by the position of their value in the array of the record, before `orderBy`. Without `multiple`, the row of the first value that has a row is used.
+- `values` (map): Column => constant, a map, not a list: further conditions, the column must equal the value (string, number or boolean); combined with `match` and `filter` by AND. Strings and integers are passed with the type of the column as in `match`; for columns of other types, or if the schema cannot be read, values are passed as they are. Booleans are passed as boolean parameters and are meant for boolean columns only; use `0` and `1` for integer flags such as `deleted`. A column must not be in both `match` and `values` (in any letter case). Column names: letters, digits and `_`, not starting with a digit.
+- `filter` (map): Further conditions on constants, combined with `match` and `values` by AND, in the form of `filter` of `source.database@1`: comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`, `like`, `notLike`, `in`, `notIn`), NULL checks, `all`/`any`/`not` groups (AND, OR, NOT), dates relative to the current time (e.g. `{date: P0D}` for now) and `exists`/`notExists` on a related table. Values on columns of `table` are passed with the type of the column as in `values`; values within `exists` and `notExists` are passed as they are. Conditions may be nested at most 8 levels deep. Values of the record cannot be used here; use `match`.
+  - map with `all`: All conditions of the non-empty list apply (AND).
+    - `all` (list of maps, required, not empty): Conditions that must all apply.
+  - map with `any`: One of the conditions of the non-empty list applies (OR).
+    - `any` (list of maps, required, not empty): Conditions of which at least one must apply.
+  - map with `not`: The condition does not apply.
+    - `not` (map, required): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
+  - map with `field`, `op` and `value`: Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; for `like` and `notLike` a string; otherwise a number, string, boolean or relative date.
+    - `field` (string, required): Column name: letters, digits and `_`, not starting with a digit.
+    - `op` (string, required): Comparison operator. `in` and `notIn` need a list as `value`, `like` and `notLike` a string (a pattern with the wildcards `%` and `_`; the escape character is the default of the database: a backslash on MySQL, MariaDB and PostgreSQL, none on SQLite). Values: `'='`, `'<>'`, `'<'`, `'<='`, `'>'`, `'>='`, `like`, `notLike`, `in`, `notIn`.
+    - `value` (string, number or boolean, list of integers or strings, or map, required): Value to compare with: a number, string or boolean, a relative date, for `in` and `notIn` a non-empty list of integers or strings, for `like` and `notLike` a string. Passed as parameter.
+      - map with `date`: A date relative to the start of the read, in the time zone `timezone`, e.g. `{date: -P2Y, from: today}` for today two years ago.
+        - `date` (string, required): ISO 8601 duration with an optional sign, e.g. `-P2Y`, `-P1D` or `PT12H`. Without sign, it is added.
+        - `from` (string, default `now`): `now`, or `today` at 00:00. Values: `now`, `today`.
+        - `format` (string, default `timestamp`): Unix timestamp, `Y-m-d` or `Y-m-d H:i:s`. Values: `timestamp`, `date`, `datetime`.
+  - map with `field` and `op`: The column is NULL (`isNull`) or not (`isNotNull`).
+    - `field` (string, required): Column name: letters, digits and `_`, not starting with a digit.
+    - `op` (string, required): `isNull` or `isNotNull`; no `value`. Values: `isNull`, `isNotNull`.
+  - map with `exists`: A row exists in a related table.
+    - `exists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
+      - `table` (string, required): Table name, optionally qualified by a schema (`schema.table`). Letters, digits and `_`, not starting with a digit.
+      - `match` (map, required, not empty): Column of the related table => column of the outer table. The rows match if the values are equal. Column names: letters, digits and `_`, not starting with a digit.
+      - `filter` (map): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
+  - map with `notExists`: No row exists in a related table.
+    - `notExists` (map, required): Rows of a related table: `match` maps columns of that table to columns of the outer table; the optional `filter` refers to the columns of the related table.
+- `timezone` (string, not empty): Time zone of the relative dates in `filter`, an IANA name such as `Europe/Berlin`, known to PHP. Default: PHP's default time zone. The current time is taken once per record. Example: `Europe/Berlin`.
+- `columns` (list of strings or maps, required, not empty): Columns to copy into the record: a column name, written to the field `prefix` + column name, or a map `{column, field}`, written to `field` (without `prefix`). A column must not occur twice (in any letter case), and a field must not occur twice. Existing values in the record are replaced; the values are set as returned by the database driver. Column names: letters, digits and `_`, not starting with a digit.
+  - string: Column name: letters, digits and `_`, not starting with a digit.
+  - map with `column` and `field`: Column with the field of the record that receives it.
+    - `column` (string, required): Column name: letters, digits and `_`, not starting with a digit.
+    - `field` (string, required, not empty): Field of the record that receives the column; `prefix` is not applied.
+- `prefix` (string, default `''`): Prefix of the fields that receive the columns given by name: the field of such a column is prefix + column name. Not applied to columns given as map `{column, field}`. Note that without prefix, a column with the name of a field of the record replaces its value, e.g. `uid` replaces the source ID of the record.
+- `orderBy` (map): Sort order, column => `ASC` or `DESC` (not case-sensitive), after the order of `keepOrder`. Without `multiple`, the first row in this order is used; without `orderBy`, the conditions should match at most one row then, otherwise the database decides which row is used. Column names: letters, digits and `_`, not starting with a digit.
+- `multiple` (map): Writes all matching rows (in the order of `keepOrder` and `orderBy`) as a list into one field of the record, instead of copying the first row into the record. Each row is a map with the fields of `columns` as keys.
+  - `field` (string, required, not empty): Field of the record that receives the list of rows. An existing value is replaced.
+  - `limit` (integer, minimum 1): Maximum number of rows. Default: all matching rows.
+- `onMissing` (string, default `keep`): What happens if no row is found or a field of `match` is empty: `keep` leaves the record unchanged, `remove` removes the fields of `columns` (or the field of `multiple`) from the record, `fail` throws an exception (code 1794700041 for an empty field, 1794700042 if no row is found) and the task fails. Values: `keep`, `fail`, `remove`.
 - `disable` (boolean, integer or string, or map): Disables the component: `true`, `1` or `'1'` always; `{expression: ...}` if the expression (Symfony ExpressionLanguage, variables `record` and `result`) is true; `{if: {result: {hasMessage: '1234,5678'}}}` if the result has a message with one of the IDs. With both `expression` and `if`, the component is disabled if one of them applies. `false`, `0` and `'0'` do not disable it. A disabled component is skipped for the current record only.
 
 Examples:
@@ -437,6 +479,57 @@ config:
   orderBy:
     tstamp: desc
   onMissing: fail
+```
+
+```yaml
+component: processor.lookup@1
+config:
+  table: tx_news_domain_model_news
+  match:
+    import_id:
+      field: parent
+      prefix: news_
+  values:
+    sys_language_uid: 0
+    deleted: 0
+    hidden: 0
+  filter:
+    all:
+      - field: starttime
+        op: '<='
+        value:
+          date: P0D
+      - any:
+          - field: endtime
+            op: '='
+            value: 0
+          - field: endtime
+            op: '>'
+            value:
+              date: P0D
+  columns:
+    - column: uid
+      field: l10n_parent
+  onMissing: remove
+```
+
+```yaml
+component: processor.lookup@1
+config:
+  table: sys_category
+  match:
+    uid:
+      field: categories
+      op: in
+      keepOrder: true
+  values:
+    deleted: 0
+  columns:
+    - uid
+    - title
+  multiple:
+    field: categoryRecords
+  onMissing: remove
 ```
 
 ### RelationListPreProcessor

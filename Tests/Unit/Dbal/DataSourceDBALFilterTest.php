@@ -90,6 +90,14 @@ class DataSourceDBALFilterTest extends TestCase
         self::assertSame([1, 2], $this->uids(['not' => ['field' => 'uid', 'op' => '>=', 'value' => 3]]));
     }
 
+    public function testMatchesPatterns(): void
+    {
+        $this->connection->update('event', ['title' => 'Concert'], ['uid' => 3]);
+
+        self::assertSame([3], $this->uids(['field' => 'title', 'op' => 'like', 'value' => 'Con%']));
+        self::assertSame([1, 2, 4], $this->uids(['field' => 'title', 'op' => 'notLike', 'value' => '_on%']));
+    }
+
     public function testValuesArePassedAsParameters(): void
     {
         self::assertSame([], $this->uids(['field' => 'title', 'op' => '=', 'value' => "A' OR '1'='1"]));
@@ -120,6 +128,8 @@ class DataSourceDBALFilterTest extends TestCase
         yield 'unknown operator' => [['field' => 'uid', 'op' => 'LIKE', 'value' => '%']];
         yield 'list for =' => [['field' => 'uid', 'op' => '=', 'value' => [1]]];
         yield 'empty in' => [['field' => 'uid', 'op' => 'in', 'value' => []]];
+        yield 'like with number' => [['field' => 'uid', 'op' => 'like', 'value' => 1]];
+        yield 'like with list' => [['field' => 'title', 'op' => 'notLike', 'value' => ['A%']]];
         yield 'null check with value' => [['field' => 'uid', 'op' => 'isNull', 'value' => 1]];
         yield 'empty group' => [['all' => []]];
         yield 'two kinds' => [['all' => [['field' => 'uid', 'op' => 'isNull']], 'not' => ['field' => 'uid', 'op' => 'isNull']]];

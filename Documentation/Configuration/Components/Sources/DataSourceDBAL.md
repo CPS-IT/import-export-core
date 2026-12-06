@@ -72,10 +72,10 @@ been verified; it might compare as text there. Use an integer column, e.g.
     - `any` (list of maps, required, not empty): Conditions of which at least one must apply.
   - map with `not`: The condition does not apply.
     - `not` (map, required): One condition of `filter`: a group (`all`, `any`, `not`), a comparison, a NULL check, or `exists`/`notExists` on a related table.
-  - map with `field`, `op` and `value`: Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; otherwise a number, string, boolean or relative date.
+  - map with `field`, `op` and `value`: Compares a column with a value. For `in` and `notIn`, `value` is a non-empty list of integers or strings; for `like` and `notLike` a string; otherwise a number, string, boolean or relative date.
     - `field` (string, required): Column name: letters, digits and `_`, not starting with a digit.
-    - `op` (string, required): Comparison operator. `in` and `notIn` need a list as `value`. Values: `'='`, `'<>'`, `'<'`, `'<='`, `'>'`, `'>='`, `in`, `notIn`.
-    - `value` (string, number or boolean, list of integers or strings, or map, required): Value to compare with: a number, string or boolean, a relative date, or for `in` and `notIn` a non-empty list of integers or strings. Passed as parameter.
+    - `op` (string, required): Comparison operator. `in` and `notIn` need a list as `value`, `like` and `notLike` a string (a pattern with the wildcards `%` and `_`; the escape character is the default of the database: a backslash on MySQL, MariaDB and PostgreSQL, none on SQLite). Values: `'='`, `'<>'`, `'<'`, `'<='`, `'>'`, `'>='`, `like`, `notLike`, `in`, `notIn`.
+    - `value` (string, number or boolean, list of integers or strings, or map, required): Value to compare with: a number, string or boolean, a relative date, for `in` and `notIn` a non-empty list of integers or strings, for `like` and `notLike` a string. Passed as parameter.
       - map with `date`: A date relative to the start of the read, in the time zone `timezone`, e.g. `{date: -P2Y, from: today}` for today two years ago.
         - `date` (string, required): ISO 8601 duration with an optional sign, e.g. `-P2Y`, `-P1D` or `PT12H`. Without sign, it is added.
         - `from` (string, default `now`): `now`, or `today` at 00:00. Values: `now`, `today`.
@@ -109,7 +109,7 @@ A condition is one of:
 
 | Form | Meaning |
 |---|---|
-| `{field: f, op: o, value: v}` | Comparison. `op` is one of `=`, `<>`, `<`, `<=`, `>`, `>=`, `in`, `notIn`. For `in` and `notIn`, `value` is a non-empty list of integers or strings; otherwise an integer, float, string, boolean or a relative date. |
+| `{field: f, op: o, value: v}` | Comparison. `op` is one of `=`, `<>`, `<`, `<=`, `>`, `>=`, `like`, `notLike`, `in`, `notIn`. For `in` and `notIn`, `value` is a non-empty list of integers or strings; for `like` and `notLike` a string (a pattern with the wildcards `%` and `_`; the escape character is the default of the database); otherwise an integer, float, string, boolean or a relative date. |
 | `{field: f, op: isNull}`, `{field: f, op: isNotNull}` | NULL checks, without `value`. |
 | `{all: [...]}` | All conditions of the non-empty list apply (AND). |
 | `{any: [...]}` | One of the conditions of the non-empty list applies (OR). |

@@ -257,7 +257,7 @@ class ComponentSchemaTest extends TestCase
                 'cursorField with orderBy' => '{"table": "pages", "cursorField": "uid", "orderBy": {"uid": "ASC"}}',
                 'limit 0' => '{"table": "pages", "limit": 0}',
                 'empty connection' => '{"table": "pages", "connection": ""}',
-                'unknown operator' => '{"table": "pages", "filter": {"field": "title", "op": "like", "value": "a%"}}',
+                'unknown operator' => '{"table": "pages", "filter": {"field": "title", "op": "between", "value": "a"}}',
                 'in without list' => '{"table": "pages", "filter": {"field": "uid", "op": "in", "value": 1}}',
                 'comma-separated fields' => '{"table": "pages", "fields": "uid, title"}',
             ],
@@ -314,6 +314,17 @@ class ComponentSchemaTest extends TestCase
                 'invalid column' => '{"table": "t", "match": {"a": "b"}, "columns": ["a b"]}',
                 'invalid direction' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "orderBy": {"a": "up"}}',
                 'unknown onMissing' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "onMissing": "empty"}',
+                'unknown key in match entry' => '{"table": "t", "match": {"a": {"field": "b", "value": 1}}, "columns": ["a"]}',
+                'match entry without field' => '{"table": "t", "match": {"a": {"op": "in"}}, "columns": ["a"]}',
+                'unknown operator in match' => '{"table": "t", "match": {"a": {"field": "b", "op": "isNull"}}, "columns": ["a"]}',
+                'keepOrder without in' => '{"table": "t", "match": {"a": {"field": "b", "keepOrder": true}}, "columns": ["a"]}',
+                'unknown operator in filter' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "filter": {"field": "c", "op": "between", "value": 1}}',
+                'like with number in filter' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "filter": {"field": "c", "op": "like", "value": 1}}',
+                'column map without field' => '{"table": "t", "match": {"a": "b"}, "columns": [{"column": "a"}]}',
+                'column map with empty field' => '{"table": "t", "match": {"a": "b"}, "columns": [{"column": "a", "field": ""}]}',
+                'multiple without field' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "multiple": {"limit": 2}}',
+                'multiple with limit 0' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "multiple": {"field": "rows", "limit": 0}}',
+                'unknown key in multiple' => '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "multiple": {"field": "rows", "keepOrder": true}}',
             ],
             'processor.set-values@1' => [
                 'empty values' => '{"values": {}}',
@@ -405,6 +416,18 @@ class ComponentSchemaTest extends TestCase
         yield 'source.database@1: null in where means IS NULL' => [
             'source.database@1',
             '{"table": "pages", "where": {"deleted": null}}',
+        ];
+        yield 'source.database@1: like with a pattern' => [
+            'source.database@1',
+            '{"table": "pages", "filter": {"field": "title", "op": "notLike", "value": "a%"}}',
+        ];
+        yield 'processor.lookup@1: match entry as map and columns with fields' => [
+            'processor.lookup@1',
+            '{"table": "t", "match": {"a": {"field": "b", "prefix": "x_", "op": "in", "keepOrder": true}, "c": {"field": "d", "op": "like"}}, "columns": ["a", {"column": "b", "field": "parent"}], "prefix": "t_", "multiple": {"field": "rows", "limit": 3}, "onMissing": "remove"}',
+        ];
+        yield 'processor.lookup@1: filter with OR and a relative date' => [
+            'processor.lookup@1',
+            '{"table": "t", "match": {"a": "b"}, "columns": ["a"], "filter": {"any": [{"field": "endtime", "op": "=", "value": 0}, {"field": "endtime", "op": ">", "value": {"date": "P0D"}}]}, "timezone": "Europe/Berlin"}',
         ];
     }
 
