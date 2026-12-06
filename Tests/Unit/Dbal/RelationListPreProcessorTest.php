@@ -21,6 +21,7 @@ use CPSIT\ImportExportCore\Exception\InvalidConfigurationException;
 use CPSIT\ImportExportCore\State\Component\ResolveReferencePreProcessor;
 use CPSIT\ImportExportCore\State\IdMapping;
 use CPSIT\ImportExportCore\State\InMemoryIdMap;
+use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -90,6 +91,45 @@ class RelationListPreProcessorTest extends TestCase
         $record = $resolve->process($this->createSubject(['where' => ['fieldname' => 'genre'], 'separator' => ','])->process(['uid' => 1]));
 
         self::assertSame('50,70', $record['genre']);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function idBindingProvider(): iterable
+    {
+        yield 'leading zeros' => ['007', ['1']];
+        yield 'integer without leading zeros' => ['7', ['2']];
+        yield 'beyond PHP_INT_MAX' => ['99999999999999999999', ['4']];
+        yield 'PHP_INT_MAX' => [(string)\PHP_INT_MAX, ['3']];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('idBindingProvider')]
+    public function testBindsIdAsIntegerOnlyIfItIsAnIntegerWithoutLeadingZeros(string $id, array $expected): void
+    {
+        $connection = $this->connections->getConnection('legacy');
+        $connection->executeStatement('CREATE TABLE code_mm (code TEXT, uid_foreign INTEGER)');
+        foreach ([['007', 1], ['7', 2], [(string)\PHP_INT_MAX, 3], ['99999999999999999999', 4]] as [$code, $foreign]) {
+            $connection->insert('code_mm', ['code' => $code, 'uid_foreign' => $foreign]);
+        }
+        $subject = $this->createSubject(['table' => 'code_mm', 'idField' => 'code', 'localField' => 'code', 'sortField' => '']);
+
+        self::assertSame(['code' => $id, 'genre' => $expected], $subject->process(['code' => $id]));
+    }
+
+    public function testBindsNegativeIdAsString(): void
+    {
+        $connection = $this->connections->getConnection('legacy');
+        // A column without type affinity compares a string and an integer as different values
+        $connection->executeStatement('CREATE TABLE signed_mm (code, uid_foreign INTEGER)');
+        $connection->insert('signed_mm', ['code' => '-5', 'uid_foreign' => 1], [ParameterType::STRING, ParameterType::INTEGER]);
+        $connection->insert('signed_mm', ['code' => -5, 'uid_foreign' => 2], [ParameterType::INTEGER, ParameterType::INTEGER]);
+        $subject = $this->createSubject(['table' => 'signed_mm', 'idField' => 'code', 'localField' => 'code', 'sortField' => '']);
+
+        self::assertSame(['code' => '-5', 'genre' => ['1']], $subject->process(['code' => '-5']));
     }
 
     public function testAcceptsConditionOnColumnThatIsNotLocalField(): void

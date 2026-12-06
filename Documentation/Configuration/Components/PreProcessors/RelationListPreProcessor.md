@@ -17,8 +17,9 @@ WHERE <localField> = <ID of the record> [AND <where conditions>]
 ORDER BY <sortField>, <foreignField>
 ```
 
-The ID of the record is taken from `idField`. An ID of digits only is passed
-as integer, other IDs as string. The related IDs are strings. They are written
+The ID of the record is taken from `idField`. An ID of digits only, without
+leading zeros and within the PHP integer range, is passed as integer, other
+IDs, such as `'007'` or `'-5'`, as string. The related IDs are strings. They are written
 to `targetField` as a list, or, with `separator`, as a string joined with
 `separator`. A record without ID (missing field, `null`, `''` or a value that
 is not scalar) gets an empty list, or `''` with `separator`. An existing value
