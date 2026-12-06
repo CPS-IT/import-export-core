@@ -25,8 +25,8 @@ use Doctrine\DBAL\Query\QueryBuilder;
  * names are checked identifiers, values are parameters. A condition is one of:
  *
  * - `{all: [...]}`, `{any: [...]}`, `{not: condition}`
- * - `{field, op, value}` with op `=`, `<>`, `<`, `<=`, `>`, `>=`, `in`,
- *   `notIn`, or `{field, op: isNull|isNotNull}`
+ * - `{field, op, value}` with op `=`, `<>`, `<`, `<=`, `>`, `>=`, `like`,
+ *   `notLike`, `in`, `notIn`, or `{field, op: isNull|isNotNull}`
  * - a relative date as value: `{date: "-P2Y", from: "today"|"now",
  *   format: "timestamp"|"date"|"datetime"}`, relative to the `$now` passed
  *   to {@see self::apply()} and in its time zone (`today -2 years` of
@@ -41,7 +41,7 @@ final class Filter
 {
     public const int MAX_DEPTH = 8;
 
-    private const array OPERATORS = ['=', '<>', '<', '<=', '>', '>=', 'in', 'notIn', 'isNull', 'isNotNull'];
+    private const array OPERATORS = ['=', '<>', '<', '<=', '>', '>=', 'like', 'notLike', 'in', 'notIn', 'isNull', 'isNotNull'];
 
     private int $aliases = 0;
 
@@ -72,48 +72,59 @@ final class Filter
 
     /**
      * Adds the condition to the query (AND). Relative dates are computed from
-     * `$now`, in its time zone.
+     * `$now`, in its time zone. With the types of the columns of `$table`
+     * (see `Conditions::columnTypes()`), the values of comparisons on that
+     * table are converted to the type of their column first (see
+     * `Conditions::forColumnType()`); patterns of `like` and `notLike`, and
+     * values within `exists` and `notExists`, are passed as they are.
      *
      * @param array<mixed> $condition as checked by isValid()
+     * @param array<string, Conditions::COLUMN_*> $columnTypes by lower-case column name
      */
-    public static function apply(QueryBuilder $query, Connection $connection, string $table, array $condition, \DateTimeImmutable $now): void
+    public static function apply(QueryBuilder $query, Connection $connection, string $table, array $condition, \DateTimeImmutable $now, array $columnTypes = []): void
     {
         $filter = new self($query, $connection);
-        $query->andWhere($filter->build($condition, Identifier::quote($connection, $table), $now));
+        $query->andWhere($filter->build($condition, Identifier::quote($connection, $table), $now, $columnTypes));
     }
 
     /**
      * @param array<mixed> $condition
+     * @param array<string, Conditions::COLUMN_*> $columnTypes
      */
-    private function build(array $condition, string $table, \DateTimeImmutable $now): string
+    private function build(array $condition, string $table, \DateTimeImmutable $now, array $columnTypes = []): string
     {
         if (\is_array($condition['all'] ?? null) || \is_array($condition['any'] ?? null)) {
             $all = \is_array($condition['all'] ?? null);
             /** @var list<array<mixed>> $items */
             $items = $condition[$all ? 'all' : 'any'];
-            $parts = array_map(fn (array $item): string => '(' . $this->build($item, $table, $now) . ')', $items);
+            $parts = array_map(fn (array $item): string => '(' . $this->build($item, $table, $now, $columnTypes) . ')', $items);
 
             return implode($all ? ' AND ' : ' OR ', $parts);
         }
         if (\is_array($condition['not'] ?? null)) {
-            return 'NOT (' . $this->build($condition['not'], $table, $now) . ')';
+            return 'NOT (' . $this->build($condition['not'], $table, $now, $columnTypes) . ')';
         }
         foreach (['exists' => 'EXISTS', 'notExists' => 'NOT EXISTS'] as $key => $keyword) {
             if (\is_array($condition[$key] ?? null)) {
                 return $keyword . ' (' . $this->subquery($condition[$key], $table, $now) . ')';
             }
         }
-        $field = $table . '.' . $this->connection->quoteSingleIdentifier(\is_string($condition['field'] ?? null) ? $condition['field'] : '');
+        $column = \is_string($condition['field'] ?? null) ? $condition['field'] : '';
+        $field = $table . '.' . $this->connection->quoteSingleIdentifier($column);
         $operator = $condition['op'] ?? null;
         $value = $condition['value'] ?? null;
         if (\is_array($value) && \array_key_exists('date', $value)) {
             $value = self::date($value, $now);
+        }
+        if ($operator !== 'like' && $operator !== 'notLike') {
+            $value = Conditions::forColumnType($value, $columnTypes[strtolower($column)] ?? null);
         }
 
         return match ($operator) {
             'isNull' => $field . ' IS NULL',
             'isNotNull' => $field . ' IS NOT NULL',
             'in', 'notIn' => $field . ('in' === $operator ? ' IN (' : ' NOT IN (') . $this->listParameter($value) . ')',
+            'like', 'notLike' => $field . ('like' === $operator ? ' LIKE ' : ' NOT LIKE ') . $this->query->createNamedParameter($value, Conditions::type($value)),
             default => $field . ' ' . (\is_string($operator) ? $operator : '=') . ' ' . $this->query->createNamedParameter($value, Conditions::type($value)),
         };
     }
@@ -169,6 +180,9 @@ final class Filter
         if (\in_array($operator, ['in', 'notIn'], true)) {
             return self::isNonEmptyList($value)
                 && [] === array_filter($value, static fn (mixed $item): bool => !\is_int($item) && !\is_string($item));
+        }
+        if (\in_array($operator, ['like', 'notLike'], true)) {
+            return \is_string($value);
         }
 
         return \is_int($value) || \is_float($value) || \is_string($value) || \is_bool($value) || self::isValidDate($value);
